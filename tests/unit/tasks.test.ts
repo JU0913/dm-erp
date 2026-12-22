@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anniversaryDays, describeGrant, type LeaveEmployee } from '@/lib/leave';
 import { addMonths } from '@/lib/dates';
-import { buildBoard, leaveNotices, type Task } from '@/lib/tasks';
+import { buildBoard, leaveNotices, urgency, whenText, type Item, type Risk, type Task } from '@/lib/tasks';
 
 const HOLIDAYS = new Set(['2026-12-25']);
 const TODAY = '2026-12-22';
@@ -21,6 +21,10 @@ describe('촉구 기한은 회사 기한표와 같다', () => {
     ]);
     expect(dates('2026-03-13')[0]).toEqual(['2026-12-13', '2026-12-22', '2026-12-22']);
   });
+  it('줄 날은 기간의 첫 평일이고, 2차는 회신 기한이 지난 첫 평일이다', () => {
+    const list = leaveNotices(person('2026-03-16'), TODAY, HOLIDAYS);
+    expect(list.map((n) => n.from)).toEqual(['2026-12-16', '2026-12-28', '2027-02-16', '2027-03-01', '2027-07-01', '2027-07-12']);
+  });
   it('1년이 지난 직원은 연차 2번만, 대표와 그 전에 퇴직하는 직원은 없다', () => {
     expect(dates('2012-01-02')).toHaveLength(2);
     expect(leaveNotices(person('2012-01-02', { position: '대표이사' }), TODAY, HOLIDAYS)).toEqual([]);
@@ -36,10 +40,10 @@ describe('촉구 기한은 회사 기한표와 같다', () => {
 
 it('급한 순서로 나누고, 처리한 기한은 다시 나오지 않는다', () => {
   const notices = [...leaveNotices(person('2026-03-16'), TODAY, HOLIDAYS), ...leaveNotices(person('2026-02-10', { id: 'b' }), TODAY, HOLIDAYS)];
-  const task = (extra: Partial<Task>): Task => ({ id: 't', source_key: null, employee_id: null, title: '가상 일', start_on: null, due_on: '2026-12-30', status: 'open', done_on: null, note: '', link: null, reply: null, ...extra });
+  const task = (extra: Partial<Task>): Task => ({ id: 't', source_key: null, employee_id: null, title: '가상 일', start_on: null, due_on: '2026-12-30', status: 'open', done_on: null, note: '', link: null, reply: null, risk: '보통', ...extra });
   const board = buildBoard([task({}), task({ id: 'd', source_key: 'leave:monthly-1:a', status: 'done', done_on: TODAY })], notices, TODAY);
   expect(board.overdue.map((i) => i.ref)).toEqual(['leave:monthly-1:b']);
-  expect(board.now.map((i) => i.ref)).toEqual(['t']);
+  expect(board.now.map((i) => i.ref)).toEqual(['leave:monthly-2:b', 't']); // 위험도가 높은 통지서가 먼저
   expect(board.closed.map((i) => i.ref)).toEqual(['d']);
   expect(Object.values(board).flat().filter((i) => i.ref === 'leave:monthly-1:a')).toEqual([]);
 });
@@ -49,4 +53,20 @@ it('부여 내역과 입사일 기준 일수를 보여준다', () => {
   expect(anniversaryDays(person('2012-01-02'), 2027)).toEqual({ day: '2027-01-02', days: 22 });
   expect(anniversaryDays(person('2013-08-05'), 2027)?.days).toBe(21);
   expect(anniversaryDays(person('2027-01-02'), 2027)).toBeUndefined();
+});
+
+it('마감이 가까운 일이 먼저 나오고, 남은 날을 알려준다', () => {
+  const task = (id: string, start_on: string, due_on: string, risk: Risk = '보통'): Task => ({ id, source_key: null, employee_id: null, title: id, start_on, due_on, status: 'open', done_on: null, note: '', link: null, reply: null, risk });
+  const board = buildBoard([task('늦은 마감', '2026-12-01', '2027-01-20'), task('빠른 마감', '2026-12-20', '2026-12-24'), task('아직', '2026-12-28', '2026-12-29')], [], TODAY);
+  expect(board.now.map((i) => i.title)).toEqual(['빠른 마감', '늦은 마감']);
+  expect(board.soon.map((i) => i.title)).toEqual(['아직']);
+  expect(whenText(board.now[0])).toBe('2026년 12월 20일(일) 시작 · 2026년 12월 24일(목) 마감');
+  const at = (by: string): Item => ({ ref: 'x', title: 'x', risk: '보통', from: null, by, due: by });
+  expect(['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-31'].map((d) => urgency(at(d), TODAY))).toEqual(['기한 지남', '오늘 마감', '임박 D-2', 'D-9']);
+});
+
+it('3일 안에 마감인 일, 위험도, 마감일 순서로 매긴다', () => {
+  const task = (id: string, due_on: string, risk: Risk): Task => ({ id, source_key: null, employee_id: null, title: id, start_on: '2026-12-01', due_on, status: 'open', done_on: null, note: '', link: null, reply: null, risk });
+  const { now } = buildBoard([task('보통 1월', '2027-01-05', '보통'), task('높음 2월', '2027-02-01', '높음'), task('낮음 내일', '2026-12-23', '낮음'), task('높음 모레', '2026-12-24', '높음'), task('높음 1월', '2027-01-10', '높음')], [], TODAY);
+  expect(now.map((i) => i.title)).toEqual(['높음 모레', '낮음 내일', '높음 1월', '높음 2월', '보통 1월']);
 });

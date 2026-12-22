@@ -4,20 +4,35 @@ import { FIRST_YEAR, firstYearEnd, isExempt, isWorkday, type LeaveEmployee } fro
 
 type Holidays = { has(day: string): boolean };
 
+/** 늦었을 때의 피해. 높은 것부터. */
+export const RISKS = ['높음', '보통', '낮음'] as const;
+export type Risk = (typeof RISKS)[number];
+export const RISK_GUIDE: Record<Risk, string> = {
+  높음: '법 위반, 과태료, 큰돈 손실, 사람이 다칠 수 있는 일', 보통: '업무나 거래에 지장이 생기는 일', 낮음: '며칠 늦어도 괜찮은 일',
+};
+
 export type Notice = {
+  risk: Risk;
   key: string; employee_id: string; title: string; guide: string;
   /** 법정 기간. start가 없으면 마감만 있다. */
   start: string | null; due: string;
-  /** 주말·공휴일을 피해 실제로 줄 날. 시작은 다음 평일, 마감은 앞 평일. */
-  from: string | null; by: string;
+  /** 줄 날과, 아무리 늦어도 주어야 하는 날. 주말·공휴일이면 줄 날은 다음 평일, 마감은 앞 평일. */
+  from: string; by: string;
   /** 안 쓴 일수와 그중 쓸 날짜가 정해진 일수. 계산할 수 없으면 없다. */
   days?: { unused: number; fixed: number };
 };
 
-function workday(day: string, step: 1 | -1, holidays: Holidays): string {
+export function workday(day: string, step: 1 | -1, holidays: Holidays): string {
   let at = day;
   while (!isWorkday(at, holidays)) at = addDays(at, step);
   return at;
+}
+
+/** 촉구를 받고 사용 계획을 낼 수 있는 기간(근로기준법 제61조). */
+export const REPLY_DAYS = 10;
+export function designationDay(received: string, by: string, holidays: Holidays): string {
+  const day = workday(addDays(received, REPLY_DAYS + 1), 1, holidays);
+  return day > by ? by : day;
 }
 
 const REPLY = '촉구서를 받고 10일 안에 사용 계획을 내지 않았거나 일부만 낸 직원에게, 회사가 쉬는 날짜를 정해 종이로 줍니다. 계획을 모두 냈으면 필요 없습니다.';
@@ -26,20 +41,24 @@ const PAPER = '종이로 직접 주고 수령 서명을 받습니다. 남은 일
 /** 직원 한 명의 연차 촉구·지정 통보 기한. 끝난 월차와 지난해 연차는 만들지 않는다. */
 export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays): Notice[] {
   if (isExempt(e)) return [];
-  const make = (kind: string, title: string, start: string | null, due: string, guide: string): Notice => ({
-    key: `leave:${kind}:${e.id}`, employee_id: e.id, title: `${title} · ${e.name}`, guide, start, due,
-    from: start && workday(start, 1, holidays), by: workday(due, -1, holidays),
-  });
   const list: Notice[] = [];
+  const make = (kind: string, title: string, start: string | null, due: string, guide: string): Notice => {
+    const by = workday(due, -1, holidays);
+    return { key: `leave:${kind}:${e.id}`, employee_id: e.id, title: `${title} · ${e.name}`, risk: '높음', guide, start, due, from: start ? workday(start, 1, holidays) : by, by };
+  };
+  /** 지정 통보서는 1차를 준 날부터 회신 기한이 지난 다음 평일에 준다. */
+  const pair = (first: Notice, second: Notice) => list.push(first, { ...second, from: designationDay(first.from, second.by, holidays) });
 
   const anniversary = addMonths(e.hired_on, 12);
   const end = firstYearEnd(e.hired_on);
   if (end >= today && end >= '2026-12-22') {
     const [three, one] = [addMonths(anniversary, -3), addMonths(anniversary, -1)];
     const until = `월차는 ${formatDay(end)}까지 쓸 수 있습니다.`;
-    list.push(
+    pair(
       make('monthly-1', '월차 1차 촉구서', three, addDays(three, 9), `그때까지 생긴 월차 중 안 쓴 일수가 대상입니다. ${PAPER} ${until}`),
       make('monthly-2', '월차 2차 지정 통보서', null, addDays(one, -1), `${REPLY} ${until}`),
+    );
+    pair(
       make('monthly-3', '월차 추가 촉구서', one, addDays(one, 4), `1차 촉구 뒤에 새로 생긴 월차가 대상입니다. ${PAPER} ${until}`),
       make('monthly-4', '월차 추가 지정 통보서', null, addDays(anniversary, -11), `${REPLY} ${until}`),
     );
@@ -47,7 +66,7 @@ export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays
 
   const year = Math.max(FIRST_YEAR, Number(today.slice(0, 4)));
   if (e.hired_on < `${year}-01-01`) {
-    list.push(
+    pair(
       make(`${year}-1`, `${year}년 연차 1차 촉구서`, `${year}-07-01`, `${year}-07-10`, `1월 1일에 생긴 연차 중 안 쓴 일수가 대상입니다. ${PAPER}`),
       make(`${year}-2`, `${year}년 연차 2차 지정 통보서`, null, `${year}-10-31`, REPLY),
     );
@@ -58,34 +77,59 @@ export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays
 export type Task = {
   id: string; source_key: string | null; employee_id: string | null; title: string; start_on: string | null; due_on: string;
   status: 'open' | 'done' | 'skipped'; done_on: string | null; note: string; link: string | null;
-  reply: 'full' | 'partial' | 'none' | null;
+  reply: 'full' | 'partial' | 'none' | null; risk: Risk;
 };
 export type Item = {
   /** 주소에 쓰는 값. 저장된 일은 id, 계산한 기한은 key. */
-  ref: string; title: string; from: string | null; by: string; due: string; guide?: string; task?: Task; notice?: Notice;
+  ref: string; title: string; risk: Risk; from: string | null; by: string; due: string; guide?: string; task?: Task; notice?: Notice;
 };
 export type Board = { overdue: Item[]; now: Item[]; soon: Item[]; later: Item[]; closed: Item[] };
 
 const SOON_DAYS = 30;
+const startOf = (item: Item) => item.from ?? addDays(item.by, -14);
 
-/** 저장된 일과 계산한 기한을 합쳐 급한 순서로 나눈다. */
+/** 모든 일에 시작일과 마감일을 함께 보여준다. */
+export function whenText({ notice, from, by }: Item): string {
+  if (notice && /r:/.test(notice.key)) return `회신 기한 ${formatDay(by)}`;
+  return from ? `${formatDay(from)} 시작 · ${formatDay(by)} 마감` : `${formatDay(by)} 마감`;
+}
+
+const URGENT_DAYS = 3;
+const daysLeft = (by: string, today: string) => Math.round((Date.parse(by) - Date.parse(today)) / 86_400_000);
+
+/** 마감까지 남은 날. 3일 안이면 '마감 임박'으로 강조한다. */
+export function urgency({ by, due }: Item, today: string): string {
+  if (due < today) return '기한 지남';
+  if (by <= today) return '오늘 마감';
+  const left = daysLeft(by, today);
+  return left <= URGENT_DAYS ? `임박 D-${left}` : `D-${left}`;
+}
+
+/**
+ * 저장된 일과 계산한 기한을 합쳐 우선순위로 나눈다.
+ * 시작한 일은 3일 안에 마감인 것 → 위험도 높은 것 → 마감이 가까운 것 순서. 아직인 일은 시작이 가까운 순서.
+ */
 export function buildBoard(tasks: Task[], notices: Notice[], today: string): Board {
   const handled = new Set(tasks.map((t) => t.source_key));
   const items: Item[] = [
-    ...tasks.map((task): Item => ({ ref: task.id, title: task.title, from: task.start_on, by: task.due_on, due: task.due_on, task })),
-    ...notices.filter((n) => !handled.has(n.key)).map((notice): Item => ({ ref: notice.key, title: notice.title, from: notice.from, by: notice.by, due: notice.due, guide: notice.guide, notice })),
+    ...tasks.map((task): Item => ({ ref: task.id, title: task.title, risk: task.risk, from: task.start_on, by: task.due_on, due: task.due_on, task })),
+    ...notices.filter((n) => !handled.has(n.key)).map((notice): Item => ({ ref: notice.key, title: notice.title, risk: notice.risk, from: notice.from, by: notice.by, due: notice.due, guide: notice.guide, notice })),
   ];
   const board: Board = { overdue: [], now: [], soon: [], later: [], closed: [] };
   for (const item of items) {
     if (item.task && item.task.status !== 'open') board.closed.push(item);
     else if (item.due < today) board.overdue.push(item);
-    // 시작일이 없는 마감은 2주 전부터 지금 할 일로 본다.
-    else if ((item.from ?? addDays(item.by, -14)) <= today) board.now.push(item);
-    else if ((item.from ?? addDays(item.by, -14)) <= addDays(today, SOON_DAYS)) board.soon.push(item);
+    // 시작일이 없는 일은 기한 2주 전부터 지금 할 일로 본다.
+    else if (startOf(item) <= today) board.now.push(item);
+    else if (startOf(item) <= addDays(today, SOON_DAYS)) board.soon.push(item);
     else board.later.push(item);
   }
   const order = (a: Item, b: Item) => a.by.localeCompare(b.by) || a.title.localeCompare(b.title);
-  for (const key of ['overdue', 'now', 'soon', 'later'] as const) board[key].sort(order);
+  const byRisk = (a: Item, b: Item) => RISKS.indexOf(a.risk) - RISKS.indexOf(b.risk) || order(a, b);
+  const later = (item: Item) => Number(daysLeft(item.by, today) > URGENT_DAYS);
+  board.overdue.sort(byRisk);
+  board.now.sort((a, b) => later(a) - later(b) || byRisk(a, b));
+  for (const key of ['soon', 'later'] as const) board[key].sort((a, b) => startOf(a).localeCompare(startOf(b)) || byRisk(a, b));
   board.closed.sort((a, b) => b.task!.done_on!.localeCompare(a.task!.done_on!) || order(a, b));
   return board;
 }

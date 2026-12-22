@@ -2,7 +2,7 @@
 import { addDays, addMonths, formatDay } from '@/lib/dates';
 import type { DocInput } from '@/lib/doc-engine/types';
 import { accrualDays, firstYearEnd, splitLeave, type Entry, type Grant, type LeaveEmployee } from '@/lib/leave';
-import type { Notice, Task } from '@/lib/tasks';
+import { designationDay, REPLY_DAYS, type Notice, type Task } from '@/lib/tasks';
 
 const KEY = /^leave:(monthly|\d{4})-([1-4])(r?):([0-9a-f-]{36})$/;
 export type NoticeKey = { kind: 'monthly' | 'annual'; year: number | null; step: number; employeeId: string;
@@ -23,8 +23,6 @@ export function parseNoticeKey(key: string): NoticeKey | undefined {
 export const isDesignation = (key: NoticeKey) => key.step % 2 === 0;
 export const noticeTemplate = (key: NoticeKey) => `leave_${key.kind}_${isDesignation(key) ? 2 : 1}`;
 
-/** 촉구를 받고 사용 계획을 낼 수 있는 기간(근로기준법 제61조). */
-const REPLY_DAYS = 10;
 const text = (n: number) => String(Number(n.toFixed(2)));
 
 export type NoticeData = {
@@ -117,17 +115,17 @@ export function refineNotices(notices: Notice[], closed: Closed[], dataOf: (empl
       return [{
         key: `${base}-${key.step}r:${key.employeeId}`, employee_id: notice.employee_id, title: notice.title.replace(/^.* · /, '사용 계획서 확인 · '),
         guide: `촉구서를 ${formatDay(received)}에 받았습니다. 계획서를 받으면 적힌 날짜를 월별 기록에 '연'으로 넣고, 아래에 결과를 남깁니다. 모두 냈으면 2차 통보 대상에서 자동으로 빠집니다.`,
-        start: received, due, from: received, by: due, days: found,
+        risk: '보통', start: received, due, from: received, by: due, days: found,
       }];
     }
     if (first?.status === 'skipped' || row(firstStep, 'r')?.reply === 'full') return [];
     const received = doneOn(firstStep);
-    const from = received ? addDays(received, REPLY_DAYS + 1) : null;
+    const from = received && data ? designationDay(received, notice.by, data.holidays) : notice.from;
     const guide = [
       notice.guide,
       !received && '1차 촉구서를 준 기록이 없습니다. 1차를 기한 안에 주지 않았으면 2차만으로는 효력이 없습니다.',
       found && found.unused > 0 && found.fixed >= found.unused && '안 쓴 일수의 날짜가 모두 정해져 있어 새로 정할 날이 없습니다. 보내지 않아도 되는지 노무사에게 확인하고, 필요 없으면 그렇게 처리하세요.',
     ].filter(Boolean).join(' ');
-    return [{ ...notice, guide, days: found, from: from && from > notice.by ? notice.by : from }];
+    return [{ ...notice, guide, days: found, from }];
   });
 }

@@ -40,14 +40,15 @@ const BADGE: Record<string, string> = {
   발행: 'bg-green-100 text-green-800',
   예정: 'bg-orange-100 text-orange-800', '작성 중': 'bg-orange-100 text-orange-800',
   폐기: 'bg-red-100 text-red-800',
-  '확정 전': 'bg-orange-100 text-orange-800', 지금: 'bg-orange-100 text-orange-800', 지남: 'bg-red-100 text-red-800', '추가 휴무': 'bg-sky-100 text-sky-800',
+  '확정 전': 'bg-orange-100 text-orange-800', '기한 지남': 'bg-red-600 text-white', '오늘 마감': 'bg-red-100 text-red-800',
+  '위험 높음': 'border border-red-300 text-red-700', '위험 보통': 'border border-orange-300 text-orange-700', '위험 낮음': 'border border-stone-300 text-stone-600', '추가 휴무': 'bg-sky-100 text-sky-800',
 };
 
 export function Badge({ children }: { children: string }) {
-  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE[children] ?? 'bg-stone-100 text-stone-600'}`}>{children}</span>;
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE[children] ?? (children.startsWith('임박') ? BADGE['오늘 마감'] : 'bg-stone-100 text-stone-600')}`}>{children}</span>;
 }
 
-export function ListLink({ href, selected, title, sub, badge }: { href: string; selected: boolean; title: string; sub?: string; badge?: string }) {
+export function ListLink({ href, selected, title, sub, badge }: { href: string; selected: boolean; title: string; sub?: string; badge?: string | string[] }) {
   return (
     <li>
       <Link href={href} aria-current={selected ? 'true' : undefined} className={`flex min-h-14 items-center justify-between gap-3 px-5 py-3 text-sm ${selected ? 'bg-orange-50' : 'hover:bg-stone-50'}`}>
@@ -55,7 +56,7 @@ export function ListLink({ href, selected, title, sub, badge }: { href: string; 
           <span className="block font-medium">{title}</span>
           {sub && <span className="block text-stone-500">{sub}</span>}
         </span>
-        {badge && <Badge>{badge}</Badge>}
+        {badge && <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row">{[badge].flat().map((b) => <Badge key={b}>{b}</Badge>)}</span>}
       </Link>
     </li>
   );
