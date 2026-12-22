@@ -69,9 +69,9 @@ async function main() {
   step(`앱을 켭니다. 끌 때는 이 창에서 Ctrl + C를 누르세요 (${URL})`);
   const app = spawn('npm run dev', { stdio: 'inherit', shell: true });
   app.on('exit', (code) => process.exit(code ?? 0));
-  const timer = setInterval(async () => {
-    if (await isRunning()) { clearInterval(timer); openBrowser(); }
-  }, 1000);
+  // 첫 화면은 준비에 몇 초가 걸린다. 앞의 확인이 끝난 뒤에 다시 물어야 브라우저가 한 번만 열린다.
+  while (!(await isRunning())) await new Promise((resolve) => setTimeout(resolve, 1000));
+  openBrowser();
 }
 
 try {
