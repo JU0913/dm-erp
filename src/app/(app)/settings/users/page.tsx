@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { NoAccess } from '@/components/no-access';
+import { ConfirmButton } from '@/components/ui/save-form';
 import { requireUser } from '@/lib/auth';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
 import { createClient } from '@/lib/supabase/server';
+import { togglePayrollGrant } from './actions';
 import { CancelInviteForm, InviteForm, UserForm } from './forms';
 
 export const metadata: Metadata = { title: '사용자·권한 | 디엠 ERP' };
@@ -15,11 +17,12 @@ async function Users() {
   if (me.role !== 'admin') return <NoAccess />;
 
   const supabase = await createClient();
-  const [profiles, invites] = await Promise.all([
+  const [profiles, invites, grants] = await Promise.all([
     supabase.from('profiles').select('id, email, display_name, role, deleted_at').order('created_at'),
     supabase.from('allowed_emails').select('email, display_name, role').is('deleted_at', null).order('created_at'),
+    supabase.from('sensitive_grants').select('user_id').eq('area', 'payroll').is('deleted_at', null),
   ]);
-  if (profiles.error || invites.error) throw new Error('사용자 목록을 읽지 못했습니다.');
+  if (profiles.error || invites.error || grants.error) throw new Error('사용자 목록을 읽지 못했습니다.');
   const joined = new Set(profiles.data.map((p) => p.email));
   const waiting = invites.data.filter((i) => !joined.has(i.email));
 
@@ -47,6 +50,24 @@ async function Users() {
                 : <UserForm id={p.id} label={p.email} role={p.role as Role} active={!p.deleted_at} />}
             </li>
           ))}
+        </ul>
+      </section>
+
+      <section className={card}>
+        <h2 className="font-semibold">급여·계좌를 볼 수 있는 사람</h2>
+        <p className="mt-1 text-sm text-stone-600">관리자도 여기서 지정해야 볼 수 있습니다. 부서담당과 직원은 직원 명단 자체가 보이지 않아 관리자만 지정할 수 있습니다.</p>
+        <ul className="mt-2 divide-y divide-stone-100">
+          {profiles.data.filter((p) => p.role === 'admin' && !p.deleted_at).map((p) => {
+            const name = p.display_name || p.email;
+            const granted = grants.data.some((g) => g.user_id === p.id);
+            return (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <p className="text-sm"><span className="font-medium">{name}</span> · {granted ? '볼 수 있음' : '볼 수 없음'}</p>
+                <ConfirmButton tone="secondary" action={togglePayrollGrant} id={p.id} label={granted ? '권한 거두기' : '볼 수 있게 하기'}
+                  question={granted ? `${name} 님의 급여·계좌 권한을 거둘까요?` : `${name} 님이 전 직원의 급여와 계좌를 볼 수 있게 할까요?`} />
+              </li>
+            );
+          })}
         </ul>
       </section>
 

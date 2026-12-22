@@ -79,7 +79,7 @@ for (const width of [360, 390, 1280]) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const [path, title] of [
       ['/settings/users', '사용자·권한'], ['/settings/audit', '변경 기록'], ['/corp/profile', '법인정보'],
-      ['/corp/brand', '로고·브랜드'], ['/corp/bank-accounts', '계좌'], ['/business/sites', '사업장'], ['/documents', '문서함'],
+      ['/corp/brand', '로고·브랜드'], ['/corp/bank-accounts', '계좌'], ['/business/sites', '사업장'], ['/documents', '문서함'], ['/hr/employees', '직원'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { listBox, Loading } from '@/components/ui/split-view';
 import { requireUser } from '@/lib/auth';
 import type { DocInput } from '@/lib/doc-engine/types';
-import { getLogos, getSources, getTemplate, type Template } from '@/lib/documents';
+import { getEmployeeOptions, getLogos, getSources, getTemplate, type Template } from '@/lib/documents';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { DocumentEditor } from '../editor';
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: '문서 작성 | 디엠 ERP' };
 type Params = Promise<{ template?: string }>;
 
 async function NewDocument({ searchParams }: { searchParams: Params }) {
-  await requireUser();
+  const user = await requireUser();
   const { template: key } = await searchParams;
   const supabase = await createClient();
 
@@ -52,6 +52,7 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
     <>
       <h1 className="mb-6 text-2xl font-bold">{version.template.name} 작성</h1>
       <DocumentEditor key={key} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
+        employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
         initial={{ issued_on: todayInSeoul(), site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input }} />
     </>
   );

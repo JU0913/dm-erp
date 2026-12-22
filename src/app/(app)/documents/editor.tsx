@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { A4Preview } from '@/components/a4-preview';
+import { EmployeePicker } from '@/components/employee-picker';
 import { SaveForm } from '@/components/ui/save-form';
 import { card, input as inputClass, secondaryButton } from '@/components/ui/styles';
 import type { Sources } from '@/lib/documents';
@@ -10,6 +11,7 @@ import { buildPage } from '@/lib/doc-engine/page';
 import { findMissing, renderBody } from '@/lib/doc-engine/render';
 import type { DocField, DocInput, RowValue, TemplateVersion } from '@/lib/doc-engine/types';
 import { pickEffective } from '@/lib/effective';
+import type { EmployeeOption } from '@/lib/employees';
 import { saveDraft } from './actions';
 
 type Value = string | number | null;
@@ -29,8 +31,8 @@ function Field({ field, value, onChange, prefix = '' }: { field: DocField; value
   );
 }
 
-export function DocumentEditor({ documentId, templateKey, version, sources, logos, initial, revisionOf }: {
-  documentId?: string; templateKey: string; version: TemplateVersion; sources: Sources; logos: Record<string, string>;
+export function DocumentEditor({ documentId, templateKey, version, sources, logos, employees, initial, revisionOf }: {
+  documentId?: string; templateKey: string; version: TemplateVersion; sources: Sources; logos: Record<string, string>; employees: EmployeeOption[];
   initial: { issued_on: string; site_id: string; input: DocInput }; revisionOf?: string;
 }) {
   const [issuedOn, setIssuedOn] = useState(initial.issued_on);
@@ -81,6 +83,16 @@ export function DocumentEditor({ documentId, templateKey, version, sources, logo
             </label>
           </div>
           {version.fields_schema.map((field) => {
+            if (field.type === 'employee') {
+              return (
+                <EmployeePicker key={field.key} label={field.label} required={field.required} max={field.max} value={String(input[field.key] ?? '')}
+                  pool={field.pool ?? 'active'} on={issuedOn} employees={employees} onChange={(v) => set(field.key, v)}
+                  onPick={(e) => setInput((s) => ({
+                    ...s, [field.key]: e.name,
+                    ...Object.fromEntries(Object.entries(field.fill ?? {}).map(([to, from]) => [to, e[from as keyof EmployeeOption] || null])),
+                  }))} />
+              );
+            }
             if (field.type !== 'rows') return <Field key={field.key} field={field} value={(input[field.key] ?? null) as Value} onChange={(v) => set(field.key, v)} />;
             const rows = (Array.isArray(input[field.key]) ? input[field.key] : []) as RowValue[];
             const blank = Object.fromEntries((field.columns ?? []).map((c) => [c.key, c.default ?? null]));

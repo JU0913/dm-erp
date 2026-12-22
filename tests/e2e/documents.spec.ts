@@ -50,6 +50,8 @@ test('완료 기준: 시행일별 상호, 사업장 주소, 발행 후 고정, P
   await expect(paper(page).locator('.company')).toHaveText(OLD);
   await page.getByLabel('성명').fill('홍길동');
   await expect(paper(page).getByText('홍길동')).toBeVisible();
+  await page.getByLabel('생년월일').fill('1990-01-02');
+  await page.getByLabel('주소').fill('가상시 가상구');
   await page.getByLabel('취업일(입사일)').fill('2020-03-02');
   await page.getByLabel('용도').fill('가상 제출용');
   await page.getByRole('button', { name: '저장' }).click();
