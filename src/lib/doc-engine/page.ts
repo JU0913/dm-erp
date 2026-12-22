@@ -1,0 +1,60 @@
+import { escapeHtml } from './render';
+
+const CSS = `
+@page { size: A4; margin: 18mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #111; background: #fff; font: 11pt/1.65 Pretendard, "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+@media screen { body { width: 210mm; min-height: 297mm; padding: 18mm; } }
+h1 { margin: 4mm 0 9mm; text-align: center; font-size: 22pt; font-weight: 700; }
+h2 { margin: 5mm 0 2mm; font-size: 12pt; }
+p { margin: 0; }
+mark { padding: 0 1mm; background: #fee2e2; color: #b91c1c; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+tfoot { display: table-row-group; }
+.info th, .info td, .cert th, .cert td, .list th, .list td, .stamps th, .stamps td { border: 0.3mm solid #333; padding: 2.2mm 3mm; text-align: left; }
+.info th, .list th, .stamps th { background: #f5f5f4; font-weight: 600; }
+.info th { width: 21%; white-space: nowrap; }
+.list { margin-top: 6mm; font-size: 9pt; }
+.list th { text-align: center; white-space: nowrap; }
+.list th, .list td { padding: 1.8mm 1.5mm; }
+.c { text-align: center !important; } .r { text-align: right !important; white-space: nowrap; }
+.frame { border: 0.4mm solid #111; }
+.framed { margin: 0; padding: 16mm 0 15mm; font-size: 21pt; }
+.cert { border-top: 0.3mm solid #111; border-bottom: 0.3mm solid #111; }
+.cert th, .cert td { height: 14mm; border-color: #111; text-align: center; font-weight: 400; }
+.cert tr > :first-child { border-left: 0; } .cert tr > :last-child { border-right: 0; }
+.cert tr:first-child > * { border-top: 0; } .cert tr:last-child > * { border-bottom: 0; }
+.cert tr:nth-child(4) > :first-child, .cert tr:nth-child(5) > :first-child, .cert tr:nth-child(6) > :first-child, .cert tr:nth-child(7) > :first-child { border-left: 0.3mm solid #111; }
+.frame .sentence { margin: 13mm 0 0; }
+.frame .sign { padding-bottom: 12mm; }
+.sentence { margin: 8mm 0; text-align: center; font-size: 12pt; } .sentence.left { text-align: left; }
+.sign { margin-top: 10mm; text-align: center; break-inside: avoid; }
+.sign .date { margin-bottom: 7mm; font-size: 12pt; }
+.sign .ceo { font-size: 13pt; }
+.sign .company { margin: 5mm 0; font-size: 17pt; font-weight: 700; }
+.seal { position: relative; display: inline-block; font-size: 11pt; color: #444; }
+.seal img { position: absolute; left: 50%; top: 50%; width: 22mm; height: 22mm; object-fit: contain; transform: translate(-50%, -50%); }
+.docno { margin-top: 4mm; text-align: right; font-size: 9pt; color: #555; }
+.to { margin-top: 7mm; font-size: 14pt; font-weight: 700; }
+.sub { margin-top: 6mm; text-align: center; font-size: 9pt; color: #555; }
+.letterhead { display: flex; align-items: center; gap: 6mm; padding-bottom: 5mm; border-bottom: 0.6mm solid var(--brand); font-size: 9pt; line-height: 1.5; }
+.letterhead strong { font-size: 16pt; } .letterhead .logo { max-width: 45mm; max-height: 18mm; object-fit: contain; }
+.meta { margin: 6mm 0; border-bottom: 0.3mm solid #333; } .meta th { width: 24mm; padding: 1mm 0; text-align: left; font-weight: 600; vertical-align: top; } .meta td { padding: 1mm 0; } .meta tr:last-child > * { padding-bottom: 4mm; }
+.text { margin: 6mm 0; white-space: pre-wrap; } .text.small { margin: 1mm 0 0; } .text.box { margin: 0 0 4mm; padding: 4mm; min-height: 28mm; border: 0.3mm solid #333; }
+.attach { margin-top: 8mm; }
+.stamps th { width: 50%; text-align: center; } .stamps td { height: 45mm; }
+footer { margin-top: 14mm; padding-top: 3mm; border-top: 0.2mm solid #999; font-size: 9pt; color: #555; }
+`;
+
+/** 완성된 A4 HTML 문서. 스크립트는 CSP로 막는다. */
+export function buildPage(title: string, body: string, options: { fontUrl?: string; color?: string } = {}): string {
+  const { fontUrl = '/fonts/PretendardVariable.woff2', color = '#f97316' } = options;
+  const brand = /^#[0-9a-f]{6}$/i.test(color) ? color : '#f97316';
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: http: https:; font-src 'self' data:">
+<title>${escapeHtml(title)}</title><style>
+@font-face { font-family: Pretendard; src: url("${fontUrl}") format("woff2"); font-weight: 45 920; }
+:root { --brand: ${brand}; }${CSS}</style></head><body>${body}</body></html>`;
+}

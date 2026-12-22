@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, type ReactNode } from 'react';
 import type { ActionState } from '@/lib/action-state';
-import { primaryButton } from './styles';
+import { primaryButton, secondaryButton } from './styles';
 
 type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
 
@@ -33,12 +33,20 @@ export function SaveForm({ action, submitLabel, children }: { action: Action; su
   );
 }
 
-export function ConfirmButton({ action, id, label, question }: { action: Action; id: string; label: string; question: string }) {
+const TONE = {
+  primary: primaryButton,
+  secondary: secondaryButton,
+  danger: 'min-h-11 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60',
+};
+
+export function ConfirmButton({ action, id, label, question, tone = 'danger' }: {
+  action: Action; id: string; label: string; question?: string; tone?: keyof typeof TONE;
+}) {
   const [state, dispatch, pending] = useActionState(action, null);
   return (
-    <form action={dispatch} onSubmit={(e) => { if (!confirm(question)) e.preventDefault(); }}>
+    <form action={dispatch} onSubmit={(e) => { if (question && !confirm(question)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
-      <button disabled={pending} className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60">{label}</button>
+      <button disabled={pending} className={TONE[tone]}>{pending ? '처리 중…' : label}</button>
       {state && !state.ok && <p role="alert" className="mt-2 text-sm text-red-700">{state.message}</p>}
     </form>
   );

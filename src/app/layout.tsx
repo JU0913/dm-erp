@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 const pretendard = localFont({
-  src: './fonts/PretendardVariable.woff2',
+  src: '../../public/fonts/PretendardVariable.woff2',
   weight: '45 920',
   variable: '--font-pretendard',
   display: 'swap',
