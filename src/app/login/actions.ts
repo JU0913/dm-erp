@@ -16,6 +16,9 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
     email,
     options: { emailRedirectTo: `${origin}/auth/callback`, shouldCreateUser: true },
   });
+  if (error?.status === 429) {
+    return { message: '요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.', sent: false };
+  }
   if (error) {
     // 초대되지 않은 이메일은 트리거가 가입을 막는다. 존재 여부를 알리지 않도록 같은 안내를 준다.
     return { message: '로그인 링크를 보내지 못했습니다. 초대된 이메일인지 확인해 주세요.', sent: false };

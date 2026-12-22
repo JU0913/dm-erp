@@ -1,18 +1,24 @@
-import type { Metadata } from "next";
-import "./globals.css";
+import type { Metadata } from 'next';
+import localFont from 'next/font/local';
+import type { ReactNode } from 'react';
+import './globals.css';
+
+const pretendard = localFont({
+  src: './fonts/PretendardVariable.woff2',
+  weight: '45 920',
+  variable: '--font-pretendard',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
-  title: "디엠 ERP",
-  description: "주식회사 디엠공업사 사내 ERP",
+  title: '디엠 ERP',
+  description: '주식회사 디엠공업사 사내 ERP',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="ko"
-      className="h-full antialiased"
-    >
-      <body className="min-h-full">{children}</body>
+    <html lang="ko" className={`${pretendard.variable} antialiased`}>
+      <body>{children}</body>
     </html>
   );
 }

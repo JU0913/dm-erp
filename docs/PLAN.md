@@ -146,6 +146,7 @@ erDiagram
 | `employees` | name, department_id, site_id, position, job_title, hired_on, left_on, phone, email | **주민번호 컬럼 없음**. 1주차는 증명서용 최소 필드 |
 | `users` | auth_user_id(→auth.users), employee_id, display_name, email, is_active | Supabase Auth와 1:1 |
 | `user_roles` | user_id, role(`admin`/`manager`/`staff`), department_id(부서담당 범위) | |
+| `profiles`, `allowed_emails` | email, display_name, role / 초대 명단 | **구현됨(2단계)**. 위 `users`·`user_roles`를 `profiles` 하나로 합쳤다. 부서 범위는 `departments`를 만들 때 추가 |
 | `sensitive_grants` | user_id, area(`payroll`/`labor_contract`/`health_check`/`accident`/`litigation`), granted_by | 민감 영역 조회 권한 |
 | `approval_lines` | doc_type(템플릿 key), step, approver_user_id | 1주차는 테이블만, 6주차 결재에서 사용 |
 
