@@ -26,7 +26,7 @@ const GRANT_FIELDS = [
   ['regular', '정기 연차', '1월 1일에 생기는 일수'],
   ['monthly', '월차', '입사 1년 미만. 매달 개근하면 1일씩, 올해 생기는 개수'],
   ['carried', '이월', '작년에서 넘어온, 아직 쓸 수 있는 일수'],
-  ['adjustment', '조정', '더하거나(1) 뺄(-1) 일수. 이유를 메모에 적습니다'],
+  ['adjustment', '조정', '직원과 합의해 더하거나(1) 뺄(-1) 일수. 작년에 쓴 연차는 넣지 않습니다'],
 ] as const;
 
 function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?: Grant; year: number }) {
@@ -56,7 +56,7 @@ function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?:
               <input name="prior_used" inputMode="decimal" defaultValue={priorUsed} placeholder="예: 9 (하나도 안 썼으면 0)" aria-describedby="prior-hint" className={input} />
             </label>
             <p id="prior-hint" className="text-stone-600">
-              2026년에 매달 개근했으면 월차가 {prior.length}일 생겼습니다({formatDay(prior[0])}~{formatDay(prior.at(-1)!)}). 엑셀 대장에서 쓴 일수를 찾아 적으면 남은 일수가 자동으로 더해집니다.
+              2026년에 매달 개근했으면 월차가 {prior.length}일 생겼습니다({formatDay(prior[0])}~{formatDay(prior.at(-1)!)}). 엑셀 대장에서 쓴 일수를 그대로 적으세요. 남았으면 자동으로 더하고, 더 썼으면 추가 휴무로 표시합니다.
             </p>
           </div>
         )}
@@ -89,6 +89,8 @@ function Detail({ person: { employee, grant, usage, mine, left, split, expired, 
     ['쓰기로 정한 연차', `${formatDays(usage.planned)}${earlyLeave ? ` (${early} 포함)` : ''}`],
     ['계획대로 쓰면 연말에', left < 0 ? `0일 남고, 추가 휴무 ${formatDays(-left)}` : `${formatDays(left)} 남음`],
   ];
+  const over = grant?.prior_used != null ? grant.prior_used - prior : 0;
+  if (!exempt && over > 0) facts.push(['2026년 추가 휴무', `${formatDays(over)} (생긴 월차 ${prior}일보다 더 쉰 날. ${year}년 연차에서 빼지 않음)`]);
   if (!exempt && !earlyLeave && left !== undefined) facts.push(['조기퇴근', `${usage.count.조}회 (연차에서 빼지 않음)`]);
   // 월차와 연차의 끝나는 날이 다른 해에는 따로 보여준다.
   const pools = split && split.until < `${year}-12-31` ? [

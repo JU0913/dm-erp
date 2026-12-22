@@ -114,6 +114,10 @@ test('2026년 입사자는 쓴 월차를 적어야 촉구 대상이 정해진다
   await page.getByLabel('2026년에 쓴 월차(일)').fill('9');
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.getByText('(정기 12 + 월차 2)')).toBeVisible();
+  await page.getByLabel('2026년에 쓴 월차(일)').fill('11');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByText('2일 (생긴 월차 9일보다 더 쉰 날')).toBeVisible();
+  await expect(page.getByText('(정기 12 + 월차 2)')).toBeVisible();
   await page.goto('/tasks');
   await expect(page.getByText(/그 뒤의 할 일/)).toBeVisible();
   await expect(task).toHaveCount(0);
