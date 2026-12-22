@@ -61,7 +61,7 @@
 | 1 | 경영관리 | 경영현황, 사업계획, 경영보고, 업무분장 | 준비중 |
 | 2 | 법인관리 | **법인정보**, 주주, 임원, 정관, 등기, 주주총회 | 법인정보 |
 | 3 | 회계재무 | 매입, 매출, 지출, 자금, 세금, 결산, 고정비 | 준비중 |
-| 4 | 인사급여 | 직원, 입퇴사, 근로계약, 근태, 연차, 급여, 퇴직금 | 준비중 (직원 최소 목록만 양식용) |
+| 4 | 인사급여 | 직원, 입퇴사, 근로계약, 근태, 연차, 급여, 퇴직금 | 직원·연차 구현, 나머지 준비중 |
 | 5 | 계약법률 | 계약서, 임대차, 분쟁, 소송, 법률자문 | 준비중 |
 | 6 | 사업관리 | 사업자등록, 인허가, **사업장 이전**, 신축 | 사업장 관리 |
 | 7 | 자동차정비사업 | 정비업 등록, 정비책임자, 기술인력, 정도검사 | 준비중 |
@@ -147,6 +147,7 @@ erDiagram
 | `departments` | name, parent_id, sort | 1주차는 빈 목록 + 데모 |
 | `employees`, `employee_private` | name, department(글자), position, duty, hired_on, left_on, user_id / birth, address, phone, note | **구현됨(5단계)**. 기본정보는 관리자와 본인, 개인정보는 관리자만. **주민번호 컬럼 없음** |
 | `employee_pay`, `employee_payroll` | effective_from, base_pay, fixed_overtime_pay, other_allowance / 계좌, 퇴직금 정산 여부 | **구현됨(5단계)**. `payroll` 지정을 받은 관리자만. 급여는 적용일 이력. 금액 계산은 하지 않는다 |
+| `holidays`, `leave_rules`, `leave_grants`, `leave_entries` | day, name / year, early_leave_days / employee_id, year, regular, monthly, carried, adjustment, note / employee_id, work_date, code | **구현됨(6단계)**. 관리자가 기록하고 직원은 본인 것만 본다. 기록의 audit_logs는 저장 한 번에 한 줄 |
 | `users` | auth_user_id(→auth.users), employee_id, display_name, email, is_active | Supabase Auth와 1:1 |
 | `user_roles` | user_id, role(`admin`/`manager`/`staff`), department_id(부서담당 범위) | |
 | `profiles`, `allowed_emails` | email, display_name, role / 초대 명단 | **구현됨(2단계)**. 위 `users`·`user_roles`를 `profiles` 하나로 합쳤다. 부서 범위는 `departments`를 만들 때 추가 |
@@ -275,6 +276,15 @@ docs/PLAN.md  CLAUDE.md
 | 휴대폰 화면에서 깨지지 않는다 | 360×800, 390×844에서 사이드바·작성·미리보기 스크린샷 확인 |
 
 ---
+
+### 연차 (6단계, 2026-12-22 사용자 결정)
+- 근거는 회사의 2027 연차관리대장이다. 월요일 시작, 첫 월요일이 있는 주가 1주차. 1~3주차 금요일 전원 2시간 조기퇴근, 4주차는 월·화에 나누고 달마다 요일을 바꾼다(공휴일이면 다음 평일). 5주차는 없다.
+- 기호: 조(조기퇴근) 연 반 공(공가·경조) 결. 출근은 저장하지 않는다.
+- 조기퇴근 1회 차감은 **0일(횟수만 기록)** 이 기본이다. 고용노동부는 제62조 연차 대체를 1일 단위로 해석한다(임금근로시간과-2819, 2021.12.11.). 노무사 확인 뒤 화면에서 0.25일로 바꿀 수 있다.
+- 부여 일수는 회계연도 기준 계산값을 보여주고 사람이 확정한다. 전년도 입사자는 15일 × 재직일수 ÷ 그해 일수를 0.5일 단위로 올린다. 월차는 매달 개근을 가정한다. 80% 미만 출근은 자동으로 판단하지 않는다.
+- 직위가 '대표'로 시작하면 연차 계산에서 뺀다. 직원마다 바꿀 수 있다.
+- 연차를 다 쓴 직원도 쉬게 하고 기록한다. 모자란 만큼은 '추가 휴무'로 보여주고 다음 해에서 자동으로 빼지 않는다.
+- 남은 연차는 사용촉진제도로 안내한다. 1·2차 촉진 통지서와 대상자 목록은 다음 단계.
 
 ### 운영 방식 (2026-12-22 사용자 결정)
 당분간 한 사람이 PC 한 대에서 로컬로 쓴다. 클라우드 배포는 나중에 다시 검토한다.

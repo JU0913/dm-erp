@@ -14,10 +14,13 @@ async function Audit() {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('audit_logs').select('id, at, actor_email, table_name, action, before, after')
-    .order('id', { ascending: false }).limit(LIMIT);
+  const [{ data, error }, people] = await Promise.all([
+    supabase.from('audit_logs').select('id, at, actor_email, table_name, row_id, action, before, after').order('id', { ascending: false }).limit(LIMIT),
+    supabase.from('employees').select('id, name'),
+  ]);
   if (error) throw new Error('변경 기록을 읽지 못했습니다.');
+
+  const names = new Map(people.data?.map((e) => [e.id, e.name]));
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -28,7 +31,8 @@ async function Audit() {
       <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-5">
         {data.length === 0 && <li className="py-4 text-sm text-stone-500">아직 기록이 없습니다.</li>}
         {data.map((log) => {
-          const target = targetName(log.table_name, log.after ?? log.before);
+          const row = log.after ?? log.before;
+          const target = targetName(log.table_name, row) || names.get(row?.employee_id ?? log.row_id);
           return (
             <li key={log.id} className="grid gap-1 py-4 text-sm md:grid-cols-[12rem_1fr] md:gap-4">
               <p className="text-stone-500">{time.format(new Date(log.at))}</p>
