@@ -108,6 +108,18 @@ export function suggestGrant(e: LeaveEmployee, year: number): Pick<Grant, 'regul
   return { regular: Math.ceil((30 * worked) / total) / 2, monthly };
 }
 
+/** 그 해 입사 기념일에 입사일 기준으로 생기는 일수. 회계연도 계산값보다 많으면 화면에서 알려준다. */
+export function anniversaryDays(e: LeaveEmployee, year: number): { day: string; days: number } | undefined {
+  const years = year - Number(e.hired_on.slice(0, 4));
+  if (years < 1 || isExempt(e)) return undefined;
+  const day = e.hired_on.slice(5) === '02-29' ? `${year}-03-01` : `${year}${e.hired_on.slice(4)}`;
+  return { day, days: Math.min(25, 15 + Math.floor((years - 1) / 2)) };
+}
+
+/** '정기 21 + 이월 7.5'처럼 부여 내역을 보여준다. */
+export const describeGrant = (g: Grant) => ([['정기', g.regular], ['월차', g.monthly], ['이월', g.carried], ['조정', g.adjustment]] as const)
+  .filter(([, n]) => n !== 0).map(([label, n], i) => `${i ? (n < 0 ? ' − ' : ' + ') : ''}${label} ${i ? Math.abs(n) : n}`).join('');
+
 export const grantTotal = (g: Grant) => g.regular + g.monthly + g.carried + g.adjustment;
 
 export type Usage = { count: Record<Code, number>; used: number; planned: number };

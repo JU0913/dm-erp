@@ -40,7 +40,7 @@ const BADGE: Record<string, string> = {
   발행: 'bg-green-100 text-green-800',
   예정: 'bg-orange-100 text-orange-800', '작성 중': 'bg-orange-100 text-orange-800',
   폐기: 'bg-red-100 text-red-800',
-  '확정 전': 'bg-orange-100 text-orange-800', '추가 휴무': 'bg-sky-100 text-sky-800',
+  '확정 전': 'bg-orange-100 text-orange-800', 지금: 'bg-orange-100 text-orange-800', 지남: 'bg-red-100 text-red-800', '추가 휴무': 'bg-sky-100 text-sky-800',
 };
 
 export function Badge({ children }: { children: string }) {

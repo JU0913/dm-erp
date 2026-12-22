@@ -5,7 +5,7 @@ import { input } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import {
-  CODE_LABEL, FIRST_YEAR, formatDays, grantTotal, isExempt, LAST_YEAR, readPeriod, suggestGrant, summarize, type Entry, type Grant, type LeaveEmployee, type Usage,
+  anniversaryDays, CODE_LABEL, describeGrant, FIRST_YEAR, formatDays, grantTotal, isExempt, LAST_YEAR, readPeriod, suggestGrant, summarize, type Entry, type Grant, type LeaveEmployee, type Usage,
 } from '@/lib/leave';
 import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
 import { createClient } from '@/lib/supabase/server';
@@ -26,6 +26,7 @@ const GRANT_FIELDS = [
 
 function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?: Grant; year: number }) {
   const suggested = suggestGrant(employee, year);
+  const legal = anniversaryDays(employee, year);
   const values: Record<string, number | string> = { carried: 0, adjustment: 0, note: '', ...suggested, ...grant };
   return (
     <section className="border-t border-stone-200 pt-5">
@@ -34,6 +35,11 @@ function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?:
         {employee.hired_on} 입사 기준 계산값은 정기 {formatDays(suggested.regular)}, 월차 {formatDays(suggested.monthly)}입니다.
         {!grant && ' 확인한 뒤 저장해야 남은 연차가 계산됩니다.'}
       </p>
+      {legal && legal.days > (grant ? grant.regular + grant.adjustment : suggested.regular) && (
+        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          입사일 기준으로는 {legal.day}에 {formatDays(legal.days)}이 됩니다. 1월 1일 기준으로 계산해 생기는 차이이고, 퇴직할 때 비교해 모자라면 정산합니다. 미리 더하려면 조정 칸에 넣으세요.
+        </p>
+      )}
       <SaveForm action={saveGrant} submitLabel={grant ? '저장' : '이대로 확정'}>
         <input type="hidden" name="id" value={employee.id} />
         <input type="hidden" name="year" value={year} />
@@ -55,7 +61,7 @@ function Detail({ person: { employee, grant, usage, mine, left }, year, isAdmin,
   const exempt = isExempt(employee);
   const days = mine.filter((e) => e.code !== '조').sort((a, b) => a.work_date.localeCompare(b.work_date));
   const facts: [string, string][] = exempt ? [] : [
-    ['부여', grant ? formatDays(grantTotal(grant)) : '확정 전'], ['사용', formatDays(usage.used)], ['예정', formatDays(usage.planned)],
+    ['부여', grant ? `${formatDays(grantTotal(grant))} (${describeGrant(grant)})` : '확정 전'], ['사용', formatDays(usage.used)], ['예정', formatDays(usage.planned)],
     ['남은 연차', left === undefined ? '부여를 확정하면 나옵니다' : formatDays(Math.max(0, left))],
   ];
   if (left !== undefined && left < 0) facts.push(['추가 휴무', `${formatDays(-left)} (연차를 다 쓰고 회사가 더 쉬게 한 날)`]);

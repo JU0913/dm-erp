@@ -148,6 +148,7 @@ erDiagram
 | `employees`, `employee_private` | name, department(글자), position, duty, hired_on, left_on, user_id / birth, address, phone, note | **구현됨(5단계)**. 기본정보는 관리자와 본인, 개인정보는 관리자만. **주민번호 컬럼 없음** |
 | `employee_pay`, `employee_payroll` | effective_from, base_pay, fixed_overtime_pay, other_allowance / 계좌, 퇴직금 정산 여부 | **구현됨(5단계)**. `payroll` 지정을 받은 관리자만. 급여는 적용일 이력. 금액 계산은 하지 않는다 |
 | `holidays`, `leave_rules`, `leave_grants`, `leave_entries` | day, name / year, early_leave_days / employee_id, year, regular, monthly, carried, adjustment, note / employee_id, work_date, code | **구현됨(6단계)**. 관리자가 기록하고 직원은 본인 것만 본다. 기록의 audit_logs는 저장 한 번에 한 줄 |
+| `tasks` | source_key, employee_id, title, start_on, due_on, status(`open`/`done`/`skipped`), done_on, note | **구현됨(7단계)**. 관리자만 |
 | `users` | auth_user_id(→auth.users), employee_id, display_name, email, is_active | Supabase Auth와 1:1 |
 | `user_roles` | user_id, role(`admin`/`manager`/`staff`), department_id(부서담당 범위) | |
 | `profiles`, `allowed_emails` | email, display_name, role / 초대 명단 | **구현됨(2단계)**. 위 `users`·`user_roles`를 `profiles` 하나로 합쳤다. 부서 범위는 `departments`를 만들 때 추가 |
@@ -284,7 +285,8 @@ docs/PLAN.md  CLAUDE.md
 - 부여 일수는 회계연도 기준 계산값을 보여주고 사람이 확정한다. 전년도 입사자는 15일 × 재직일수 ÷ 그해 일수를 0.5일 단위로 올린다. 월차는 매달 개근을 가정한다. 80% 미만 출근은 자동으로 판단하지 않는다.
 - 직위가 '대표'로 시작하면 연차 계산에서 뺀다. 직원마다 바꿀 수 있다.
 - 연차를 다 쓴 직원도 쉬게 하고 기록한다. 모자란 만큼은 '추가 휴무'로 보여주고 다음 해에서 자동으로 빼지 않는다.
-- 남은 연차는 사용촉진제도로 안내한다. 1·2차 촉진 통지서와 대상자 목록은 다음 단계.
+- 남은 연차는 사용촉진제도로 안내한다. 통지서 양식은 다음 단계.
+- 촉구 기한(월차 4번, 연차 2번)은 입사일로 계산해 `/tasks`에 보여주고, 직원이 받은 날을 기록한다. 계산값은 저장하지 않고 처리 결과만 `tasks`에 남긴다. 주말·공휴일이면 시작은 다음 평일, 마감은 앞 평일.
 
 ### 운영 방식 (2026-12-22 사용자 결정)
 당분간 한 사람이 PC 한 대에서 로컬로 쓴다. 클라우드 배포는 나중에 다시 검토한다.

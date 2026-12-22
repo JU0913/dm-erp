@@ -23,6 +23,7 @@ export const TABLE_LABEL: Record<string, string> = {
   leave_rules: '연차 기준',
   leave_grants: '연차 부여',
   leave_entries: '연차 기록',
+  tasks: '할 일',
 };
 export const ACTION_LABEL: Record<string, string> = {
   insert: '등록', update: '수정', delete: '삭제', issue: '발행', print: '인쇄',
@@ -33,13 +34,14 @@ const FIELD_LABEL: Record<string, string> = {
   effective_from: '시행일', ended_on: '사용 종료일', primary_color: '대표 색', storage_path: '파일', mime: '형식',
   leave_exempt: '연차 대상에서 뺌', day: '날짜', year: '연도', early_leave_days: '조기퇴근 1회 차감(일)',
   regular: '정기 연차', monthly: '월차', carried: '이월', adjustment: '조정',
+  start_on: '시작일', due_on: '기한', done_on: '처리한 날',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
-  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id']);
+  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key']);
 
-const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기' };
+const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음' };
 
 function show(key: string, value: unknown) {
   if (key === 'deleted_at') return value ? '예' : '아니요';
@@ -52,7 +54,7 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', employees: 'name', holidays: 'name' }[table];
+  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 

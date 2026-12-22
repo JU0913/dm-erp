@@ -1,8 +1,35 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { listBox, ListLink } from '@/components/ui/split-view';
 import { card } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
+import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
+import { readBoard } from '@/lib/task-data';
+import { formatDay } from '@/lib/tasks';
+
+const TOP = 5;
+
+async function UrgentTasks() {
+  if ((await requireUser()).role !== 'admin') return null;
+  const { overdue, now } = await readBoard(await createClient(), todayInSeoul());
+  const items = [...overdue.map((item) => ({ item, badge: '지남' })), ...now.map((item) => ({ item, badge: '지금' }))];
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-semibold">지금 할 일 {items.length}건</h2>
+        <Link href="/tasks" className="inline-flex min-h-11 items-center text-sm font-medium text-orange-700 hover:underline">모두 보기</Link>
+      </div>
+      {items.length === 0 ? <p className={`${card} text-sm text-stone-600`}>지금 할 일이 없습니다.</p> : (
+        <ul className={listBox}>
+          {items.slice(0, TOP).map(({ item, badge }) => (
+            <ListLink key={item.ref} href={`/tasks?id=${encodeURIComponent(item.ref)}`} selected={false} title={item.title} sub={`${formatDay(item.by)}까지`} badge={badge} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 async function RecentDocuments() {
   await requireUser();
@@ -21,14 +48,7 @@ export default function HomePage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <h1 className="text-2xl font-bold">홈</h1>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {['오늘 할 일', '기한 임박'].map((title) => (
-          <section key={title} className={card}>
-            <h2 className="font-semibold">{title}</h2>
-            <p className="mt-2 text-sm text-stone-500">준비중입니다.</p>
-          </section>
-        ))}
-      </div>
+      <Suspense fallback={<p className="text-sm text-stone-500">불러오는 중…</p>}><UrgentTasks /></Suspense>
       <section>
         <h2 className="mb-3 font-semibold">최근 발행 문서</h2>
         <Suspense fallback={<p className="text-sm text-stone-500">불러오는 중…</p>}><RecentDocuments /></Suspense>
