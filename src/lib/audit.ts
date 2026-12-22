@@ -33,7 +33,7 @@ const FIELD_LABEL: Record<string, string> = {
   name: '이름', role: '역할', display_name: '이름', deleted_at: '사용 중지·취소', area: '영역',
   effective_from: '시행일', ended_on: '사용 종료일', primary_color: '대표 색', storage_path: '파일', mime: '형식',
   leave_exempt: '연차 대상에서 뺌', day: '날짜', year: '연도', early_leave_days: '조기퇴근 1회 차감(일)',
-  regular: '정기 연차', monthly: '월차', carried: '이월', adjustment: '조정',
+  regular: '정기 연차', monthly: '월차', carried: '이월', prior_used: '2026년에 쓴 월차', adjustment: '조정',
   risk: '위험도', reply: '사용 계획서', start_on: '시작일', due_on: '기한', done_on: '처리한 날',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
 };

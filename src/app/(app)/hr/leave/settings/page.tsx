@@ -27,7 +27,7 @@ async function Settings({ searchParams }: { searchParams: Params }) {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className={card}>
           <h2 className="mb-3 font-semibold">조기퇴근 1회에 빼는 연차</h2>
-          <SaveForm key={`${year}-${earlyLeave}`} action={saveRule} submitLabel="저장">
+          <SaveForm key={year} action={saveRule} submitLabel="저장">
             <input type="hidden" name="year" value={year} />
             <label className="block space-y-1.5 text-sm font-medium"><span>{year}년 기준</span>
               <select name="early_leave_days" defaultValue={earlyLeave} className={input}>

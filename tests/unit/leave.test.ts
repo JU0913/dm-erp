@@ -98,3 +98,12 @@ it('기간과 부여 일수 입력을 확인한다', () => {
   expect(readGrant(form({ regular: '열' })).error).toContain('숫자');
   expect(readGrant(form({ adjustment: '-1' })).error).toContain('이유');
 });
+
+it('2026년에 쓴 월차를 받으면 남은 일수를 이월로 계산한다', () => {
+  const read = (prior_used: string, prior = 9) => { const f = new FormData(); f.set('prior_used', prior_used); f.set('carried', '3'); return readGrant(f, prior); };
+  expect(read('4').values).toMatchObject({ prior_used: 4, carried: 5 });
+  expect(read('0').values).toMatchObject({ prior_used: 0, carried: 9 });
+  expect(read('').values).toMatchObject({ prior_used: null, carried: 0 });
+  expect(read('9.5').error).toContain('조정');
+  expect(read('4', 0).values).toMatchObject({ prior_used: null, carried: 3 }); // 2026년 입사자가 아니면 이월 칸을 그대로 쓴다
+});

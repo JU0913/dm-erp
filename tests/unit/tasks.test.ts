@@ -49,7 +49,7 @@ it('급한 순서로 나누고, 처리한 기한은 다시 나오지 않는다',
 });
 
 it('부여 내역과 입사일 기준 일수를 보여준다', () => {
-  expect(describeGrant({ regular: 21, monthly: 0, carried: 7.5, adjustment: -1, note: '' })).toBe('정기 21 + 이월 7.5 − 조정 1');
+  expect(describeGrant({ regular: 21, monthly: 0, carried: 7.5, adjustment: -1, note: '', prior_used: null })).toBe('정기 21 + 이월 7.5 − 조정 1');
   expect(anniversaryDays(person('2012-01-02'), 2027)).toEqual({ day: '2027-01-02', days: 22 });
   expect(anniversaryDays(person('2013-08-05'), 2027)?.days).toBe(21);
   expect(anniversaryDays(person('2027-01-02'), 2027)).toBeUndefined();

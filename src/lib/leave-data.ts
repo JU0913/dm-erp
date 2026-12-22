@@ -39,7 +39,7 @@ export async function readEarlyLeaveDays(supabase: Client, year: number): Promis
 }
 
 export async function readGrants(supabase: Client, year: number): Promise<Map<string, Grant>> {
-  const { data, error } = await supabase.from('leave_grants').select('employee_id, regular, monthly, carried, adjustment, note').eq('year', year).is('deleted_at', null);
+  const { data, error } = await supabase.from('leave_grants').select('employee_id, regular, monthly, carried, adjustment, note, prior_used').eq('year', year).is('deleted_at', null);
   if (error) throw new Error('부여 일수를 읽지 못했습니다.');
   return new Map(data.map(({ employee_id, ...grant }) => [employee_id, grant]));
 }
