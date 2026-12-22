@@ -47,4 +47,4 @@ npm test            # 단위 테스트, DB 권한 테스트(롤백되어 데이�
 npm run test:e2e    # 브라우저 테스트. 처음 한 번 npx playwright install chromium
 ```
 
-`test:e2e`는 로컬 DB에 `e2e-…@example.test` 계정과 2096년 날짜의 폐기 문서를 남긴다. 실제 정보가 든 DB에서는 실행하지 않는다.
+`test:e2e`는 로컬 DB에 `e2e-…@example.test` 계정, 가상 직원, 2096년 날짜의 폐기 문서, 2098년 연차 기록을 남긴다. 실제 정보가 든 DB에서는 실행하지 않는다.

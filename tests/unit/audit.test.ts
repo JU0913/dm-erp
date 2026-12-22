@@ -13,6 +13,12 @@ describe('describeChange', () => {
   it('등록할 때 빈 항목은 빼고 보여준다', () => {
     expect(describeChange(null, { email: 'a@example.test', display_name: '', deleted_at: null })).toEqual(['이메일: a@example.test']);
   });
+  it('한꺼번에 저장한 연차 기록은 앞의 몇 건과 나머지 개수를 보여준다', () => {
+    const changes = Array.from({ length: 7 }, (_, i) => ({ name: '가상직원', work_date: `2027-01-0${i + 1}`, from: null, to: '조' }));
+    const lines = describeChange(null, { changes });
+    expect(lines[0]).toBe('가상직원 2027-01-01: 출근 → 조');
+    expect(lines.slice(5)).toEqual(['외 2건']);
+  });
 });
 
 describe('메뉴', () => {

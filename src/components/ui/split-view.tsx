@@ -5,17 +5,19 @@ import { card } from './styles';
 
 /** 목록 + 오른쪽 상세 패널. 1024px 미만에서는 상세를 열면 목록 대신 전체 화면으로 보여준다. */
 export function SplitView({ title, description, actions, list, detail, backHref }: {
-  title: string; description?: string; actions?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
+  title?: string; description?: string; actions?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
 }) {
   return (
     <div className="mx-auto max-w-6xl">
-      <div className={`mb-6 flex-wrap items-start justify-between gap-4 ${detail ? 'hidden lg:flex' : 'flex'}`}>
-        <div>
-          <h1 className="text-2xl font-bold">{title}</h1>
-          {description && <p className="mt-1 text-sm text-stone-600">{description}</p>}
+      {title && (
+        <div className={`mb-6 flex-wrap items-start justify-between gap-4 ${detail ? 'hidden lg:flex' : 'flex'}`}>
+          <div>
+            <h1 className="text-2xl font-bold">{title}</h1>
+            {description && <p className="mt-1 text-sm text-stone-600">{description}</p>}
+          </div>
+          {actions}
         </div>
-        {actions}
-      </div>
+      )}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <div className={`min-w-0 space-y-6 ${detail ? 'hidden lg:block' : ''}`}>{list}</div>
         {detail ? (
@@ -38,6 +40,7 @@ const BADGE: Record<string, string> = {
   발행: 'bg-green-100 text-green-800',
   예정: 'bg-orange-100 text-orange-800', '작성 중': 'bg-orange-100 text-orange-800',
   폐기: 'bg-red-100 text-red-800',
+  '확정 전': 'bg-orange-100 text-orange-800', '추가 휴무': 'bg-sky-100 text-sky-800',
 };
 
 export function Badge({ children }: { children: string }) {

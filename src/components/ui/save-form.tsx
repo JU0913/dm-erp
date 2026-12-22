@@ -47,7 +47,7 @@ export function ConfirmButton({ action, id, label, question, tone = 'danger' }: 
     <form action={dispatch} onSubmit={(e) => { if (question && !confirm(question)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
       <button disabled={pending} className={TONE[tone]}>{pending ? '처리 중…' : label}</button>
-      {state && !state.ok && <p role="alert" className="mt-2 text-sm text-red-700">{state.message}</p>}
+      {state?.message && <p role={state.ok ? 'status' : 'alert'} className={`mt-2 text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
     </form>
   );
 }
