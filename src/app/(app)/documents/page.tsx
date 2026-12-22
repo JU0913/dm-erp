@@ -76,7 +76,7 @@ async function Detail({ doc, user }: { doc: DocumentRow; user: CurrentUser }) {
 
       {isAdmin && doc.source_key && (
         <p className="text-sm text-stone-700">
-          {doc.status === 'draft' ? '발행하면 인쇄할 수 있습니다. ' : '인쇄해서 직접 주고 서명을 받은 뒤, 받은 날을 할 일에 기록하세요. '}
+          {doc.status === 'draft' ? '발행하면 인쇄할 수 있습니다. ' : '인쇄해서 서명을 받은 뒤, 받은 날을 할 일에 기록하세요. '}
           <Link href={`/tasks?id=${encodeURIComponent(doc.source_key)}`} className="font-medium text-orange-700 underline">할 일로 돌아가기</Link>
         </p>
       )}

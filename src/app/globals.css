@@ -20,3 +20,14 @@ body {
   outline: 2px solid var(--color-orange-700);
   outline-offset: 2px;
 }
+
+/* 가는 스크롤 막대. 마우스를 올리거나 안에서 키보드로 움직일 때만 보인다. */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+.thin-scroll:hover,
+.thin-scroll:focus-within {
+  scrollbar-color: var(--color-stone-300) transparent;
+}
