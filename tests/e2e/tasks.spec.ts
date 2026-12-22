@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+import { login } from './helpers';
+
+const NAME = `가상촉구${Date.now().toString().slice(-6)}`;
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+
+test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌다가 취소하면 돌아온다', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await login(page, 'admin@example.test');
+  // 1차 촉구 기간이 며칠 전에 시작된 직원: 약 9개월 5일 전 입사
+  const hired = new Date(Date.now() + 9 * 3_600_000);
+  hired.setUTCDate(Math.min(hired.getUTCDate(), 28));
+  hired.setUTCMonth(hired.getUTCMonth() - 9);
+  hired.setUTCDate(hired.getUTCDate() - 3);
+  await page.goto('/hr/employees?mode=new');
+  await page.getByLabel('이름').fill(NAME);
+  await page.getByLabel('입사일').fill(iso(hired));
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
+
+  await page.goto('/tasks');
+  const link = page.getByRole('link', { name: `월차 1차 촉구서 · ${NAME}` });
+  await expect(link).toContainText('지금');
+  await link.click();
+  await expect(page.getByText('종이로 직접 주고')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/tasks.png', fullPage: true });
+  await page.getByLabel('처리 결과').selectOption('skipped');
+  await page.getByRole('button', { name: '처리 기록' }).click();
+  await expect(page.getByText('필요 없는 이유를 메모에')).toBeVisible();
+  await page.getByLabel('처리 결과').selectOption('done');
+  await page.getByRole('button', { name: '처리 기록' }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.getByText(/처리한 일 \d+건 보기/).click();
+  await expect(link).toContainText('완료');
+  await link.click();
+  await page.getByRole('button', { name: '처리 취소' }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(link).toContainText('지금');
+
+  await page.goto('/tasks?new');
+  await page.getByLabel('할 일', { exact: false }).first().fill(`${NAME} 확인`);
+  await page.getByLabel('기한', { exact: false }).first().fill(iso(new Date()));
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  const own = page.getByRole('link', { name: `${NAME} 확인` });
+  await own.click();
+  await page.getByRole('button', { name: '삭제' }).click();
+  await expect(own).toHaveCount(0);
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /지금 할 일 \d+건/ })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/home-tasks.png', fullPage: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/tasks');
+  await expect(link).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: 'test-results/screens/tasks-m.png' });
+});
+
+test('직원에게는 할 일 메뉴가 없다', async ({ page }) => {
+  await login(page, 'staff@example.test');
+  await expect(page.getByRole('link', { name: '할 일' })).toHaveCount(0);
+  await page.goto('/tasks');
+  await expect(page.getByRole('link', { name: '할 일 추가' })).toHaveCount(0);
+});

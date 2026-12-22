@@ -25,7 +25,7 @@ const group = (id: string, label: string, items: (string | MenuItem)[]): MenuGro
 
 export const topMenu: MenuItem[] = [
   ready('home', '홈', '/'),
-  soon('tasks', '할 일'),
+  ready('tasks', '할 일', '/tasks', ['admin']),
   soon('calendar', '일정'),
   ready('documents', '문서함', '/documents'),
 ];

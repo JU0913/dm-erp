@@ -92,7 +92,7 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
 
   return (
     <nav aria-label="주 메뉴" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3">
-      {topMenu.map((item) => (
+      {visibleItems(topMenu, role).map((item) => (
         <ItemLink key={item.id} item={item} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} />
       ))}
       <div className="my-2 shrink-0 border-t border-stone-200" />
@@ -193,8 +193,8 @@ export function AppShell({ user, siteName, children }: { user: ShellUser; siteNa
         <main className="flex-1 px-4 pb-24 pt-6 lg:px-8 lg:pb-10">{children}</main>
       </div>
 
-      <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {topMenu.map((tab) => {
+      <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {visibleItems(topMenu, user.role).map((tab) => {
           const active = isActive(pathname, tab.href);
           const Icon = ICONS[tab.id];
           return (
