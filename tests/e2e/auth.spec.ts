@@ -1,25 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-const MAIL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324';
-
-async function requestLink(page: Page, email: string) {
-  await page.goto('/login');
-  await page.getByLabel('이메일로 로그인 링크 받기').fill(email);
-  await page.getByRole('button', { name: '로그인 링크 보내기' }).click();
-}
-
-async function login(page: Page, email: string) {
-  const search = `${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`;
-  const latest = async () => (await (await page.request.get(search)).json()).messages[0]?.ID;
-  const before = await latest();
-  await requestLink(page, email);
-  await expect(page.getByText('로그인 링크를 보냈습니다')).toBeVisible();
-  await expect.poll(latest).not.toBe(before);
-  const mail = await (await page.request.get(`${MAIL}/api/v1/message/${await latest()}`)).json();
-  await page.goto(mail.HTML.match(/href="([^"]+)"/)[1].replaceAll('&amp;', '&'));
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe('/');
-}
+import { expect, test } from '@playwright/test';
+import { login, requestLink } from './helpers';
 
 test('로그인하지 않으면 로그인 화면으로 간다', async ({ page }) => {
   await page.goto('/settings/users');
@@ -97,10 +77,20 @@ for (const width of [360, 390, 1280]) {
     }
     await expect(page.getByRole('heading', { name: 'TBM' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    for (const [path, title] of [['/settings/users', '사용자·권한'], ['/settings/audit', '변경 기록']]) {
+    for (const [path, title] of [
+      ['/settings/users', '사용자·권한'], ['/settings/audit', '변경 기록'], ['/corp/profile', '법인정보'],
+      ['/corp/brand', '로고·브랜드'], ['/corp/bank-accounts', '계좌'], ['/business/sites', '사업장'],
+    ]) {
       await page.goto(path);
-      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await fits(path.split('/')[2]);
     }
+    await page.goto('/corp/profile?new');
+    await expect(page.getByRole('heading', { name: '법인정보 변경 등록' })).toBeVisible();
+    await fits('profile-new');
+    await page.goto('/business/sites');
+    await page.getByRole('link', { name: /서초정비사업소/ }).click();
+    await expect(page.getByRole('heading', { name: '서초정비사업소' })).toBeVisible();
+    await fits('site-detail');
   });
 }

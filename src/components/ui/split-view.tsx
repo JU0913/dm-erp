@@ -1,0 +1,65 @@
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { Suspense, type ReactNode } from 'react';
+import { card } from './styles';
+
+/** 목록 + 오른쪽 상세 패널. 1024px 미만에서는 상세를 열면 목록 대신 전체 화면으로 보여준다. */
+export function SplitView({ title, description, actions, list, detail, backHref }: {
+  title: string; description?: string; actions?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
+}) {
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className={`mb-6 flex-wrap items-start justify-between gap-4 ${detail ? 'hidden lg:flex' : 'flex'}`}>
+        <div>
+          <h1 className="text-2xl font-bold">{title}</h1>
+          {description && <p className="mt-1 text-sm text-stone-600">{description}</p>}
+        </div>
+        {actions}
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className={`min-w-0 space-y-6 ${detail ? 'hidden lg:block' : ''}`}>{list}</div>
+        {detail ? (
+          <section aria-label="상세" className={card}>
+            <Link href={backHref} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900 lg:hidden">
+              <ArrowLeft aria-hidden className="size-4" /> 목록으로
+            </Link>
+            {detail}
+          </section>
+        ) : (
+          <p className="hidden rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-500 lg:block">왼쪽에서 항목을 고르면 여기에 상세가 나옵니다.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const BADGE: Record<string, string> = {
+  현재: 'bg-green-100 text-green-800', 운영: 'bg-green-100 text-green-800',
+  예정: 'bg-orange-100 text-orange-800',
+};
+
+export function Badge({ children }: { children: string }) {
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE[children] ?? 'bg-stone-100 text-stone-600'}`}>{children}</span>;
+}
+
+export function ListLink({ href, selected, title, sub, badge }: { href: string; selected: boolean; title: string; sub?: string; badge?: string }) {
+  return (
+    <li>
+      <Link href={href} aria-current={selected ? 'true' : undefined} className={`flex min-h-14 items-center justify-between gap-3 px-5 py-3 text-sm ${selected ? 'bg-orange-50' : 'hover:bg-stone-50'}`}>
+        <span className="min-w-0">
+          <span className="block font-medium">{title}</span>
+          {sub && <span className="block text-stone-500">{sub}</span>}
+        </span>
+        {badge && <Badge>{badge}</Badge>}
+      </Link>
+    </li>
+  );
+}
+
+export const listBox = 'divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white';
+
+export function Loading({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<p className="text-sm text-stone-500">불러오는 중…</p>}>{children}</Suspense>;
+}
+
+export type SearchParams = Promise<{ id?: string; new?: string }>;

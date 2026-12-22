@@ -34,6 +34,8 @@
 | 방배 신축장 | 서울특별시 서초구 방배동 남태령 인근 | 예정 | 개설 시 `운영`으로 변경 |
 
 개발용 데모 데이터(가상): 직원 5명, 부서 3개, 그리고 완료 기준 확인용으로 `디엠오토컴플렉스` 가상 시행일 행 1개.
+법인정보·브랜드 첫 행의 시행일은 2011-01-01로 둔다(개업 연도의 첫날, 실제 개업일 아님).
+일자를 모르는 개설일·폐쇄일은 비우고 메모에 적는다.
 데모 데이터는 `supabase/seed.dev.sql`에만 두고 운영 DB에는 넣지 않는다.
 
 ---
@@ -138,7 +140,7 @@ erDiagram
 
 | 테이블 | 주요 컬럼 | 규칙 |
 | --- | --- | --- |
-| `company_profiles` | legal_name, trade_name, english_name, corp_type, biz_no, corp_reg_no, ceo_name, biz_type, biz_item, capital, founded_on, phone, fax, email, hq_address, **effective_from date** | `effective_from` 유니크(삭제 안 된 행 중). 발행일 기준 최신 행이 유효 |
+| `company_profiles` | legal_name, trade_name, english_name, corp_type, biz_no, corp_reg_no, ceo_name, biz_type, biz_item, capital, founded_year, phone, fax, email, hq_address, **effective_from date** | `effective_from` 유니크(삭제 안 된 행 중). 발행일 기준 최신 행이 유효 |
 | `brand_assets` | logo_file_id, seal_file_id, primary_color, **effective_from** | 동일 |
 | `bank_accounts` | purpose(대금수령 등), bank_name, account_no, holder, is_default, **effective_from**, ended_on | 용도별로 유효 행 1개 |
 | `sites` | name, kind(본점/사업소/공장), address, address_detail, phone, status(`이전`/`운영`/`예정`), opened_on, closed_on, sort | 여러 개 |
@@ -234,7 +236,7 @@ src/
   lib/supabase/                    # server/client/admin 클라이언트
   components/ui/                   # shadcn/ui
 supabase/migrations/               # 스키마·RLS·트리거·함수
-supabase/seed.sql                  # 운영 초기 데이터(§1 값만)
+supabase/migrations/*_initial_data # 운영 초기 데이터(§1 값만). 기존 DB에도 적용되도록 마이그레이션으로 넣는다
 supabase/seed.dev.sql              # 가상 데모 데이터
 templates/                         # 양식 HTML·스키마 원본(시드로 등록)
 docs/PLAN.md  CLAUDE.md
