@@ -18,6 +18,11 @@ npm run dev
 - 로컬 메일함(로그인 링크): http://127.0.0.1:54324
 - 개발용 계정: `admin@example.test`(관리자), `staff@example.test`(직원)
 
+### 매일 쓸 때
+
+Docker Desktop을 켜고 `DM_ERP_start.bat`을 더블클릭한다(`npm run erp`와 같다). 데이터베이스와 앱을 이 PC에서만 열리게 켜고, 하루 한 번 백업한다.
+`npx supabase start`를 직접 실행하면 같은 네트워크의 다른 PC에서도 접속할 수 있으니 실제 정보가 있는 PC에서는 쓰지 않는다.
+
 새 코드를 받은 뒤에는 `npm install`과 `npx supabase migration up`을 실행한다. 데이터는 유지된다.
 `npx supabase db reset`은 로컬 데이터를 모두 지우고 처음부터 다시 만든다.
 

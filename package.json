@@ -3,15 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H localhost",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H localhost",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "backup": "node scripts/backup.mjs backup",
-    "restore": "node scripts/backup.mjs restore"
+    "restore": "node scripts/backup.mjs restore",
+    "erp": "node scripts/start.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
