@@ -4,7 +4,7 @@ const CSS = `
 @page { size: A4; margin: 18mm; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #111; background: #fff; font: 11pt/1.65 Pretendard, "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
-@media screen { body { width: 210mm; min-height: 297mm; padding: 18mm; } }
+@media screen { html { overflow: hidden; } body { position: relative; width: 210mm; min-height: 297mm; padding: 18mm; } }
 h1 { margin: 4mm 0 9mm; text-align: center; font-size: 22pt; font-weight: 700; }
 h2 { margin: 5mm 0 2mm; font-size: 12pt; }
 p { margin: 0; }
@@ -45,16 +45,17 @@ tfoot { display: table-row-group; }
 .text { margin: 6mm 0; white-space: pre-wrap; } .text.small { margin: 1mm 0 0; } .text.box { margin: 0 0 4mm; padding: 4mm; min-height: 28mm; border: 0.3mm solid #333; }
 .attach { margin-top: 8mm; }
 .stamps th { width: 50%; text-align: center; } .stamps td { height: 45mm; }
+body[data-stamp]::after { content: attr(data-stamp); position: absolute; top: 110mm; left: 0; right: 0; text-align: center; font-size: 80pt; font-weight: 800; color: rgb(185 28 28 / 0.28); transform: rotate(-20deg); }
 footer { margin-top: 14mm; padding-top: 3mm; border-top: 0.2mm solid #999; font-size: 9pt; color: #555; }
 `;
 
 /** 완성된 A4 HTML 문서. 스크립트는 CSP로 막는다. */
-export function buildPage(title: string, body: string, options: { fontUrl?: string; color?: string } = {}): string {
-  const { fontUrl = '/fonts/PretendardVariable.woff2', color = '#f97316' } = options;
+export function buildPage(title: string, body: string, options: { fontUrl?: string; color?: string; stamp?: string } = {}): string {
+  const { fontUrl = '/fonts/PretendardVariable.woff2', color = '#f97316', stamp } = options;
   const brand = /^#[0-9a-f]{6}$/i.test(color) ? color : '#f97316';
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: http: https:; font-src 'self' data:">
 <title>${escapeHtml(title)}</title><style>
 @font-face { font-family: Pretendard; src: url("${fontUrl}") format("woff2"); font-weight: 45 920; }
-:root { --brand: ${brand}; }${CSS}</style></head><body>${body}</body></html>`;
+:root { --brand: ${brand}; }${CSS}</style></head><body${stamp ? ` data-stamp="${escapeHtml(stamp)}"` : ''}>${body}</body></html>`;
 }

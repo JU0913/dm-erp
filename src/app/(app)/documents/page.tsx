@@ -61,8 +61,14 @@ async function Detail({ doc, user }: { doc: DocumentRow; user: CurrentUser }) {
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {doc.pdf_file_id && <a href={`${PATH}/${doc.id}/pdf`} target="_blank" className={primaryButton}>PDF 열기 · 인쇄</a>}
-          {doc.pdf_file_id && <a href={`${PATH}/${doc.id}/pdf?download`} className={secondaryButton}>PDF 내려받기</a>}
+          {doc.pdf_file_id && doc.status === 'issued' && <a href={`${PATH}/${doc.id}/pdf`} target="_blank" className={primaryButton}>PDF 열기 · 인쇄</a>}
+          {doc.pdf_file_id && doc.status !== 'issued' && (
+            <div className="space-y-2">
+              <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">더 이상 쓰지 않는 문서입니다. 보관된 PDF는 발행 당시 그대로라 &lsquo;{STATUS_LABEL[doc.status]}&rsquo; 표시가 없으니 외부에 제출하지 마세요.</p>
+              <a href={`${PATH}/${doc.id}/pdf`} target="_blank" className={secondaryButton}>보관된 PDF 보기</a>
+            </div>
+          )}
+          {doc.pdf_file_id && doc.status === 'issued' && <a href={`${PATH}/${doc.id}/pdf?download`} className={secondaryButton}>PDF 내려받기</a>}
           {!doc.pdf_file_id && isAdmin && <ConfirmButton tone="primary" action={createPdf} id={doc.id} label="PDF 만들기" />}
           {isAdmin && doc.status === 'issued' && <ConfirmButton tone="secondary" action={reviseDocument} id={doc.id} label="개정본 만들기" />}
         </div>

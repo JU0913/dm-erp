@@ -6,12 +6,13 @@ import { login } from './helpers';
 const YEAR = 2096;
 const OLD = '가상 옛상호';
 const NEW = '가상 새상호';
-const paper = (page: Page) => page.frameLocator('iframe');
+// Next.js가 이전 화면을 숨긴 채 남겨 둘 수 있어, 보이는 미리보기만 고른다.
+const paper = (page: Page) => page.locator('iframe:visible').contentFrame();
 
 /** 미리보기가 그려진 뒤에 입력을 시작한다. */
 async function openEditor(page: Page, template: string) {
   await page.goto(`/documents/new?template=${template}`);
-  await expect(page.locator('iframe')).toBeVisible();
+  await expect(page.locator('iframe:visible')).toBeVisible();
 }
 
 async function addCompany(page: Page, date: string, name: string) {
@@ -83,6 +84,10 @@ test('완료 기준: 시행일별 상호, 사업장 주소, 발행 후 고정, P
   await page.getByRole('button', { name: '폐기', exact: true }).click();
   await expect(detail.getByText('가상 테스트', { exact: true })).toBeVisible();
 
+  await expect(paper(page).locator('body')).toHaveAttribute('data-stamp', '폐기');
+  await expect(page.getByRole('link', { name: 'PDF 열기 · 인쇄' })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/screens/void.png', fullPage: true });
+
   // 5. 공문에서 사업장을 바꾸면 주소가 바뀐다
   await openEditor(page, 'official_letter');
   await expect(paper(page).locator('footer')).toContainText('양재동');
@@ -150,7 +155,7 @@ for (const width of [360, 390]) {
     await page.getByLabel('성명').fill('홍길동');
     for (const name of ['write', 'preview']) {
       if (name === 'preview') await page.getByRole('button', { name: '미리보기' }).click();
-      await expect(name === 'write' ? page.getByLabel('성명') : page.locator('iframe')).toBeVisible();
+      await expect(name === 'write' ? page.getByLabel('성명') : page.locator('iframe:visible')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       await page.screenshot({ path: `test-results/screens/${width}-doc-${name}.png` });
     }

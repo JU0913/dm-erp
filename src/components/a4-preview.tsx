@@ -26,7 +26,7 @@ export function A4Preview({ html, title }: { html: string; title: string }) {
   return (
     <div ref={box} className="w-full overflow-hidden" style={{ height: height * scale }}>
       <iframe ref={frame} title={title} srcDoc={html} sandbox="allow-same-origin" onLoad={measure} tabIndex={-1}
-        className="origin-top-left border border-stone-300 bg-white" style={{ width: WIDTH, height, transform: `scale(${scale})` }} />
+        className="origin-top-left bg-white outline -outline-offset-1 outline-stone-300" style={{ width: WIDTH, height, transform: `scale(${scale})` }} />
     </div>
   );
 }

@@ -87,7 +87,9 @@ export async function renderDocument(supabase: Supabase, doc: DocumentRow, fontU
     color = brand?.primary_color;
   }
   return {
-    html: buildPage(doc.doc_no ?? doc.title, renderBody(version.body_html, version.fields_schema, version.required_company, context), { color, fontUrl }),
+    html: buildPage(doc.doc_no ?? doc.title, renderBody(version.body_html, version.fields_schema, version.required_company, context), {
+      color, fontUrl, stamp: doc.status === 'void' || doc.status === 'superseded' ? STATUS_LABEL[doc.status] : undefined,
+    }),
     missing: doc.snapshot ? [] : findMissing(version.fields_schema, version.required_company, context),
   };
 }
