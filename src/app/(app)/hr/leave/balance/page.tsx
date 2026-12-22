@@ -3,9 +3,10 @@ import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { listBox, ListLink, Loading, SplitView } from '@/components/ui/split-view';
 import { input } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
+import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import {
-  anniversaryDays, CODE_LABEL, describeGrant, FIRST_YEAR, formatDays, grantTotal, isExempt, LAST_YEAR, readPeriod, suggestGrant, summarize, type Entry, type Grant, type LeaveEmployee, type Usage,
+  anniversaryDays, CODE_LABEL, describeGrant, FIRST_YEAR, formatDays, grantTotal, isExempt, LAST_YEAR, readPeriod, splitLeave, suggestGrant, summarize, type Entry, type Grant, type LeaveEmployee, type LeaveSplit, type Usage,
 } from '@/lib/leave';
 import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
 import { createClient } from '@/lib/supabase/server';
@@ -15,7 +16,7 @@ import { LeaveHeader, Stepper } from '../leave-header';
 export const metadata: Metadata = { title: '남은 연차 | 디엠 ERP' };
 const PATH = '/hr/leave/balance';
 type Params = Promise<{ y?: string; id?: string }>;
-type Person = { employee: LeaveEmployee; grant?: Grant; usage: Usage; mine: Entry[]; left?: number };
+type Person = { employee: LeaveEmployee; grant?: Grant; usage: Usage; mine: Entry[]; left?: number; split?: LeaveSplit; expired: number };
 
 const GRANT_FIELDS = [
   ['regular', '정기 연차', '1월 1일에 생기는 일수'],
@@ -36,8 +37,8 @@ function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?:
         {!grant && ' 확인한 뒤 저장해야 남은 연차가 계산됩니다.'}
       </p>
       {legal && legal.days > (grant ? grant.regular + grant.adjustment : suggested.regular) && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          입사일 기준으로는 {legal.day}에 {formatDays(legal.days)}이 됩니다. 1월 1일 기준으로 계산해 생기는 차이이고, 퇴직할 때 비교해 모자라면 정산합니다. 미리 더하려면 조정 칸에 넣으세요.
+        <p className="mb-4 text-sm text-stone-500">
+          회계연도 기준이라 {year}년은 위 계산값을 씁니다. 퇴직 정산 참고: 입사일 기준으로는 {legal.day}에 {formatDays(legal.days)}입니다.
         </p>
       )}
       <SaveForm action={saveGrant} submitLabel={grant ? '저장' : '이대로 확정'}>
@@ -57,7 +58,7 @@ function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?:
   );
 }
 
-function Detail({ person: { employee, grant, usage, mine, left }, year, isAdmin, earlyLeave }: { person: Person; year: number; isAdmin: boolean; earlyLeave: number }) {
+function Detail({ person: { employee, grant, usage, mine, left, split, expired }, year, isAdmin, earlyLeave }: { person: Person; year: number; isAdmin: boolean; earlyLeave: number }) {
   const exempt = isExempt(employee);
   const days = mine.filter((e) => e.code !== '조').sort((a, b) => a.work_date.localeCompare(b.work_date));
   const facts: [string, string][] = exempt ? [] : [
@@ -65,6 +66,11 @@ function Detail({ person: { employee, grant, usage, mine, left }, year, isAdmin,
     ['남은 연차', left === undefined ? '부여를 확정하면 나옵니다' : formatDays(Math.max(0, left))],
   ];
   if (left !== undefined && left < 0) facts.push(['추가 휴무', `${formatDays(-left)} (연차를 다 쓰고 회사가 더 쉬게 한 날)`]);
+  if (split && split.until < `${year}-12-31`) { // 월차와 연차의 끝나는 날이 다른 해
+    const rest = (p: LeaveSplit['old']) => formatDays(Math.max(0, p.granted - p.used - p.planned));
+    facts.push([expired > 0 ? '끝난 월차' : '월차', expired > 0 ? `${formatDays(expired)} (${formatDay(split.until)}에 끝남. 촉구 절차를 마치지 않았으면 수당 대상)` : `${rest(split.old)} 남음, ${formatDay(split.until)}까지`]);
+    facts.push(['연차', `${rest(split.annual)} 남음, ${year}년 12월 31일까지`]);
+  }
   facts.push(['조기퇴근', `${usage.count.조}회${earlyLeave && !exempt ? ` (${formatDays(usage.count.조 * earlyLeave)} 차감)` : ' (연차에서 빼지 않음)'}`]);
   return (
     <div className="space-y-6">
@@ -108,7 +114,11 @@ async function Balance({ searchParams }: { searchParams: Params }) {
     const mine = entries.filter((e) => e.employee_id === employee.id && !off.has(e.work_date));
     const usage = summarize(mine, off, earlyLeave, today);
     const grant = grants.get(employee.id);
-    return { employee, grant, usage, mine, left: grant && !isExempt(employee) ? grantTotal(grant) - usage.used - usage.planned : undefined };
+    if (!grant || isExempt(employee)) return { employee, grant, usage, mine, expired: 0 };
+    // 월차는 남은 날까지 모두 개근한다고 보고 나눈다. 끝난 월차는 남은 연차에서 뺀다.
+    const split = splitLeave(employee, grant, mine, off, earlyLeave, year, today, to);
+    const expired = today > split.until ? Math.max(0, split.old.granted - split.old.used - split.old.planned) : 0;
+    return { employee, grant, usage, mine, split, expired, left: grantTotal(grant) - usage.used - usage.planned - expired };
   });
   const selected = people.find((p) => p.employee.id === params.id);
   const waiting = people.filter((p) => !isExempt(p.employee) && !p.grant).length;

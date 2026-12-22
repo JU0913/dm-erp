@@ -1,4 +1,5 @@
 // 연차 관리 규칙. 근거: 회사의 2027 연차관리대장 '규칙' 시트. 날짜는 모두 'YYYY-MM-DD' 문자열이다.
+import { addDays, addMonths } from '@/lib/dates';
 import type { Employee } from '@/lib/employees';
 
 export const FIRST_YEAR = 2027;
@@ -134,6 +135,36 @@ export function summarize(entries: Entry[], holidays: Holidays, earlyLeave: numb
     usage[work_date <= today ? 'used' : 'planned'] += cost[code];
   }
   return usage;
+}
+
+/** 입사 첫 1년이 끝나는 날. 월차는 이날까지 쓸 수 있다. */
+export const firstYearEnd = (hired: string) => addDays(addMonths(hired, 12), -1);
+/** 매달 개근했을 때 월차가 생기는 날(최대 11번). */
+export const accrualDays = (hired: string) => Array.from({ length: 11 }, (_, i) => addMonths(hired, i + 1));
+
+type Pool = { granted: number; used: number; planned: number };
+export type LeaveSplit = { until: string; old: Pool; annual: Pool };
+
+/**
+ * 먼저 끝나는 연차(이월, 1년 미만의 월차)부터 쓴 것으로 나눈다. until은 먼저 끝나는 연차를 쓸 수 있는 마지막 날.
+ * accruedBy까지 생긴 월차만 부여에 넣는다. entries는 그 해 기록이어야 한다.
+ */
+export function splitLeave(e: LeaveEmployee, grant: Grant, entries: Entry[], holidays: Holidays, earlyLeave: number, year: number, today: string, accruedBy: string): LeaveSplit {
+  const end = firstYearEnd(e.hired_on);
+  const until = end >= `${year}-01-01` && end < `${year}-12-31` ? end : `${year}-12-31`;
+  const accruals = accrualDays(e.hired_on).filter((d) => d >= `${year}-01-01` && d <= `${year}-12-31`);
+  const available = (day: string) => grant.carried + (accruals.length ? Math.min(grant.monthly, accruals.filter((d) => d <= day).length) : grant.monthly);
+  const cost: Record<Code, number> = { 조: earlyLeave, 연: 1, 반: 0.5, 공: 0, 결: 0 };
+  const old: Pool = { granted: available(accruedBy), used: 0, planned: 0 };
+  const annual: Pool = { granted: grant.regular + grant.adjustment, used: 0, planned: 0 };
+  for (const { work_date, code } of [...entries].sort((a, b) => a.work_date.localeCompare(b.work_date))) {
+    if (!isWorkday(work_date, holidays)) continue;
+    const key = work_date <= today ? 'used' : 'planned';
+    const take = work_date <= until ? Math.min(cost[code], Math.max(0, available(work_date) - old.used - old.planned)) : 0;
+    old[key] += take;
+    annual[key] += cost[code] - take;
+  }
+  return { until, old, annual };
 }
 
 export const formatDays = (n: number) => `${Number(n.toFixed(2))}일`;

@@ -45,6 +45,11 @@ tfoot { display: table-row-group; }
 .text { margin: 6mm 0; white-space: pre-wrap; } .text.small { margin: 1mm 0 0; } .text.box { margin: 0 0 4mm; padding: 4mm; min-height: 28mm; border: 0.3mm solid #333; }
 .attach { margin-top: 8mm; }
 .stamps th { width: 50%; text-align: center; } .stamps td { height: 45mm; }
+.notice { font-size: 10pt; line-height: 1.5; } .notice h1 { margin: 0 0 1mm; font-size: 17pt; } .notice .law { margin-bottom: 4mm; text-align: center; font-size: 9pt; color: #555; }
+.notice h2 { margin: 3.5mm 0 1mm; font-size: 11pt; } .notice .info th, .notice .info td { padding: 1.4mm 2.5mm; } .notice .info + .info { margin-top: 2mm; }
+.notice .days th, .notice .days td { width: auto; text-align: center; } .notice .sign { margin-top: 5mm; } .notice .sign p { margin-bottom: 1.5mm; }
+.receipt { break-inside: avoid; } .cut { margin: 7mm 0 0; border-top: 0.3mm dashed #555; text-align: center; font-size: 8pt; color: #555; } .blanks { margin-top: 5mm; }
+.next { break-before: page; } @media screen { .next { margin-top: 18mm; padding-top: 18mm; border-top: 0.3mm solid #ccc; } }
 body[data-stamp]::after { content: attr(data-stamp); position: absolute; top: 110mm; left: 0; right: 0; text-align: center; font-size: 80pt; font-weight: 800; color: rgb(185 28 28 / 0.28); transform: rotate(-20deg); }
 footer { margin-top: 14mm; padding-top: 3mm; border-top: 0.2mm solid #999; font-size: 9pt; color: #555; }
 `;

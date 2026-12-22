@@ -10,6 +10,7 @@ import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { createClient } from '@/lib/supabase/server';
 import { readNotices } from '@/lib/task-data';
+import { isTaskLink } from '@/lib/task-links';
 
 const PATH = '/tasks';
 const isAdmin = async () => (await requireUser()).role === 'admin';
@@ -18,13 +19,14 @@ const refresh = () => { revalidatePath(PATH); revalidatePath('/'); };
 export async function addTask(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
   const text = (key: string) => String(form.get(key) ?? '').trim();
-  const [title, due_on, note] = [text('title'), text('due_on'), text('note')];
+  const [title, due_on, note, link] = [text('title'), text('due_on'), text('note'), text('link')];
   if (!title || title.length > 200) return fail('할 일을 200자 안으로 적어 주세요.');
   if (!isDate(due_on)) return fail('기한을 입력해 주세요.');
   if (note.length > 500) return fail('메모는 500자까지 쓸 수 있습니다.');
+  if (link && !isTaskLink(link)) return fail('연결할 화면을 다시 골라 주세요.');
   if (hasResidentNo(title) || hasResidentNo(note)) return fail(RESIDENT_NO_ERROR);
   const supabase = await createClient();
-  const { error } = await supabase.from('tasks').insert({ title, due_on, note });
+  const { error } = await supabase.from('tasks').insert({ title, due_on, note, link: link || null });
   if (error) return fail(SAVE_FAILED);
   refresh();
   redirect(PATH);

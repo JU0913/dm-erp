@@ -1,5 +1,8 @@
 import 'server-only';
-import { readEmployees, readHolidays } from '@/lib/leave-data';
+import type { DocInput } from '@/lib/doc-engine/types';
+import { FIRST_YEAR } from '@/lib/leave';
+import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
+import { noticeInput, parseNoticeKey } from '@/lib/notices';
 import { buildBoard, leaveNotices, type Notice, type Task } from '@/lib/tasks';
 import type { createClient } from '@/lib/supabase/server';
 
@@ -16,10 +19,37 @@ export async function readNotices(supabase: Client, today: string): Promise<Noti
 
 export async function readBoard(supabase: Client, today: string) {
   const [tasks, notices] = await Promise.all([
-    supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note').is('deleted_at', null)
+    supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link').is('deleted_at', null)
       .order('due_on', { ascending: false }).limit(1000),
     readNotices(supabase, today),
   ]);
   if (tasks.error) throw new Error('할 일을 읽지 못했습니다.');
   return buildBoard(tasks.data as Task[], notices, today);
+}
+
+/** 할 일의 key로 통지서에 채울 값을 만든다. 직원을 찾지 못하면 undefined. */
+export async function readNoticeInput(supabase: Client, sourceKey: string, today: string): Promise<DocInput | undefined> {
+  const key = parseNoticeKey(sourceKey);
+  if (!key) return undefined;
+  const year = Math.max(FIRST_YEAR, Number(today.slice(0, 4)));
+  const prefix = sourceKey.slice(0, sourceKey.indexOf(`-${key.step}:`));
+  const [{ data: employee }, grants, entries, holidays, earlyLeave, closed] = await Promise.all([
+    supabase.from('employees').select('id, name, department, position, hired_on, left_on, leave_exempt').eq('id', key.employeeId).is('deleted_at', null).maybeSingle(),
+    readGrants(supabase, year), readEntries(supabase, `${year}-01-01`, `${year}-12-31`, key.employeeId), readHolidays(supabase, `${year}-01-01`, `${year}-12-31`),
+    readEarlyLeaveDays(supabase, year),
+    supabase.from('tasks').select('source_key, done_on').eq('employee_id', key.employeeId).eq('status', 'done').is('deleted_at', null),
+  ]);
+  if (!employee) return undefined;
+  const receivedAt = (step: number) => closed.data?.find((t) => t.source_key === `${prefix}-${step}:${key.employeeId}`)?.done_on ?? undefined;
+  return noticeInput(key, {
+    employee, team: [employee.department, employee.position].filter(Boolean).join(' '), grant: grants.get(employee.id), entries,
+    holidays: new Set(holidays.map((h) => h.day)), earlyLeave, received: { 1: receivedAt(1), 3: receivedAt(3) }, today,
+  });
+}
+
+/** 할 일에서 만든 문서 중 지금 쓰는 것. */
+export async function readSourceDocument(supabase: Client, sourceKey: string) {
+  const { data } = await supabase.from('documents').select('id, title, status, doc_no').eq('source_key', sourceKey).in('status', ['draft', 'issued'])
+    .is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return data;
 }

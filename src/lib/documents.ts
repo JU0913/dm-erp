@@ -19,7 +19,7 @@ type Snapshot = {
 export type DocumentRow = {
   id: string; title: string; status: DocStatus; doc_no: string | null; issued_on: string; input: DocInput; snapshot: Snapshot | null;
   site_id: string; template_version_id: string; revision_of_id: string | null; pdf_file_id: string | null; void_reason: string | null;
-  issued_at: string | null; created_at: string;
+  issued_at: string | null; created_at: string; source_key: string | null;
   version: TemplateVersion & { template: Template };
 };
 
@@ -74,7 +74,7 @@ export async function getEmployeeOptions(supabase: Supabase, version: TemplateVe
   return employees.data.map(({ position, ...e }) => {
     const secret = byId.get(e.id);
     const role = [e.department, position].filter(Boolean).join(' ');
-    return { ...e, birth: secret?.birth ?? null, address: secret?.address ?? '', phone: secret?.phone ?? '', relation: role ? `직원 (${role})` : '직원' };
+    return { ...e, birth: secret?.birth ?? null, address: secret?.address ?? '', phone: secret?.phone ?? '', relation: role ? `직원 (${role})` : '직원', team: role };
   });
 }
 

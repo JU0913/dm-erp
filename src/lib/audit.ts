@@ -39,7 +39,7 @@ const FIELD_LABEL: Record<string, string> = {
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
-  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key']);
+  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link']);
 
 const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음' };
 

@@ -31,8 +31,8 @@ function Field({ field, value, onChange, prefix = '' }: { field: DocField; value
   );
 }
 
-export function DocumentEditor({ documentId, templateKey, version, sources, logos, employees, initial, revisionOf }: {
-  documentId?: string; templateKey: string; version: TemplateVersion; sources: Sources; logos: Record<string, string>; employees: EmployeeOption[];
+export function DocumentEditor({ documentId, templateKey, version, sources, logos, employees, initial, revisionOf, sourceKey }: {
+  documentId?: string; sourceKey?: string; templateKey: string; version: TemplateVersion; sources: Sources; logos: Record<string, string>; employees: EmployeeOption[];
   initial: { issued_on: string; site_id: string; input: DocInput }; revisionOf?: string;
 }) {
   const [issuedOn, setIssuedOn] = useState(initial.issued_on);
@@ -67,6 +67,7 @@ export function DocumentEditor({ documentId, templateKey, version, sources, logo
         <SaveForm action={saveDraft} submitLabel="저장">
           <input type="hidden" name="id" value={documentId ?? ''} />
           <input type="hidden" name="template" value={templateKey} />
+          <input type="hidden" name="source_key" value={sourceKey ?? ''} />
           <input type="hidden" name="input" value={JSON.stringify(input)} />
           {revisionOf && <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">{revisionOf}의 개정본입니다. 발행하면 원본은 &lsquo;개정됨&rsquo;이 됩니다.</p>}
           {missingCompany.length > 0 && (

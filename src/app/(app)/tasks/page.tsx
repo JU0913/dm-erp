@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { NoAccess } from '@/components/no-access';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { listBox, ListLink, Loading, SplitView } from '@/components/ui/split-view';
 import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
+import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
-import { readBoard } from '@/lib/task-data';
-import { formatDay, type Item } from '@/lib/tasks';
+import { isDesignation, parseNoticeKey } from '@/lib/notices';
+import { readBoard, readSourceDocument } from '@/lib/task-data';
+import { taskLinks } from '@/lib/task-links';
+import type { Item } from '@/lib/tasks';
 import { addTask, closeTask, deleteTask, reopenTask } from './actions';
 
 export const metadata: Metadata = { title: '할 일 | 디엠 ERP' };
@@ -16,18 +20,52 @@ const PATH = '/tasks';
 const STATUS = { open: '할 일', done: '완료', skipped: '필요 없음' };
 type Params = Promise<{ id?: string; new?: string }>;
 
-function NewTask() {
+async function getLinks() {
+  const { data } = await (await createClient()).from('document_templates').select('key, name').eq('is_active', true).is('deleted_at', null).order('sort');
+  return taskLinks(data ?? []);
+}
+
+async function NewTask() {
+  const { screens, documents } = await getLinks();
   return (
     <>
       <h2 className="mb-4 text-lg font-bold">할 일 추가</h2>
       <SaveForm action={addTask} submitLabel="추가">
         <label className="block space-y-1.5 text-sm font-medium"><span>할 일<span className="text-red-700"> (필수)</span></span><input name="title" required maxLength={200} className={input} /></label>
         <label className="block space-y-1.5 text-sm font-medium"><span>기한<span className="text-red-700"> (필수)</span></span><input name="due_on" type="date" required className={input} /></label>
+        <label className="block space-y-1.5 text-sm font-medium"><span>바로 갈 화면</span>
+          <select name="link" className={input}>
+            <option value="">연결 안 함</option>
+            <optgroup label="문서 작성">{documents.map((l) => <option key={l.href} value={l.href}>{l.label}</option>)}</optgroup>
+            <optgroup label="화면">{screens.map((l) => <option key={l.href} value={l.href}>{l.label}</option>)}</optgroup>
+          </select>
+        </label>
         <label className="block space-y-1.5 text-sm font-medium"><span>메모</span><textarea name="note" maxLength={500} rows={3} className={`${input} py-2.5`} /></label>
       </SaveForm>
       <p className="mt-4 text-sm text-stone-500">연차 촉구 기한은 직원의 입사일로 자동 계산되니 따로 넣지 않아도 됩니다.</p>
     </>
   );
+}
+
+/** 이 일을 처리하는 화면으로 바로 가는 단추. */
+async function GoTo({ item }: { item: Item }) {
+  const { task, notice } = item;
+  const sourceKey = notice?.key ?? task?.source_key;
+  const key = sourceKey ? parseNoticeKey(sourceKey) : undefined;
+  if (sourceKey && key) {
+    const doc = await readSourceDocument(await createClient(), sourceKey);
+    const name = isDesignation(key) ? '지정 통보서' : '촉구서';
+    return (
+      <div className="flex flex-wrap gap-2">
+        {doc ? <Link href={`/documents?id=${doc.id}`} className={primaryButton}>{doc.status === 'draft' ? `작성 중인 ${name} 열기` : `${name} 열기 · 인쇄`}</Link>
+          : notice && <Link href={`/documents/new?task=${encodeURIComponent(sourceKey)}`} className={primaryButton}>{name} 작성</Link>}
+        <Link href={`/hr/leave/balance?id=${key.employeeId}`} className={secondaryButton}>남은 연차 보기</Link>
+      </div>
+    );
+  }
+  if (!task?.link) return null;
+  const { screens, documents } = await getLinks();
+  return <Link href={task.link} className={primaryButton}>{[...documents, ...screens].find((l) => l.href === task.link)?.label ?? '바로 가기'} 열기</Link>;
 }
 
 function Detail({ item, today, late }: { item: Item; today: string; late: boolean }) {
@@ -49,7 +87,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
       </div>
       {item.guide && <p className="rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700">{item.guide}</p>}
       {late && notice && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">법정 기한이 지났습니다. 이 연차는 촉진 효과를 인정받지 못해, 못 쓰면 수당을 줘야 할 수 있습니다.</p>}
-      {notice && <Link href={`/hr/leave/balance?id=${notice.employee_id}`} className={secondaryButton}>남은 연차 보기</Link>}
+      <Suspense><GoTo item={item} /></Suspense>
       {closed ? (
         <ConfirmButton action={reopenTask} id={task.id} label="처리 취소" tone="secondary" question="처리 기록을 취소하고 다시 할 일로 되돌릴까요?" />
       ) : (
@@ -90,7 +128,7 @@ async function Tasks({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   const today = todayInSeoul();
   const board = await readBoard(await createClient(), today);
-  const selected = Object.values(board).flat().find((i) => i.ref === params.id);
+  const selected = Object.values(board).flat().find((i) => i.ref === params.id || (params.id && i.task?.source_key === params.id));
   const detail = params.new !== undefined ? <NewTask /> : selected && <Detail key={selected.ref} item={selected} today={today} late={board.overdue.includes(selected)} />;
   const later = <Section title="그 뒤" items={board.later} selected={selected?.ref} />;
   return (

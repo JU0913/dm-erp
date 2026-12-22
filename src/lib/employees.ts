@@ -101,7 +101,7 @@ export function readSheetRows(sheet: unknown[][]): { rows: Row[]; errors: string
 /** 문서 작성에서 고를 수 있는 직원. relation은 위임장의 '위임인과의 관계'에 쓴다. */
 export type EmployeeOption = {
   id: string; name: string; department: string; duty: string; hired_on: string; left_on: string | null;
-  birth: string | null; address: string; phone: string; relation: string;
+  birth: string | null; address: string; phone: string; relation: string; team: string;
 };
 
 export function filterEmployees(options: EmployeeOption[], pool: 'active' | 'all', on: string, query: string): EmployeeOption[] {

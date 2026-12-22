@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { readBoard } from '@/lib/task-data';
-import { formatDay } from '@/lib/tasks';
+import { formatDay } from '@/lib/dates';
 
 const TOP = 5;
 
