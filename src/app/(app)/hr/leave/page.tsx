@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ConfirmButton } from '@/components/ui/save-form';
 import { Loading } from '@/components/ui/split-view';
-import { primaryButton } from '@/components/ui/styles';
+import { primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { CODE_LABEL, CODES, dayOfWeek, FIRST_YEAR, isEmployed, LAST_YEAR, monthRange, readPeriod, summarize, weekdays, weekOfMonth } from '@/lib/leave';
@@ -48,6 +48,8 @@ async function Month({ searchParams }: { searchParams: Params }) {
               <ConfirmButton action={planEarlyLeave} id={id} label="이 달 조기퇴근 배정" tone="primary" />
               <ConfirmButton action={planEarlyLeave} id={String(year)} label={`${year}년 전체 배정`} tone="secondary" question={`${year}년의 오늘 이후 조기퇴근을 모두 배정할까요? 이미 적힌 날은 바꾸지 않습니다.`} />
               <ConfirmButton action={clearEarlyLeave} id={id} label="이 달 배정 지우기" question={`${month}월의 조기퇴근을 모두 지울까요? 연차와 반차는 그대로 둡니다.`} />
+              <Link href={`/documents/new?leave=${id}`} className={secondaryButton}>{month}월 확인서 만들기</Link>
+              <Link href={`/documents/new?leave=${year}`} className={secondaryButton}>{year}년 대체합의서 만들기</Link>
             </div>
           )}
           {stale > 0 && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">공휴일에 적힌 기록이 {stale}건 있습니다. 연차 계산에서는 빠집니다. 조기퇴근이면 배정을 지우고 다시 배정하세요.</p>}

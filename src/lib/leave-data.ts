@@ -1,5 +1,6 @@
 import 'server-only';
-import type { Entry, Grant, LeaveEmployee } from '@/lib/leave';
+import { monthRange, type Entry, type Grant, type LeaveEmployee } from '@/lib/leave';
+import { agreementInput, confirmInput, type LeaveForm, type LeaveFormData } from '@/lib/leave-forms';
 import type { createClient } from '@/lib/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -42,4 +43,18 @@ export async function readGrants(supabase: Client, year: number): Promise<Map<st
   const { data, error } = await supabase.from('leave_grants').select('employee_id, regular, monthly, carried, adjustment, note, prior_used').eq('year', year).is('deleted_at', null);
   if (error) throw new Error('부여 일수를 읽지 못했습니다.');
   return new Map(data.map(({ employee_id, ...grant }) => [employee_id, grant]));
+}
+
+/** 연차 합의서와 월별 확인서에 채울 값. */
+export async function readLeaveForm(supabase: Client, form: LeaveForm, today: string) {
+  const from = `${form.year}-01-01`;
+  const to = form.month ? monthRange(form.year, form.month).to : `${form.year}-12-31`;
+  const { data: people, error } = await supabase.from('employees').select('id, name, department, position, hired_on, left_on, leave_exempt')
+    .is('deleted_at', null).lte('hired_on', to).or(`left_on.is.null,left_on.gte.${form.month ? monthRange(form.year, form.month).from : from}`).order('hired_on').order('name');
+  if (error) throw new Error('직원을 읽지 못했습니다.');
+  const [entries, holidays, grants, earlyLeave] = await Promise.all([
+    readEntries(supabase, from, to), readHolidays(supabase, from, `${form.year}-12-31`), readGrants(supabase, form.year), readEarlyLeaveDays(supabase, form.year),
+  ]);
+  const data: LeaveFormData = { people, entries, holidays: new Set(holidays.map((h) => h.day)), grants, earlyLeave, today };
+  return form.month ? confirmInput(form.year, form.month, data) : agreementInput(form.year, data);
 }

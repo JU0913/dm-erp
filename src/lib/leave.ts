@@ -174,6 +174,15 @@ export function splitLeave(e: LeaveEmployee, grant: Grant, entries: Entry[], hol
   return { until, old, annual };
 }
 
+/** asOf 날에 실제로 남은 일수. 앞으로 쓸 계획은 빼지 않고, 끝난 월차는 뺀다. 음수면 더 쉰 일수다. */
+export function balanceOn(e: LeaveEmployee, grant: Grant, entries: Entry[], holidays: Holidays, earlyLeave: number, year: number, asOf: string): number {
+  const { until, old, annual } = splitLeave(e, grant, entries, holidays, earlyLeave, year, asOf, asOf);
+  const rest = old.granted - old.used;
+  return (asOf > until ? Math.min(0, rest) : rest) + annual.granted - annual.used;
+}
+/** 2026년에 쓴 월차를 아직 안 적어 남은 일수를 알 수 없는 직원. */
+export const needsPriorUsed = (e: LeaveEmployee, grant: Grant, year: number) => priorAccruals(e, year).length > 0 && grant.prior_used === null && grant.carried === 0;
+
 export const formatDays = (n: number) => `${Number(n.toFixed(2))}일`;
 
 /** 주소의 연·월을 읽는다. 잘못된 값이면 오늘이 속한 달, 2027년 전이면 2027년 1월. */

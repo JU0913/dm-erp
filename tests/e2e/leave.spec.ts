@@ -50,7 +50,7 @@ test('조기퇴근을 배정하고, 칸을 바꾸면 남은 연차가 달라진�
   await page.screenshot({ path: 'test-results/screens/leave-balance.png', fullPage: true });
   await page.getByLabel('정기 연차(일)').fill('1');
   await page.getByRole('button', { name: '저장' }).click();
-  await expect(page.getByRole('link', { name: new RegExp(`${NAME} .*추가 휴무 0.5일`) })).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(`${NAME} .*0.5일 모자람`) })).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 800 });
   for (const path of ['/hr/leave?y=2098&m=1', '/hr/leave/balance?y=2098', '/hr/leave/settings?y=2098']) {
@@ -116,7 +116,7 @@ test('2026년 입사자는 쓴 월차를 적어야 촉구 대상이 정해진다
   await expect(page.getByText('(정기 12 + 월차 2)')).toBeVisible();
   await page.getByLabel('2026년에 쓴 월차(일)').fill('11');
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('2일 (생긴 월차 9일보다 더 쉰 날')).toBeVisible();
+  await expect(page.getByText('2일 (유급. 생긴 월차 9일보다 더 쉰 날')).toBeVisible();
   await expect(page.getByText('(정기 12 + 월차 2)')).toBeVisible();
   await page.goto('/tasks');
   await expect(page.getByText(/그 뒤의 할 일/)).toBeVisible();

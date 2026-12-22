@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import {
-  anniversaryDays, CODE_LABEL, describeGrant, FIRST_YEAR, formatDays, grantTotal, isExempt, LAST_YEAR, priorAccruals, readPeriod, splitLeave, suggestGrant, summarize, type Entry, type Grant, type LeaveEmployee, type LeaveSplit, type Usage,
+  anniversaryDays, balanceOn, CODE_LABEL, describeGrant, FIRST_YEAR, formatDays, grantTotal, isExempt, LAST_YEAR, needsPriorUsed, priorAccruals, readPeriod, splitLeave, suggestGrant, summarize, type Entry, type Grant, type LeaveEmployee, type LeaveSplit, type Usage,
 } from '@/lib/leave';
 import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
 import { createClient } from '@/lib/supabase/server';
@@ -56,7 +56,7 @@ function GrantForm({ employee, grant, year }: { employee: LeaveEmployee; grant?:
               <input name="prior_used" inputMode="decimal" defaultValue={priorUsed} placeholder="예: 9 (하나도 안 썼으면 0)" aria-describedby="prior-hint" className={input} />
             </label>
             <p id="prior-hint" className="text-stone-600">
-              2026년에 매달 개근했으면 월차가 {prior.length}일 생겼습니다({formatDay(prior[0])}~{formatDay(prior.at(-1)!)}). 엑셀 대장에서 쓴 일수를 그대로 적으세요. 남았으면 자동으로 더하고, 더 썼으면 추가 휴무로 표시합니다.
+              2026년에 매달 개근했으면 월차가 {prior.length}일 생겼습니다({formatDay(prior[0])}~{formatDay(prior.at(-1)!)}). 엑셀 대장에서 쓴 일수를 그대로 적으세요. 남았으면 자동으로 더하고, 더 썼으면 더 쉰 날로 표시합니다.
             </p>
           </div>
         )}
@@ -87,10 +87,10 @@ function Detail({ person: { employee, grant, usage, mine, left, split, expired, 
     ['이미 쓴 연차', formatDays(usage.used)],
     [nowLabel, formatDays(Math.max(0, now))],
     ['쓰기로 정한 연차', `${formatDays(usage.planned)}${earlyLeave ? ` (${early} 포함)` : ''}`],
-    ['계획대로 쓰면 연말에', left < 0 ? `0일 남고, 추가 휴무 ${formatDays(-left)}` : `${formatDays(left)} 남음`],
+    ['계획대로 쓰면 연말에', left < 0 ? `0일 남고 ${formatDays(-left)} 모자람 (유급으로 쉼)` : `${formatDays(left)} 남음`],
   ];
   const over = grant?.prior_used != null ? grant.prior_used - prior : 0;
-  if (!exempt && over > 0) facts.push(['2026년 추가 휴무', `${formatDays(over)} (생긴 월차 ${prior}일보다 더 쉰 날. ${year}년 연차에서 빼지 않음)`]);
+  if (!exempt && over > 0) facts.push(['2026년에 더 쉰 날', `${formatDays(over)} (유급. 생긴 월차 ${prior}일보다 더 쉰 날이고 ${year}년 연차에서 빼지 않음)`]);
   if (!exempt && !earlyLeave && left !== undefined) facts.push(['조기퇴근', `${usage.count.조}회 (연차에서 빼지 않음)`]);
   // 월차와 연차의 끝나는 날이 다른 해에는 따로 보여준다.
   const pools = split && split.until < `${year}-12-31` ? [
@@ -163,9 +163,8 @@ async function Balance({ searchParams }: { searchParams: Params }) {
     // 월차는 남은 날까지 모두 개근한다고 보고 나눈다. 끝난 월차는 남은 연차에서 뺀다.
     const split = splitLeave(employee, grant, mine, off, earlyLeave, year, today, to);
     const expired = today > split.until ? Math.max(0, split.old.granted - split.old.used - split.old.planned) : 0;
-    const asOf = splitLeave(employee, grant, mine, off, earlyLeave, year, today, today < from ? from : today);
-    const now = asOf.old.granted + asOf.annual.granted - usage.used - expired;
-    return { employee, grant, usage, mine, split, expired, now, prior, needsPrior: prior > 0 && grant.prior_used === null && grant.carried === 0, left: grantTotal(grant) - usage.used - usage.planned - expired };
+    const now = balanceOn(employee, grant, mine, off, earlyLeave, year, today < from ? from : today);
+    return { employee, grant, usage, mine, split, expired, now, prior, needsPrior: needsPriorUsed(employee, grant, year), left: grantTotal(grant) - usage.used - usage.planned - expired };
   });
   const selected = people.find((p) => p.employee.id === params.id);
   const waiting = people.filter((p) => !isExempt(p.employee) && !p.grant).length;
@@ -192,9 +191,9 @@ async function Balance({ searchParams }: { searchParams: Params }) {
                 {people.map(({ employee, grant, usage, left, now, needsPrior }) => (
                   <ListLink key={employee.id} href={`${PATH}?y=${year}&id=${employee.id}`} selected={employee.id === selected?.employee.id}
                     title={employee.name}
-                    note={left === undefined || now === undefined ? undefined : `${today < from ? '1월 1일' : '지금'} ${formatDays(Math.max(0, now))} → 연말 ${left < 0 ? `0일, 추가 휴무 ${formatDays(-left)}` : formatDays(left)}`}
+                    note={left === undefined || now === undefined ? undefined : `${today < from ? '1월 1일' : '지금'} ${formatDays(Math.max(0, now))} → 연말 ${left < 0 ? `0일, ${formatDays(-left)} 모자람` : formatDays(left)}`}
                     sub={[left !== undefined && `쓴 연차 ${formatDays(usage.used)}`, left !== undefined && `쓰기로 정함 ${formatDays(usage.planned)}`, `조기퇴근 ${usage.count.조}회`].filter(Boolean).join(' · ')}
-                    badge={isExempt(employee) ? '대상 아님' : !grant ? '확정 전' : needsPrior ? '입력 필요' : left! < 0 ? '추가 휴무' : undefined} />
+                    badge={isExempt(employee) ? '대상 아님' : !grant ? '확정 전' : needsPrior ? '입력 필요' : left! < 0 ? `${year}년 모자람` : undefined} />
                 ))}
               </ul>
             )}
