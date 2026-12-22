@@ -20,8 +20,9 @@ npm run dev
 
 ### 매일 쓸 때
 
-Docker Desktop을 켜고 `DM_ERP_start.bat`을 더블클릭한다(`npm run erp`와 같다). 데이터베이스와 앱을 이 PC에서만 열리게 켜고, 하루 한 번 백업한다.
-`npx supabase start`를 직접 실행하면 같은 네트워크의 다른 PC에서도 접속할 수 있으니 실제 정보가 있는 PC에서는 쓰지 않는다.
+처음 한 번 `DM_ERP_firewall.bat`을 더블클릭해 다른 PC의 접속을 윈도우 방화벽으로 막는다. Docker Desktop은 포트를 네트워크 전체에 여는 것이 기본값이고, 로컬 Supabase의 비밀번호와 키는 누구나 아는 값이라 꼭 필요하다.
+
+매일 Docker Desktop을 켜고 `DM_ERP_start.bat`을 더블클릭한다(`npm run erp`와 같다). 데이터베이스와 앱을 켜고, 다른 PC에 열려 있지 않은지 확인하고, 하루 한 번 백업한다.
 
 새 코드를 받은 뒤에는 `npm install`과 `npx supabase migration up`을 실행한다. 데이터는 유지된다.
 `npx supabase db reset`은 로컬 데이터를 모두 지우고 처음부터 다시 만든다.

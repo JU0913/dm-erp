@@ -1,36 +1,39 @@
 // 이 PC에서 혼자 쓸 때의 시작 명령(npm run erp). DM_ERP_start.bat을 더블클릭해도 된다.
-// Supabase 켜기 → 하루 한 번 백업 → DB 업데이트 → 앱 켜기. 모두 이 PC에서만 열리게 한다.
-import { execSync, spawn } from 'node:child_process';
+// Supabase 켜기 → 하루 한 번 백업 → DB 업데이트 → 앱 켜기. 다른 PC에서 접속할 수 없는지 확인하고, 열려 있으면 알려준다.
+import { execFileSync, execSync, spawn } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 
-const NETWORK = 'dm-erp-local';
 const URL = 'http://localhost:3000';
 const run = (command) => execSync(command, { stdio: 'inherit' });
 const read = (command) => execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const succeeds = (command) => { try { read(command); return true; } catch { return false; } };
 const step = (text) => console.log(`\n■ ${text}`);
 
-/** 다른 PC에서 접속할 수 있게 열린 포트가 있는지. 127.0.0.1에만 묶여 있어야 한다. */
-const isExposed = () => /(0\.0\.0\.0|\[::\]|:::)/.test(read('docker ps --filter "name=_dm-erp" --format "{{.Ports}}"'));
+const FIREWALL_CHECK = `
+$rule = Get-NetFirewallRule -Name 'dm-erp-local-only' -ErrorAction SilentlyContinue
+$off = Get-NetFirewallProfile | Where-Object { $_.Enabled -eq 'False' }
+if ($rule -and $rule.Enabled -eq 'True' -and $rule.Action -eq 'Block' -and -not $off) { 'blocked' }`;
+
+/** 다른 PC에서 접속할 수 없는지. 포트가 127.0.0.1에만 묶여 있거나, 윈도우 방화벽 규칙이 켜져 있어야 한다. */
+function isPrivate() {
+  // Docker Desktop은 포트를 모든 주소(0.0.0.0)에 여는 것이 기본값이다.
+  if (!/(0\.0\.0\.0|\[::\]|:::)/.test(read('docker ps --filter "name=_dm-erp" --format "{{.Ports}}"'))) return true;
+  if (process.platform !== 'win32') return false;
+  try {
+    return execFileSync('powershell', ['-NoProfile', '-Command', FIREWALL_CHECK], { encoding: 'utf8' }).includes('blocked');
+  } catch {
+    return false;
+  }
+}
 
 function main() {
   if (!succeeds('docker info')) throw new Error('Docker Desktop이 꺼져 있습니다. Docker Desktop을 켜고 Engine running이 나온 뒤 다시 실행하세요.');
   if (!existsSync('.env.local')) throw new Error('.env.local 파일이 없습니다. README의 "실행"을 보고 만들어 주세요.');
 
   step('데이터베이스를 켭니다');
-  if (!succeeds(`docker network inspect ${NETWORK}`)) {
-    run(`docker network create -o "com.docker.network.bridge.host_binding_ipv4=127.0.0.1" ${NETWORK}`);
-  }
-  if (isExposed()) {
-    console.log('다른 PC에서도 접속할 수 있는 상태로 켜져 있어, 껐다가 이 PC 전용으로 다시 켭니다. 데이터는 그대로입니다.');
-    run('npx supabase stop');
-  }
-  run(`npx supabase start --network-id ${NETWORK}`);
-  if (isExposed()) {
-    console.warn('\n[주의] 데이터베이스가 아직 같은 네트워크의 다른 PC에 열려 있습니다. 실제 직원 정보를 넣지 말고 이 화면을 캡처해 알려 주세요.');
-  } else {
-    console.log('이 PC에서만 열리는 것을 확인했습니다.');
-  }
+  run('npx supabase start');
+  if (isPrivate()) console.log('\n이 PC에서만 열리는 것을 확인했습니다.');
+  else console.warn('\n[주의] 같은 네트워크의 다른 PC에서 접속할 수 있습니다. DM_ERP_firewall.bat을 더블클릭해 막은 뒤, 이 창을 끄고 다시 켜 주세요.');
 
   // 업데이트하기 전에 백업한다. 백업에 실패하면 멈춘다.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
