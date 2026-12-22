@@ -42,10 +42,30 @@ function noticeDays(key: NoticeKey, { employee, grant, entries, holidays, earlyL
   if (annual) {
     return split ? { days: { granted: split.annual.granted, remaining: Math.max(0, split.annual.granted - split.annual.used), planned: split.annual.planned } } : {};
   }
-  // 추가 촉구는 앞 촉구서를 받은 뒤에 생긴 월차만 다룬다.
-  const since = key.step > 2 ? received[1] ?? addMonths(addMonths(employee.hired_on, 12), -3) : '';
-  const accrued = accrualDays(employee.hired_on).filter((d) => d > since && d <= today).length;
-  return { accrued, days: split && { granted: accrued, remaining: Math.min(accrued, Math.max(0, split.old.granted - split.old.used)), planned: split.old.planned } };
+  // 1차는 촉구서를 줄 때까지 생긴 월차, 추가 촉구는 그 뒤에 생긴 월차를 다룬다. 월차는 먼저 생긴 것부터 쓴다.
+  const cut = received[1] ?? monthlyCut(employee);
+  const all = accrualDays(employee.hired_on).filter((d) => d <= today);
+  const later = all.filter((d) => d > cut).length;
+  const accrued = key.step > 2 ? later : all.length - later;
+  const left = split ? Math.max(0, split.old.granted - split.old.used)
+    : today < '2027-01-01' && grant && grant.prior_used !== null ? Math.max(0, all.length - grant.prior_used) : undefined;
+  if (left === undefined) return { accrued };
+  return { accrued, days: { granted: accrued, remaining: key.step > 2 ? Math.min(accrued, left) : Math.min(accrued, Math.max(0, left - later)), planned: split?.old.planned ?? 0 } };
+}
+
+/** 월차 1차 촉구 기간의 마지막 날. 이날까지 생긴 월차가 1차 대상이다. */
+const monthlyCut = (e: LeaveEmployee) => addDays(addMonths(addMonths(e.hired_on, 12), -3), 9);
+
+const months = (days: string[]) => {
+  const [a, b] = [days[0], days.at(-1)!];
+  const [from, to] = [a, b].map((d) => `${Number(d.slice(0, 4))}년 ${Number(d.slice(5, 7))}월`);
+  return from === to ? from : a.slice(0, 4) === b.slice(0, 4) ? `${from}~${Number(b.slice(5, 7))}월` : `${from}~${to}`;
+};
+/** 통지가 어느 연차를 다루는지. 남은 연차 화면의 '연말 예상'과 헷갈리지 않게 풀어 쓴다. */
+function describeTarget(key: NoticeKey, e: LeaveEmployee, cut: string): string {
+  if (key.kind === 'annual') return `${key.year}년 1월 1일에 받은 연차`;
+  const days = accrualDays(e.hired_on).filter((d) => (key.step > 2 ? d > cut : d <= cut));
+  return days.length ? `${months(days)}에 생긴 월차 ${days.length}일` : '월차';
 }
 
 /** 지정할 일수를 하루씩 나눈 빈 줄. 4.5일이면 1일 네 줄과 0.5일 한 줄. */
@@ -100,22 +120,27 @@ export function refineNotices(notices: Notice[], closed: Closed[], dataOf: (empl
     const firstStep = isDesignation(key) ? key.step - 1 : key.step;
     const first = row(firstStep);
 
-    // 2026년에 생긴 월차는 이월 칸에 적어야 알 수 있다. 0이면 다 썼는지 안 적었는지 구분할 수 없어 계산하지 않는다.
-    const known = data && (key.kind === 'annual' || data.employee.hired_on >= '2027-01-01' || (data.grant?.carried ?? 0) > 0);
+    // 2026년에 생긴 월차는 쓴 일수를 적어야 계산할 수 있다. 적기 전에는 빼지 않는다.
+    const grant = data?.grant;
+    const known = data && (key.kind === 'annual' || data.employee.hired_on >= '2027-01-01' || (grant && (grant.prior_used !== null || grant.carried > 0)));
     const { days } = known ? noticeDays(key, { ...data, team: '', received: { 1: doneOn(1), 3: doneOn(3) }, today }) : {};
     const found = days && { unused: days.remaining, fixed: Math.min(days.remaining, days.planned) };
-    const started = key.kind === 'annual' || first !== undefined || (notice.start !== null && today >= notice.start);
+    const started = key.kind === 'annual' || first !== undefined || (data && today >= addMonths(addMonths(data.employee.hired_on, 12), firstStep === 1 ? -3 : -1));
     if (found && found.unused <= 0 && started) return [];
+    const info = {
+      days: started ? found : undefined, needsPrior: Boolean(data) && !known,
+      target: data && describeTarget(key, data.employee, doneOn(1) ?? monthlyCut(data.employee)),
+    };
 
     if (!isDesignation(key)) {
-      if (!first) return [{ ...notice, days: found }];
+      if (!first) return [{ ...notice, ...info }];
       const received = doneOn(key.step);
       if (!received || row(key.step, 'r')) return [];
       const due = addDays(received, REPLY_DAYS);
       return [{
         key: `${base}-${key.step}r:${key.employeeId}`, employee_id: notice.employee_id, title: notice.title.replace(/^.* · /, '사용 계획서 확인 · '),
         guide: `촉구서를 ${formatDay(received)}에 받았습니다. 계획서를 받으면 적힌 날짜를 월별 기록에 '연'으로 넣고, 아래에 결과를 남깁니다. 모두 냈으면 2차 통보 대상에서 자동으로 빠집니다.`,
-        risk: '보통', start: received, due, from: received, by: due, days: found,
+        risk: '보통', start: received, due, from: received, by: due, ...info,
       }];
     }
     if (first?.status === 'skipped' || row(firstStep, 'r')?.reply === 'full') return [];
@@ -126,6 +151,6 @@ export function refineNotices(notices: Notice[], closed: Closed[], dataOf: (empl
       !received && '1차 촉구서를 준 기록이 없습니다. 1차를 기한 안에 주지 않았으면 2차만으로는 효력이 없습니다.',
       found && found.unused > 0 && found.fixed >= found.unused && '안 쓴 일수의 날짜가 모두 정해져 있어 새로 정할 날이 없습니다. 보내지 않아도 되는지 노무사에게 확인하고, 필요 없으면 그렇게 처리하세요.',
     ].filter(Boolean).join(' ');
-    return [{ ...notice, guide, days: found, from }];
+    return [{ ...notice, ...info, guide, from }];
   });
 }

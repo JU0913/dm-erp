@@ -20,6 +20,10 @@ export type Notice = {
   from: string; by: string;
   /** 안 쓴 일수와 그중 쓸 날짜가 정해진 일수. 계산할 수 없으면 없다. */
   days?: { unused: number; fixed: number };
+  /** 이 통지가 다루는 연차를 풀어 쓴 말. */
+  target?: string;
+  /** 2026년에 쓴 월차를 적어야 일수를 계산할 수 있다. */
+  needsPrior?: boolean;
 };
 
 export function workday(day: string, step: 1 | -1, holidays: Holidays): string {

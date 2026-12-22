@@ -10,7 +10,10 @@ export const CODE_LABEL: Record<Code, string> = { 조: '조기퇴근 2시간', �
 
 export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'position' | 'hired_on' | 'left_on'> & { leave_exempt: boolean | null };
 export type Entry = { employee_id: string; work_date: string; code: Code };
-export type Grant = { regular: number; monthly: number; carried: number; adjustment: number; note: string };
+export type Grant = { regular: number; monthly: number; carried: number; adjustment: number; note: string;
+  /** 기록이 없는 2026년에 쓴 월차. null이면 아직 확인하지 않았다. */
+  prior_used: number | null;
+};
 type Holidays = { has(day: string): boolean };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -142,6 +145,10 @@ export const firstYearEnd = (hired: string) => addDays(addMonths(hired, 12), -1)
 /** 매달 개근했을 때 월차가 생기는 날(최대 11번). */
 export const accrualDays = (hired: string) => Array.from({ length: 11 }, (_, i) => addMonths(hired, i + 1));
 
+/** 이 시스템에 기록이 없는 2026년에 생긴 월차의 날짜(매달 개근 기준). 2027년 화면에서만 쓴다. */
+export const priorAccruals = (e: LeaveEmployee, year: number) =>
+  year === FIRST_YEAR && !isExempt(e) && firstYearEnd(e.hired_on) >= `${FIRST_YEAR}-01-01` ? accrualDays(e.hired_on).filter((d) => d < `${FIRST_YEAR}-01-01`) : [];
+
 type Pool = { granted: number; used: number; planned: number };
 export type LeaveSplit = { until: string; old: Pool; annual: Pool };
 
@@ -182,14 +189,22 @@ export function readPeriod(year: string | undefined, month: string | undefined, 
 }
 
 /** 부여 일수 입력을 읽는다. 소수 둘째 자리까지, 음수는 조정에만. */
-export function readGrant(form: FormData): { values: Grant; error?: string } {
-  const values: Grant = { regular: 0, monthly: 0, carried: 0, adjustment: 0, note: String(form.get('note') ?? '').trim() };
+export function readGrant(form: FormData, prior = 0): { values: Grant; error?: string } {
+  const values: Grant = { regular: 0, monthly: 0, carried: 0, adjustment: 0, note: String(form.get('note') ?? '').trim(), prior_used: null };
   for (const [key, label, max] of [['regular', '정기 연차', 99], ['monthly', '월차', 11], ['carried', '이월', 99], ['adjustment', '조정', 99]] as const) {
     const raw = String(form.get(key) ?? '').trim() || '0';
     if (!/^-?\d{1,2}(\.\d{1,2})?$/.test(raw)) return { values, error: `${label}은(는) 숫자로 입력해 주세요. 소수는 둘째 자리까지 됩니다.` };
     const number = Number(raw);
     if (number > max || (number < 0 && key !== 'adjustment')) return { values, error: `${label}은(는) 0부터 ${max}까지 입력할 수 있습니다.` };
     values[key] = number;
+  }
+  // 2026년에 생긴 월차가 있으면 이월 대신 쓴 일수를 받아 남은 일수를 계산한다.
+  const used = String(form.get('prior_used') ?? '').trim();
+  if (prior > 0) {
+    if (used && !/^\d{1,2}(\.\d{1,2})?$/.test(used)) return { values, error: '2026년에 쓴 월차를 숫자로 입력해 주세요. 하나도 안 썼으면 0입니다.' };
+    if (Number(used) > prior) return { values, error: `2026년에 생긴 월차는 ${prior}일입니다. 더 쓴 일수는 조정 칸에 빼고(-) 메모에 이유를 적어 주세요.` };
+    values.prior_used = used ? Number(used) : null;
+    values.carried = used ? Number((prior - Number(used)).toFixed(2)) : 0;
   }
   if (values.adjustment !== 0 && !values.note) return { values, error: '조정한 이유를 메모에 적어 주세요.' };
   if (values.note.length > 200) return { values, error: '메모는 200자까지 쓸 수 있습니다.' };

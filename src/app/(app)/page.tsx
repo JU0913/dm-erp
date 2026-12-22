@@ -24,7 +24,7 @@ async function UrgentTasks() {
       {items.length === 0 ? <p className={`${card} text-sm text-stone-600`}>지금 할 일이 없습니다.</p> : (
         <ul className={listBox}>
           {items.slice(0, TOP).map((item) => (
-            <ListLink key={item.ref} href={`/tasks?id=${encodeURIComponent(item.ref)}`} selected={false} title={item.title} sub={whenText(item)} badge={[`위험 ${item.risk}`, urgency(item, today)]} />
+            <ListLink key={item.ref} href={`/tasks?id=${encodeURIComponent(item.ref)}`} selected={false} title={item.title} note={item.notice?.target} sub={whenText(item)} badge={[`위험 ${item.risk}`, urgency(item, today)]} />
           ))}
         </ul>
       )}

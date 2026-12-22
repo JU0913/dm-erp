@@ -9,7 +9,7 @@ import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import {
-  CODES, FIRST_YEAR, isEmployed, isExempt, isWorkday, LAST_YEAR, monthRange, planMonths, readGrant, suggestGrant, type Code,
+  CODES, FIRST_YEAR, isEmployed, isExempt, isWorkday, LAST_YEAR, monthRange, planMonths, priorAccruals, readGrant, suggestGrant, type Code,
 } from '@/lib/leave';
 import { readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
 import { createClient } from '@/lib/supabase/server';
@@ -80,11 +80,13 @@ export async function saveGrant(_prev: ActionState, form: FormData): Promise<Act
   if (!(await isAdmin())) return fail(NO_PERMISSION);
   const year = Number(form.get('year'));
   if (!isYear(year)) return fail(SAVE_FAILED);
-  const { values, error: invalid } = readGrant(form);
-  if (invalid) return fail(invalid);
-  if (hasResidentNo(values.note)) return fail(RESIDENT_NO_ERROR);
   const employee_id = String(form.get('id'));
   const supabase = await createClient();
+  const employee = (await readEmployees(supabase, `${year}-01-01`, `${year}-12-31`)).find((e) => e.id === employee_id);
+  if (!employee) return fail(SAVE_FAILED);
+  const { values, error: invalid } = readGrant(form, priorAccruals(employee, year).length);
+  if (invalid) return fail(invalid);
+  if (hasResidentNo(values.note)) return fail(RESIDENT_NO_ERROR);
   const { data, error: updateError } = await supabase.from('leave_grants').update(values).eq('employee_id', employee_id).eq('year', year).is('deleted_at', null).select('id');
   if (updateError) return fail(SAVE_FAILED);
   if (!data.length) {

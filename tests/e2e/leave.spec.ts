@@ -43,14 +43,14 @@ test('조기퇴근을 배정하고, 칸을 바꾸면 남은 연차가 달라진�
 
   await page.goto('/hr/leave/balance?y=2098');
   await expect(page.getByRole('link', { name: `${NAME}대표` })).toContainText('대상 아님');
-  await page.getByRole('link', { name: `${NAME} 사용` }).click();
+  await page.getByRole('link', { name: new RegExp(`^${NAME} `) }).click();
   await expect(page.getByLabel('정기 연차(일)')).toHaveValue('15');
   await page.getByRole('button', { name: '이대로 확정' }).click();
-  await expect(page.getByRole('link', { name: `${NAME} · 13.5일 남음` })).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(`${NAME} .*15일 → 연말 13.5일`) })).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/leave-balance.png', fullPage: true });
   await page.getByLabel('정기 연차(일)').fill('1');
   await page.getByRole('button', { name: '저장' }).click();
-  await expect(page.getByRole('link', { name: `${NAME} · 추가 휴무 0.5일` })).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(`${NAME} .*추가 휴무 0.5일`) })).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 800 });
   for (const path of ['/hr/leave?y=2098&m=1', '/hr/leave/balance?y=2098', '/hr/leave/settings?y=2098']) {
@@ -72,4 +72,61 @@ test('직원은 배정하거나 기준을 바꿀 수 없다', async ({ page }) =
   await expect(page.getByRole('button', { name: '이 달 조기퇴근 배정' })).toHaveCount(0);
   await page.goto('/hr/leave/settings?y=2098');
   await expect(page.getByLabel('2098년 기준')).toHaveCount(0);
+});
+
+test('2026년 입사자는 쓴 월차를 적어야 촉구 대상이 정해진다', async ({ page }) => {
+  test.skip(new Date().toISOString() >= '2026-12-25', '2026년 12월에만 열려 있는 촉구 기간을 쓴다');
+  const WHO = `가상월차${stamp}`;
+  await login(page, 'admin@example.test');
+  await page.goto('/hr/employees?mode=new');
+  await page.getByLabel('이름').fill(WHO);
+  await page.getByLabel('입사일').fill('2026-03-16');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('heading', { name: WHO })).toBeVisible();
+
+  await page.goto('/hr/leave/balance?y=2027');
+  const person = page.getByRole('link', { name: new RegExp(`^${WHO}`) });
+  await person.click();
+  await page.getByRole('button', { name: '이대로 확정' }).click();
+  await expect(page.getByText('들어 있지 않습니다')).toBeVisible();
+  await expect(person).toContainText('입력 필요');
+  await page.screenshot({ path: 'test-results/screens/c1.png', fullPage: true });
+
+  await page.goto('/tasks');
+  const task = page.getByRole('link', { name: `월차 1차 촉구서 · ${WHO}` });
+  await expect(task).toContainText('2026년 4월~12월에 생긴 월차 9일 (쓴 일수 입력 필요)');
+  await task.click();
+  await page.getByRole('link', { name: '쓴 일수 입력하기' }).waitFor();
+  await page.screenshot({ path: 'test-results/screens/c2.png', fullPage: true });
+  await page.getByRole('link', { name: '쓴 일수 입력하기' }).click();
+  await page.getByLabel('2026년에 쓴 월차(일)').fill('4');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByText('들어 있지 않습니다')).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: 'test-results/screens/c3.png' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/tasks');
+  await expect(task).toContainText('중 안 쓴 5일');
+
+  await page.goto('/hr/leave/balance?y=2027');
+  await person.click();
+  await page.getByLabel('2026년에 쓴 월차(일)').fill('9');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByText('(정기 12 + 월차 2)')).toBeVisible();
+  await page.goto('/tasks');
+  await expect(page.getByText(/그 뒤의 할 일/)).toBeVisible();
+  await expect(task).toHaveCount(0);
+});
+
+test('조기퇴근 차감 기준을 저장하면 완료 문구가 나온다', async ({ page }) => {
+  await login(page, 'admin@example.test');
+  await page.goto('/hr/leave/settings?y=2098');
+  for (const value of ['0.25', '0']) {
+    await page.getByLabel('2098년 기준').selectOption(value);
+    await page.getByRole('button', { name: '저장' }).click();
+    await expect(page.getByText('다시 계산했습니다')).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('2098년 기준')).toHaveValue(value);
+  }
 });

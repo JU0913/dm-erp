@@ -13,7 +13,7 @@ import { formatDays } from '@/lib/leave';
 import { isDesignation, parseNoticeKey } from '@/lib/notices';
 import { readBoard, readSourceDocument } from '@/lib/task-data';
 import { taskLinks } from '@/lib/task-links';
-import { RISK_GUIDE, RISKS, urgency, whenText, type Item, type Task } from '@/lib/tasks';
+import { RISK_GUIDE, RISKS, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
 import { closeTask, deleteTask, reopenTask, saveTask } from './actions';
 
 export const metadata: Metadata = { title: '할 일 | 디엠 ERP' };
@@ -91,6 +91,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
       ['법정 기한', notice.start ? `${notice.start} ~ ${notice.due}` : `${notice.due}까지`]]
     : [...(item.from ? [['시작일', formatDay(item.from)] as [string, string]] : []), ['마감일', formatDay(item.due)]];
   facts.push(['위험도', `${item.risk}${notice && !reply ? ' (기한을 놓치면 수당을 줘야 할 수 있음)' : ''}`]);
+  if (notice?.target) facts.unshift(['대상', notice.target]);
   if (notice?.days) facts.push(['안 쓴 연차', `${formatDays(notice.days.unused)}${notice.days.fixed > 0 ? ` (그중 ${formatDays(notice.days.fixed)}은 쓸 날짜가 정해짐)` : ''}`]);
   if (closed) facts.push(['처리', `${STATUS[task.status]} (${formatDay(task.done_on!)})${task.status === 'done' && task.done_on! > task.due_on ? ' · 기한 지난 뒤' : ''}`]);
   if (task?.note) facts.push(['메모', task.note]);
@@ -103,6 +104,12 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
         </dl>
       </div>
       {item.guide && <p className="rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700">{item.guide}</p>}
+      {notice?.needsPrior && (
+        <div className="space-y-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p><strong>2026년에 쓴 월차를 먼저 입력하세요.</strong> ERP에는 2026년 기록이 없어 며칠이 남았는지 모릅니다. 모두 썼다고 입력하면 이 할 일은 자동으로 사라집니다.</p>
+          <Link href={`/hr/leave/balance?id=${notice.employee_id}#prior`} className={primaryButton}>쓴 일수 입력하기</Link>
+        </div>
+      )}
       {late && reply && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">회신 기한이 지났습니다. 안 냈으면 &lsquo;안 냄&rsquo;으로 기록하고 2차 지정 통보서를 준비하세요.</p>}
       {late && notice && !reply && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">법정 기한이 지났습니다. 이 연차는 촉진 효과를 인정받지 못해, 못 쓰면 수당을 줘야 할 수 있습니다.</p>}
       <Suspense><GoTo item={item} /></Suspense>
@@ -134,6 +141,10 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
   );
 }
 
+/** 대상 연차와 그중 안 쓴 일수. */
+const targetText = ({ target, days, needsPrior }: Notice) =>
+  target && `${target}${days ? ` 중 안 쓴 ${formatDays(days.unused)}` : needsPrior ? ' (쓴 일수 입력 필요)' : ''}`;
+
 function Section({ title, items, selected, today, tone = '' }: { title: string; items: Item[]; selected?: string; today?: string; tone?: string }) {
   return (
     <section>
@@ -141,7 +152,8 @@ function Section({ title, items, selected, today, tone = '' }: { title: string; 
       <ul className={listBox}>
         {items.map((item) => (
           <ListLink key={item.ref} href={`${PATH}?id=${encodeURIComponent(item.ref)}`} selected={item.ref === selected} title={item.title}
-            sub={item.task && item.task.status !== 'open' ? `${formatDay(item.task.done_on!)} ${STATUS[item.task.status]}` : `${whenText(item)}${item.notice?.days ? ` · 안 쓴 ${formatDays(item.notice.days.unused)}` : ''}`}
+            sub={item.task && item.task.status !== 'open' ? `${formatDay(item.task.done_on!)} ${STATUS[item.task.status]}` : whenText(item)}
+            note={item.notice && targetText(item.notice)}
             badge={item.task && item.task.status !== 'open' ? undefined : [`위험 ${item.risk}`, ...(today ? [urgency(item, today)] : [])]} />
         ))}
       </ul>

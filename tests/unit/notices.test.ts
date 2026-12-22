@@ -6,7 +6,7 @@ import { isTaskLink } from '@/lib/task-links';
 
 const ID = '00000000-0000-4000-8000-000000000000';
 const employee: LeaveEmployee = { id: ID, name: '가상직원', position: '', hired_on: '2026-03-16', left_on: null, leave_exempt: null };
-const grant: Grant = { regular: 12, monthly: 2, carried: 5, adjustment: 0, note: '' };
+const grant: Grant = { regular: 12, monthly: 2, carried: 5, adjustment: 0, note: '', prior_used: null };
 const e = (work_date: string, code: Entry['code']): Entry => ({ employee_id: ID, work_date, code });
 const none = new Set<string>();
 const data = (extra: Partial<NoticeData>): NoticeData => ({ employee, team: '판금부 과장', grant, entries: [], holidays: none, earlyLeave: 0.25, received: {}, today: '2027-02-16', ...extra });
@@ -89,6 +89,17 @@ describe('할 일에서 빼고 더하는 규칙', () => {
   it('2026년 입사자의 이월이 0이면 다 썼는지 알 수 없어 빼지 않는다', () => {
     const zero = { ...grant, carried: 0, monthly: 0 };
     expect(keys(run([], [], '2027-01-04', employee, zero))).toContain('monthly-2');
+  });
+  it('2026년에 쓴 월차를 적으면 12월에도 남은 일수를 알고, 모두 썼으면 1차와 2차가 사라진다', () => {
+    const day = '2026-12-22';
+    const list = (prior_used: number | null) => run([], [], day, employee, { ...grant, carried: prior_used === null ? 0 : 9 - prior_used, prior_used });
+    expect(list(null)[0]).toMatchObject({ target: '2026년 4월~12월에 생긴 월차 9일', needsPrior: true, days: undefined });
+    expect(list(4)[0]).toMatchObject({ days: { unused: 5, fixed: 0 }, needsPrior: false });
+    expect(keys(list(9))).toEqual(['monthly-3', 'monthly-4', '2027-1', '2027-2']);
+    expect(list(9)[0].target).toBe('2027년 1월~2월에 생긴 월차 2일');
+    // 1월에 새 월차가 생겨도 1차·2차 대상으로 되살아나지 않는다.
+    expect(keys(run([], [], '2027-01-20', employee, { ...grant, carried: 0, prior_used: 9 }))).not.toContain('monthly-2');
+    expect(noticeInput(key('monthly-1'), data({ today: day, grant: { ...grant, carried: 5, prior_used: 4 } }))).toMatchObject({ granted: '9', used: '4', remaining: '5' });
   });
   it('지정 통보서는 정할 일수만큼 줄을 만든다', () => {
     const input = noticeInput(key('2027-2'), data({ employee: old, grant: { ...g, regular: 2.5 }, today: july }));
