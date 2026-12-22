@@ -1,7 +1,7 @@
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { A4Preview } from '@/components/a4-preview';
 import { EmployeePicker } from '@/components/employee-picker';
 import { SaveForm } from '@/components/ui/save-form';
@@ -31,6 +31,29 @@ function Field({ field, value, onChange, prefix = '' }: { field: DocField; value
   );
 }
 
+const OPEN_ROWS = 3; // 이보다 많으면 접어서 보여준다.
+
+/** 접었다 펴는 한 줄. 접혀 있어도 이름과 내용을 알아볼 수 있게 요약을 보여준다. */
+function RowCard({ index, label, values, startOpen, onRemove, children }: { index: number; label: string; values: Value[]; startOpen: boolean; onRemove: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  const [first, ...rest] = values.filter((v) => v !== null && v !== '');
+  return (
+    <div className="relative rounded-xl border border-stone-200">
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 py-2 pl-3 pr-14 text-sm [&::-webkit-details-marker]:hidden">
+          <ChevronDown aria-hidden className={`size-4 shrink-0 text-stone-500 ${open ? '' : '-rotate-90'}`} />
+          <span className="shrink-0 font-medium">{index + 1}번{first !== undefined && ` ${first}`}</span>
+          {!open && <span className="truncate text-stone-500">{rest.join(' · ')}</span>}
+        </summary>
+        <div className="space-y-3 px-3 pb-3">{children}</div>
+      </details>
+      <button type="button" aria-label={`${label} ${index + 1}번 빼기`} onClick={onRemove} className="absolute right-1 top-1 grid size-10 place-items-center rounded-xl text-stone-500 hover:bg-stone-100">
+        <Trash2 aria-hidden className="size-4" />
+      </button>
+    </div>
+  );
+}
+
 export function DocumentEditor({ documentId, templateKey, version, sources, logos, employees, initial, revisionOf, sourceKey }: {
   documentId?: string; sourceKey?: string; templateKey: string; version: TemplateVersion; sources: Sources; logos: Record<string, string>; employees: EmployeeOption[];
   initial: { issued_on: string; site_id: string; input: DocInput }; revisionOf?: string;
@@ -40,6 +63,8 @@ export function DocumentEditor({ documentId, templateKey, version, sources, logo
   const [input, setInput] = useState<DocInput>(initial.input);
   const [tab, setTab] = useState<'write' | 'preview'>('write');
   const set = (key: string, value: Value | RowValue[]) => setInput((s) => ({ ...s, [key]: value }));
+
+  const initialRows = (key: string) => (Array.isArray(initial.input[key]) ? initial.input[key].length : 0);
 
   const company = pickEffective(sources.companies, issuedOn);
   const draft = useDeferredValue(input);
@@ -64,7 +89,7 @@ export function DocumentEditor({ documentId, templateKey, version, sources, logo
       </div>
 
       <section className={`${card} ${tab === 'write' ? '' : 'hidden'} lg:block`}>
-        <SaveForm action={saveDraft} submitLabel="저장">
+        <SaveForm action={saveDraft} submitLabel="저장" sticky>
           <input type="hidden" name="id" value={documentId ?? ''} />
           <input type="hidden" name="template" value={templateKey} />
           <input type="hidden" name="source_key" value={sourceKey ?? ''} />
@@ -99,19 +124,14 @@ export function DocumentEditor({ documentId, templateKey, version, sources, logo
             const blank = Object.fromEntries((field.columns ?? []).map((c) => [c.key, c.default ?? null]));
             return (
               <fieldset key={field.key} className="space-y-3">
-                <legend className="text-sm font-medium">{field.label}<span className="text-red-700"> (필수)</span></legend>
+                <legend className="text-sm font-medium">{field.label}{rows.length > OPEN_ROWS && ` ${rows.length}건`}<span className="text-red-700"> (필수)</span></legend>
                 {rows.map((row, i) => (
-                  <div key={i} className="space-y-3 rounded-xl border border-stone-200 p-3">
-                    <div className="flex items-center justify-between text-sm font-medium">
-                      {i + 1}번
-                      <button type="button" aria-label={`${field.label} ${i + 1}번 빼기`} onClick={() => set(field.key, rows.filter((_, j) => j !== i))} className="grid size-10 place-items-center rounded-xl text-stone-500 hover:bg-stone-100">
-                        <Trash2 aria-hidden className="size-4" />
-                      </button>
-                    </div>
+                  <RowCard key={i} index={i} label={field.label} values={(field.columns ?? []).map((c) => row[c.key])}
+                    startOpen={initialRows(field.key) <= OPEN_ROWS || i >= initialRows(field.key)} onRemove={() => set(field.key, rows.filter((_, j) => j !== i))}>
                     {field.columns?.map((column) => (
                       <Field key={column.key} field={column} prefix={`${i + 1}번`} value={row[column.key]} onChange={(v) => set(field.key, rows.map((r, j) => (j === i ? { ...r, [column.key]: v } : r)))} />
                     ))}
-                  </div>
+                  </RowCard>
                 ))}
                 <button type="button" onClick={() => set(field.key, [...rows, blank])} className={secondaryButton}><Plus aria-hidden className="mr-1 size-4" />{field.label} 추가</button>
               </fieldset>
