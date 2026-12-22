@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anniversaryDays, describeGrant, type LeaveEmployee } from '@/lib/leave';
-import { addMonths, buildBoard, leaveNotices, type Task } from '@/lib/tasks';
+import { addMonths } from '@/lib/dates';
+import { buildBoard, leaveNotices, type Task } from '@/lib/tasks';
 
 const HOLIDAYS = new Set(['2026-12-25']);
 const TODAY = '2026-12-22';
@@ -35,7 +36,7 @@ describe('촉구 기한은 회사 기한표와 같다', () => {
 
 it('급한 순서로 나누고, 처리한 기한은 다시 나오지 않는다', () => {
   const notices = [...leaveNotices(person('2026-03-16'), TODAY, HOLIDAYS), ...leaveNotices(person('2026-02-10', { id: 'b' }), TODAY, HOLIDAYS)];
-  const task = (extra: Partial<Task>): Task => ({ id: 't', source_key: null, employee_id: null, title: '가상 일', start_on: null, due_on: '2026-12-30', status: 'open', done_on: null, note: '', ...extra });
+  const task = (extra: Partial<Task>): Task => ({ id: 't', source_key: null, employee_id: null, title: '가상 일', start_on: null, due_on: '2026-12-30', status: 'open', done_on: null, note: '', link: null, ...extra });
   const board = buildBoard([task({}), task({ id: 'd', source_key: 'leave:monthly-1:a', status: 'done', done_on: TODAY })], notices, TODAY);
   expect(board.overdue.map((i) => i.ref)).toEqual(['leave:monthly-1:b']);
   expect(board.now.map((i) => i.ref)).toEqual(['t']);

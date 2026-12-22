@@ -24,6 +24,18 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await link.click();
   await expect(page.getByText('종이로 직접 주고')).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/tasks.png', fullPage: true });
+  await page.getByRole('link', { name: '촉구서 작성' }).click();
+  await expect(page.getByRole('heading', { name: '월차 1차 촉구서 (1년 미만) 작성' })).toBeVisible();
+  await expect(page.locator('iframe:visible')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '성명' })).toHaveValue(NAME);
+  await expect(page.getByLabel('발생 일수')).toHaveValue('9');
+  await page.getByLabel('사용 일수').fill('4');
+  await page.getByLabel('미사용(잔여) 일수').fill('5');
+  await expect(page.locator('iframe:visible').contentFrame().getByText('5일', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page).toHaveURL(/\/documents\?id=/);
+  await page.getByRole('link', { name: '할 일로 돌아가기' }).click();
+  await expect(page.getByRole('link', { name: '작성 중인 촉구서 열기' })).toBeVisible();
   await page.getByLabel('처리 결과').selectOption('skipped');
   await page.getByRole('button', { name: '처리 기록' }).click();
   await expect(page.getByText('필요 없는 이유를 메모에')).toBeVisible();
@@ -40,9 +52,11 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await page.goto('/tasks?new');
   await page.getByLabel('할 일', { exact: false }).first().fill(`${NAME} 확인`);
   await page.getByLabel('기한', { exact: false }).first().fill(iso(new Date()));
+  await page.getByLabel('바로 갈 화면').selectOption('/documents/new?template=seal_registration');
   await page.getByRole('button', { name: '추가', exact: true }).click();
   const own = page.getByRole('link', { name: `${NAME} 확인` });
   await own.click();
+  await expect(page.getByRole('link', { name: '사용인감계 작성 열기' })).toHaveAttribute('href', '/documents/new?template=seal_registration');
   await page.getByRole('button', { name: '삭제' }).click();
   await expect(own).toHaveCount(0);
 

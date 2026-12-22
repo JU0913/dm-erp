@@ -6,16 +6,20 @@ import { requireUser } from '@/lib/auth';
 import type { DocInput } from '@/lib/doc-engine/types';
 import { getEmployeeOptions, getLogos, getSources, getTemplate, type Template } from '@/lib/documents';
 import { todayInSeoul } from '@/lib/effective';
+import { noticeTemplate, parseNoticeKey } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
+import { readNoticeInput } from '@/lib/task-data';
 import { DocumentEditor } from '../editor';
 
 export const metadata: Metadata = { title: '문서 작성 | 디엠 ERP' };
-type Params = Promise<{ template?: string }>;
+type Params = Promise<{ template?: string; task?: string }>;
 
 async function NewDocument({ searchParams }: { searchParams: Params }) {
   const user = await requireUser();
-  const { template: key } = await searchParams;
+  const { template, task } = await searchParams;
   const supabase = await createClient();
+  const notice = user.role === 'admin' && task ? parseNoticeKey(task) : undefined;
+  const key = notice ? noticeTemplate(notice) : template;
 
   if (!key) {
     const { data, error } = await supabase.from('document_templates').select('id, key, name, category, admin_only').eq('is_active', true).is('deleted_at', null).order('sort');
@@ -45,15 +49,24 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
   const version = await getTemplate(supabase, key);
   if (!version) notFound();
   const sources = await getSources(supabase);
+  const today = todayInSeoul();
+  const filled = notice && task ? await readNoticeInput(supabase, task, today) : undefined;
+  if (notice && !filled) notFound();
   const input: DocInput = Object.fromEntries(version.fields_schema.map((f) => [
     f.key, f.type === 'rows' ? [Object.fromEntries((f.columns ?? []).map((c) => [c.key, c.default ?? null]))] : f.default ?? null,
   ]));
   return (
     <>
       <h1 className="mb-6 text-2xl font-bold">{version.template.name} 작성</h1>
-      <DocumentEditor key={key} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
+      {filled && (
+        <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          직원과 연차 기록으로 미리 채웠습니다. 일수는 매달 개근한 것으로 계산하니 실제와 맞는지 확인하세요.
+          {(filled.remaining === null || filled.unset === null) && ' 비어 있는 일수는 계산할 기록이 없으니 직접 적으세요. 2026년에 쓴 연차는 엑셀 대장에서 확인합니다.'}
+        </p>
+      )}
+      <DocumentEditor key={task ?? key} sourceKey={filled && task} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
-        initial={{ issued_on: todayInSeoul(), site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input }} />
+        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled } }} />
     </>
   );
 }

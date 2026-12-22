@@ -1,5 +1,6 @@
 // 할 일. 연차 사용촉진 기한은 근로기준법 제61조와 회사의 '2027 사용촉진 통지 기한표' 계산식을 따른다.
-import { dayOfWeek, FIRST_YEAR, isExempt, isWorkday, type LeaveEmployee } from '@/lib/leave';
+import { addDays, addMonths, formatDay } from '@/lib/dates';
+import { FIRST_YEAR, firstYearEnd, isExempt, isWorkday, type LeaveEmployee } from '@/lib/leave';
 
 type Holidays = { has(day: string): boolean };
 
@@ -11,26 +12,11 @@ export type Notice = {
   from: string | null; by: string;
 };
 
-export function addDays(day: string, n: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + n);
-  return date.toISOString().slice(0, 10);
-}
-
-/** 엑셀 EDATE와 같다. 없는 날이면 그 달의 마지막 날. */
-export function addMonths(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
-}
-
 function workday(day: string, step: 1 | -1, holidays: Holidays): string {
   let at = day;
   while (!isWorkday(at, holidays)) at = addDays(at, step);
   return at;
 }
-
-export const formatDay = (day: string) => `${Number(day.slice(0, 4))}년 ${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일(${'일월화수목금토'[dayOfWeek(day)]})`;
 
 const REPLY = '촉구서를 받고 10일 안에 사용 계획을 내지 않았거나 일부만 낸 직원에게, 회사가 쉬는 날짜를 정해 종이로 줍니다. 계획을 모두 냈으면 필요 없습니다.';
 const PAPER = '종이로 직접 주고 수령 서명을 받습니다. 남은 일수를 정확히 적습니다.';
@@ -45,7 +31,7 @@ export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays
   const list: Notice[] = [];
 
   const anniversary = addMonths(e.hired_on, 12);
-  const end = addDays(anniversary, -1);
+  const end = firstYearEnd(e.hired_on);
   if (end >= today && end >= '2026-12-22') {
     const [three, one] = [addMonths(anniversary, -3), addMonths(anniversary, -1)];
     const until = `월차는 ${formatDay(end)}까지 쓸 수 있습니다.`;
@@ -69,7 +55,7 @@ export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays
 
 export type Task = {
   id: string; source_key: string | null; employee_id: string | null; title: string; start_on: string | null; due_on: string;
-  status: 'open' | 'done' | 'skipped'; done_on: string | null; note: string;
+  status: 'open' | 'done' | 'skipped'; done_on: string | null; note: string; link: string | null;
 };
 export type Item = {
   /** 주소에 쓰는 값. 저장된 일은 id, 계산한 기한은 key. */

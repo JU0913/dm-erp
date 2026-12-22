@@ -9,12 +9,13 @@ import { COMPANY_FIELDS, isDate } from '@/lib/company';
 import { readInput } from '@/lib/doc-engine/input';
 import { htmlToPdf, pdfFontUrl } from '@/lib/doc-engine/pdf';
 import { getDocument, getTemplate, renderDocument } from '@/lib/documents';
+import { parseNoticeKey } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
 
 const ADMIN_ONLY = '관리자만 할 수 있습니다.';
 
 export async function saveDraft(_prev: ActionState, form: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
   const id = String(form.get('id') ?? '');
   const existing = id ? await getDocument(supabase, id) : null;
@@ -38,9 +39,11 @@ export async function saveDraft(_prev: ActionState, form: FormData): Promise<Act
 
   const subject = input[version.title_field];
   const values = { issued_on, site_id, input, title: `${version.template.name}${subject ? ` · ${subject}` : ''}`.slice(0, 250) };
+  const key = String(form.get('source_key') ?? '');
+  const source_key = user.role === 'admin' && parseNoticeKey(key) ? key : null;
   const { data, error } = existing
     ? await supabase.from('documents').update(values).eq('id', id).select('id')
-    : await supabase.from('documents').insert({ ...values, template_version_id: version.id }).select('id');
+    : await supabase.from('documents').insert({ ...values, template_version_id: version.id, source_key }).select('id');
   if (error || !data.length) return fail(SAVE_FAILED);
   revalidatePath('/documents');
   redirect(`/documents?id=${data[0].id}`);
@@ -101,9 +104,9 @@ export async function reviseDocument(_prev: ActionState, form: FormData): Promis
   if (original?.status !== 'issued') return fail('발행 상태인 문서만 개정할 수 있습니다.');
   const { data: open } = await supabase.from('documents').select('id').eq('revision_of_id', original.id).eq('status', 'draft').is('deleted_at', null).limit(1);
   if (open?.length) redirect(`/documents/${open[0].id}/edit`);
-  const { site_id, title, issued_on, input, template_version_id } = original;
+  const { site_id, title, issued_on, input, template_version_id, source_key } = original;
   const { data, error } = await supabase.from('documents')
-    .insert({ site_id, title, issued_on, input, template_version_id, revision_of_id: original.id }).select('id').single();
+    .insert({ site_id, title, issued_on, input, template_version_id, source_key, revision_of_id: original.id }).select('id').single();
   if (error) return fail(SAVE_FAILED);
   revalidatePath('/documents');
   redirect(`/documents/${data.id}/edit`);
