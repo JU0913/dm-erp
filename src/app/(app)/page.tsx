@@ -6,14 +6,15 @@ import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { readBoard } from '@/lib/task-data';
-import { formatDay } from '@/lib/dates';
+import { urgency, whenText } from '@/lib/tasks';
 
 const TOP = 5;
 
 async function UrgentTasks() {
   if ((await requireUser()).role !== 'admin') return null;
-  const { overdue, now } = await readBoard(await createClient(), todayInSeoul());
-  const items = [...overdue.map((item) => ({ item, badge: '지남' })), ...now.map((item) => ({ item, badge: '지금' }))];
+  const today = todayInSeoul();
+  const { overdue, now } = await readBoard(await createClient(), today);
+  const items = [...overdue, ...now];
   return (
     <section>
       <div className="mb-3 flex items-center justify-between">
@@ -22,8 +23,8 @@ async function UrgentTasks() {
       </div>
       {items.length === 0 ? <p className={`${card} text-sm text-stone-600`}>지금 할 일이 없습니다.</p> : (
         <ul className={listBox}>
-          {items.slice(0, TOP).map(({ item, badge }) => (
-            <ListLink key={item.ref} href={`/tasks?id=${encodeURIComponent(item.ref)}`} selected={false} title={item.title} sub={`${formatDay(item.by)}까지`} badge={badge} />
+          {items.slice(0, TOP).map((item) => (
+            <ListLink key={item.ref} href={`/tasks?id=${encodeURIComponent(item.ref)}`} selected={false} title={item.title} sub={whenText(item)} badge={[`위험 ${item.risk}`, urgency(item, today)]} />
           ))}
         </ul>
       )}

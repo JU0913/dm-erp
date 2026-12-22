@@ -1,7 +1,8 @@
 // 양식 렌더러. 미리보기와 PDF가 같은 함수를 쓴다. 코드 실행은 없고, 값은 항상 HTML 이스케이프한다.
 //   {{company.legal_name}}  {{input.birth | date}}  {{logo}}  {{seal}}
 //   {{#if input.reference}} … {{/if}}      {{#each input.holders}} … {{row.name}} … {{/each}}
-import { COMPANY_FIELDS } from '@/lib/company';
+import { COMPANY_FIELDS, isDate } from '@/lib/company';
+import { addDays } from '@/lib/dates';
 import type { DocContext, DocField, DocInput, RowValue } from './types';
 
 const TOKEN = /\{\{\s*(#if|#each|\/if|\/each)?\s*([\w.]*)\s*(?:\|\s*(\w+)\s*)?\}\}/g;
@@ -41,8 +42,10 @@ function parse(template: string): Node[] {
 }
 
 const number = (v: unknown) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? '' : Number(v).toLocaleString('ko-KR'));
+const koreanDate = (v: unknown) => String(v).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일');
 const FILTERS: Record<string, (value: unknown) => string> = {
-  date: (v) => String(v).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일'),
+  date: koreanDate,
+  after10days: (v) => (isDate(String(v)) ? koreanDate(addDays(String(v), 10)) : ''),
   dots: (v) => String(v).replaceAll('-', '.'),
   number,
   won: (v) => (number(v) ? `${number(v)}원` : ''),

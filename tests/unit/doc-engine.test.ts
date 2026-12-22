@@ -14,6 +14,11 @@ const fields: DocField[] = [
 const context = (input: DocContext['input']): DocContext => ({ company: { legal_name: '가상 & 상사', ceo_name: '' }, site: {}, input, issued_on: '2026-02-05', doc_no: null });
 const render = (template: string, input: DocContext['input'] = { name: '가상' }) => renderBody(template, fields, ['ceo_name'], context(input));
 
+it('발행일부터 10일 뒤를 계산한다', () => {
+  const render = (issued_on: string) => renderBody('{{doc.issued_on | after10days}}', [], [], { company: {}, site: {}, input: {}, issued_on, doc_no: null });
+  expect([render('2026-12-22'), render('2027-07-01'), render('')]).toEqual(['2027년 1월 1일', '2027년 7월 11일', '']);
+});
+
 describe('양식 렌더러', () => {
   it('값을 이스케이프하고 날짜를 한글로 쓴다', () => {
     expect(render('{{company.legal_name}} {{input.name}}', { name: '<img onerror=x>' })).toBe('가상 &#38; 상사 &#60;img onerror=x&#62;');
