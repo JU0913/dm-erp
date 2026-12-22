@@ -27,7 +27,7 @@ export const topMenu: MenuItem[] = [
   ready('home', '홈', '/'),
   soon('tasks', '할 일'),
   soon('calendar', '일정'),
-  soon('documents', '문서함'),
+  ready('documents', '문서함', '/documents'),
 ];
 
 export const menuGroups: MenuGroup[] = [
@@ -49,7 +49,7 @@ export const menuGroups: MenuGroup[] = [
   group('facility', '시설장비관리', ['리프트', '지게차', '압력용기', '도장부스', '소방', '전기']),
   group('vendor', '거래처관리', ['거래업체', '담당자', '명함', '계약', '연락처']),
   group('customer', '고객관리', ['고객정보', '고객문의', '민원', '재방문관리']),
-  group('general', '총무관리', ['비품', '소모품', '주차등록', '우편', '공문']),
+  group('general', '총무관리', ['비품', '소모품', '주차등록', '우편', ready('letters', '공문', '/documents?template=official_letter')]),
   group('pr', '회사홍보', ['홈페이지', '블로그', 'SNS', '브랜드', '광고']),
 ];
 

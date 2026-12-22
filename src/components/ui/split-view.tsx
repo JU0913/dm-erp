@@ -16,7 +16,7 @@ export function SplitView({ title, description, actions, list, detail, backHref 
         </div>
         {actions}
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <div className={`min-w-0 space-y-6 ${detail ? 'hidden lg:block' : ''}`}>{list}</div>
         {detail ? (
           <section aria-label="상세" className={card}>
@@ -35,7 +35,9 @@ export function SplitView({ title, description, actions, list, detail, backHref 
 
 const BADGE: Record<string, string> = {
   현재: 'bg-green-100 text-green-800', 운영: 'bg-green-100 text-green-800',
-  예정: 'bg-orange-100 text-orange-800',
+  발행: 'bg-green-100 text-green-800',
+  예정: 'bg-orange-100 text-orange-800', '작성 중': 'bg-orange-100 text-orange-800',
+  폐기: 'bg-red-100 text-red-800',
 };
 
 export function Badge({ children }: { children: string }) {

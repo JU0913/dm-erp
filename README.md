@@ -21,6 +21,15 @@ npm run dev
 새 코드를 받은 뒤에는 `npm install`과 `npx supabase migration up`을 실행한다. 데이터는 유지된다.
 `npx supabase db reset`은 로컬 데이터를 모두 지우고 처음부터 다시 만든다.
 
+## 백업
+
+```
+npm run backup                                      # backups/날짜-시각 폴더에 데이터와 파일 저장
+npm run restore -- backups/날짜-시각 --overwrite    # 지금 데이터를 지우고 백업 시점으로 되돌림
+```
+
+백업 폴더에는 회사 정보가 들어 있다. 저장소에 올리지 말고 접근이 제한된 곳에 보관한다.
+
 ## 테스트
 
 로컬 Supabase가 켜져 있어야 한다.
@@ -32,4 +41,4 @@ npm test            # 단위 테스트, DB 권한 테스트(롤백되어 데이�
 npm run test:e2e    # 브라우저 테스트. 처음 한 번 npx playwright install chromium
 ```
 
-`test:e2e`는 로컬 DB에 `e2e-…@example.test` 계정을 남긴다.
+`test:e2e`는 로컬 DB에 `e2e-…@example.test` 계정과 2096년 날짜의 폐기 문서를 남긴다. 실제 정보가 든 DB에서는 실행하지 않는다.
