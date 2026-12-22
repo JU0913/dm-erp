@@ -47,10 +47,10 @@ describe('시행일 이력', () => {
 
   it('같은 시행일로 등록하면 이전 행은 취소되고 기록은 남는다', async () => {
     await actAs(users.admin);
-    const first = (await db.query(addCompany, ['2099-01-01', '가상 1'])).rows[0].id;
-    await db.query(addCompany, ['2099-01-01', '가상 2']);
+    const first = (await db.query(addCompany, ['2098-07-01', '가상 1'])).rows[0].id;
+    await db.query(addCompany, ['2098-07-01', '가상 2']);
     const { rows } = await db.query(
-      `select legal_name, deleted_at is null as active from public.company_profiles where effective_from = '2099-01-01' order by legal_name`);
+      `select legal_name, deleted_at is null as active from public.company_profiles where effective_from = '2098-07-01' order by legal_name`);
     expect(rows).toEqual([{ legal_name: '가상 1', active: false }, { legal_name: '가상 2', active: true }]);
     const log = await db.query(`select action from public.audit_logs where row_id = $1 order by id`, [first]);
     expect(log.rows.map((r) => r.action)).toEqual(['insert', 'update']);
@@ -58,9 +58,9 @@ describe('시행일 이력', () => {
 
   it('계좌는 용도가 다르면 같은 시행일이어도 함께 유효하다', async () => {
     await actAs(users.admin);
-    await db.query(addBank, ['가상 A', '2099-01-01']);
-    await db.query(addBank, ['가상 B', '2099-01-01']);
-    const { rowCount } = await db.query(`select 1 from public.bank_accounts where effective_from = '2099-01-01' and deleted_at is null`);
+    await db.query(addBank, ['가상 A', '2098-07-01']);
+    await db.query(addBank, ['가상 B', '2098-07-01']);
+    const { rowCount } = await db.query(`select 1 from public.bank_accounts where effective_from = '2098-07-01' and deleted_at is null`);
     expect(rowCount).toBe(2);
   });
 });
