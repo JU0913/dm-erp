@@ -6,20 +6,23 @@ import { requireUser } from '@/lib/auth';
 import type { DocInput } from '@/lib/doc-engine/types';
 import { getEmployeeOptions, getLogos, getSources, getTemplate, type Template } from '@/lib/documents';
 import { todayInSeoul } from '@/lib/effective';
+import { parseLeaveForm } from '@/lib/leave-forms';
 import { noticeTemplate, parseNoticeKey } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
+import { readLeaveForm } from '@/lib/leave-data';
 import { readNoticeInput } from '@/lib/task-data';
 import { DocumentEditor } from '../editor';
 
 export const metadata: Metadata = { title: '문서 작성 | 디엠 ERP' };
-type Params = Promise<{ template?: string; task?: string }>;
+type Params = Promise<{ template?: string; task?: string; leave?: string }>;
 
 async function NewDocument({ searchParams }: { searchParams: Params }) {
   const user = await requireUser();
-  const { template, task } = await searchParams;
+  const { template, task, leave } = await searchParams;
   const supabase = await createClient();
   const notice = user.role === 'admin' && task ? parseNoticeKey(task) : undefined;
-  const key = notice ? noticeTemplate(notice) : template;
+  const form = user.role === 'admin' && leave ? parseLeaveForm(leave) : undefined;
+  const key = notice ? noticeTemplate(notice) : form ? form.template : template;
 
   if (!key) {
     const { data, error } = await supabase.from('document_templates').select('id, key, name, category, admin_only').eq('is_active', true).is('deleted_at', null).order('sort');
@@ -52,6 +55,7 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
   const today = todayInSeoul();
   const filled = notice && task ? await readNoticeInput(supabase, task, today) : undefined;
   if (notice && !filled) notFound();
+  const prepared = form && await readLeaveForm(supabase, form, today);
   const input: DocInput = Object.fromEntries(version.fields_schema.map((f) => [
     f.key, f.type === 'rows' ? [Object.fromEntries((f.columns ?? []).map((c) => [c.key, c.default ?? null]))] : f.default ?? null,
   ]));
@@ -64,9 +68,14 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
           {(filled.remaining === null || filled.unset === null) && ' 비어 있는 일수는 계산할 기록이 없으니 직접 적으세요. 2026년에 쓴 연차는 엑셀 대장에서 확인합니다.'}
         </p>
       )}
-      <DocumentEditor key={task ?? key} sourceKey={filled && task} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
+      {prepared && (
+        <ul className="mb-6 space-y-1 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {['월별 기록의 내용으로 미리 채웠습니다. 저장하기 전에 확인하세요.', ...prepared.warnings].map((text) => <li key={text}>{text}</li>)}
+        </ul>
+      )}
+      <DocumentEditor key={task ?? leave ?? key} sourceKey={filled && task} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
-        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled } }} />
+        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input } }} />
     </>
   );
 }

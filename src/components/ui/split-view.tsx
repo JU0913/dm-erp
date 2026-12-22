@@ -41,11 +41,11 @@ const BADGE: Record<string, string> = {
   예정: 'bg-orange-100 text-orange-800', '작성 중': 'bg-orange-100 text-orange-800',
   폐기: 'bg-red-100 text-red-800',
   '확정 전': 'bg-orange-100 text-orange-800', '입력 필요': 'bg-orange-100 text-orange-800', '기한 지남': 'bg-red-600 text-white', '오늘 마감': 'bg-red-100 text-red-800',
-  '위험 높음': 'border border-red-300 text-red-700', '위험 보통': 'border border-orange-300 text-orange-700', '위험 낮음': 'border border-stone-300 text-stone-600', '추가 휴무': 'bg-sky-100 text-sky-800',
+  '위험 높음': 'border border-red-300 text-red-700', '위험 보통': 'border border-orange-300 text-orange-700', '위험 낮음': 'border border-stone-300 text-stone-600',
 };
 
 export function Badge({ children }: { children: string }) {
-  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE[children] ?? (children.startsWith('임박') ? BADGE['오늘 마감'] : 'bg-stone-100 text-stone-600')}`}>{children}</span>;
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE[children] ?? (children.startsWith('임박') ? BADGE['오늘 마감'] : children.endsWith('모자람') ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600')}`}>{children}</span>;
 }
 
 export function ListLink({ href, selected, title, sub, note, badge }: { href: string; selected: boolean; title: string; sub?: string; note?: string; badge?: string | string[] }) {
