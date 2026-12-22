@@ -44,6 +44,21 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await expect(page).toHaveURL(/\/tasks$/);
   await page.getByText(/처리한 일 \d+건 보기/).click();
   await expect(link).toContainText('완료');
+  // 촉구서를 준 직원은 사용 계획서 확인이 나오고, 회신 기한 전에는 '안 냄'으로 적을 수 없다.
+  const plan = page.getByRole('link', { name: `사용 계획서 확인 · ${NAME}` }).first();
+  await plan.click();
+  await page.getByLabel('처리 결과').selectOption('reply_none');
+  await page.getByRole('button', { name: '처리 기록' }).click();
+  await expect(page.getByText('까지는 계획서를 낼 수 있습니다')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/tasks-reply.png', fullPage: true });
+  await page.getByLabel('처리 결과').selectOption('reply_full');
+  await page.getByRole('button', { name: '처리 기록' }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.getByText(/그 뒤의 할 일 \d+건 보기/).click();
+  await expect(page.getByRole('link', { name: `월차 추가 촉구서 · ${NAME}` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `월차 2차 지정 통보서 · ${NAME}` })).toHaveCount(0);
+  await page.getByText(/처리한 일 \d+건 보기/).click();
+  await expect(page.getByRole('link', { name: `사용 계획서 확인 · ${NAME} (모두 냄)` })).toBeVisible();
   await link.click();
   await page.getByRole('button', { name: '처리 취소' }).click();
   await expect(page).toHaveURL(/\/tasks$/);

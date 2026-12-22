@@ -133,3 +133,9 @@ describe('문서 권한', () => {
     expect(await count()).toBe(0);
   });
 });
+
+it('1차 촉구서의 회신서는 받은 날과 회신 기한을 발행일로 채운다', async () => {
+  const { rows } = await db.query(`select v.body_html from public.template_versions v join public.document_templates t on t.id = v.template_id where t.key in ('leave_annual_1', 'leave_monthly_1') and v.version = 2`);
+  expect(rows).toHaveLength(2);
+  for (const { body_html } of rows) expect(body_html).toContain('{{doc.issued_on | date}}</td><th>회신 기한(10일)</th><td>{{doc.issued_on | after10days}}까지');
+});

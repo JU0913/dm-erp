@@ -2,35 +2,42 @@ import 'server-only';
 import type { DocInput } from '@/lib/doc-engine/types';
 import { FIRST_YEAR } from '@/lib/leave';
 import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
-import { noticeInput, parseNoticeKey } from '@/lib/notices';
+import { noticeInput, parseNoticeKey, refineNotices } from '@/lib/notices';
 import { buildBoard, leaveNotices, type Notice, type Task } from '@/lib/tasks';
 import type { createClient } from '@/lib/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-export async function readNotices(supabase: Client, today: string): Promise<Notice[]> {
-  const year = Number(today.slice(0, 4));
-  const [employees, holidays] = await Promise.all([
-    readEmployees(supabase, today, `${year + 1}-12-31`), readHolidays(supabase, `${year}-01-01`, `${year + 2}-01-31`),
-  ]);
-  const off = new Set(holidays.map((h) => h.day));
-  return employees.flatMap((e) => leaveNotices(e, today, off));
+async function readTasks(supabase: Client): Promise<Task[]> {
+  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply').is('deleted_at', null)
+    .order('due_on', { ascending: false }).limit(1000);
+  if (error) throw new Error('할 일을 읽지 못했습니다.');
+  return data as Task[];
 }
 
-export async function readBoard(supabase: Client, today: string) {
-  const [tasks, notices] = await Promise.all([
-    supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link').is('deleted_at', null)
-      .order('due_on', { ascending: false }).limit(1000),
-    readNotices(supabase, today),
+async function computeNotices(supabase: Client, today: string, tasks: Task[]): Promise<Notice[]> {
+  const year = Number(today.slice(0, 4));
+  const leaveYear = Math.max(FIRST_YEAR, year);
+  const [employees, holidayRows, grants, entries, earlyLeave] = await Promise.all([
+    readEmployees(supabase, today, `${year + 1}-12-31`), readHolidays(supabase, `${year}-01-01`, `${year + 2}-01-31`),
+    readGrants(supabase, leaveYear), readEntries(supabase, `${leaveYear}-01-01`, `${leaveYear}-12-31`), readEarlyLeaveDays(supabase, leaveYear),
   ]);
-  if (tasks.error) throw new Error('할 일을 읽지 못했습니다.');
-  return buildBoard(tasks.data as Task[], notices, today);
+  const holidays = new Set(holidayRows.map((h) => h.day));
+  const byId = new Map(employees.map((employee) => [employee.id, { employee, grant: grants.get(employee.id), entries: entries.filter((x) => x.employee_id === employee.id), holidays, earlyLeave }]));
+  return refineNotices(employees.flatMap((e) => leaveNotices(e, today, holidays)), tasks, (id) => byId.get(id), today);
+}
+
+export const readNotices = async (supabase: Client, today: string) => computeNotices(supabase, today, await readTasks(supabase));
+
+export async function readBoard(supabase: Client, today: string) {
+  const tasks = await readTasks(supabase);
+  return buildBoard(tasks, await computeNotices(supabase, today, tasks), today);
 }
 
 /** 할 일의 key로 통지서에 채울 값을 만든다. 직원을 찾지 못하면 undefined. */
 export async function readNoticeInput(supabase: Client, sourceKey: string, today: string): Promise<DocInput | undefined> {
   const key = parseNoticeKey(sourceKey);
-  if (!key) return undefined;
+  if (!key || key.reply) return undefined;
   const year = Math.max(FIRST_YEAR, Number(today.slice(0, 4)));
   const prefix = sourceKey.slice(0, sourceKey.indexOf(`-${key.step}:`));
   const [{ data: employee }, grants, entries, holidays, earlyLeave, closed] = await Promise.all([

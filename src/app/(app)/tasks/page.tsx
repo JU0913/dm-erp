@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
+import { formatDays } from '@/lib/leave';
 import { isDesignation, parseNoticeKey } from '@/lib/notices';
 import { readBoard, readSourceDocument } from '@/lib/task-data';
 import { taskLinks } from '@/lib/task-links';
@@ -52,6 +53,10 @@ async function GoTo({ item }: { item: Item }) {
   const { task, notice } = item;
   const sourceKey = notice?.key ?? task?.source_key;
   const key = sourceKey ? parseNoticeKey(sourceKey) : undefined;
+  if (key?.reply) {
+    const [y, m] = (notice?.due ?? task!.due_on).split('-').map(Number);
+    return <Link href={`/hr/leave?y=${y}&m=${m}`} className={primaryButton}>월별 기록에 날짜 넣기</Link>;
+  }
   if (sourceKey && key) {
     const doc = await readSourceDocument(await createClient(), sourceKey);
     const name = isDesignation(key) ? '지정 통보서' : '촉구서';
@@ -71,10 +76,12 @@ async function GoTo({ item }: { item: Item }) {
 function Detail({ item, today, late }: { item: Item; today: string; late: boolean }) {
   const { task, notice } = item;
   const closed = task && task.status !== 'open';
-  const facts: [string, string][] = notice
+  const reply = notice && parseNoticeKey(notice.key)?.reply;
+  const facts: [string, string][] = reply ? [['회신 기한', `${formatDay(notice.due)}까지`]] : notice
     ? [['줄 날', notice.from ? `${formatDay(notice.from)} ~ ${formatDay(notice.by)}` : `${formatDay(notice.by)}까지`],
       ['법정 기한', notice.start ? `${notice.start} ~ ${notice.due}` : `${notice.due}까지`]]
     : [['기한', formatDay(item.due)]];
+  if (notice?.days) facts.push(['안 쓴 연차', `${formatDays(notice.days.unused)}${notice.days.fixed > 0 ? ` (그중 ${formatDays(notice.days.fixed)}은 쓸 날짜가 정해짐)` : ''}`]);
   if (closed) facts.push(['처리', `${STATUS[task.status]} (${formatDay(task.done_on!)})${task.status === 'done' && task.done_on! > task.due_on ? ' · 기한 지난 뒤' : ''}`]);
   if (task?.note) facts.push(['메모', task.note]);
   return (
@@ -86,7 +93,8 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
         </dl>
       </div>
       {item.guide && <p className="rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700">{item.guide}</p>}
-      {late && notice && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">법정 기한이 지났습니다. 이 연차는 촉진 효과를 인정받지 못해, 못 쓰면 수당을 줘야 할 수 있습니다.</p>}
+      {late && reply && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">회신 기한이 지났습니다. 안 냈으면 &lsquo;안 냄&rsquo;으로 기록하고 2차 지정 통보서를 준비하세요.</p>}
+      {late && notice && !reply && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">법정 기한이 지났습니다. 이 연차는 촉진 효과를 인정받지 못해, 못 쓰면 수당을 줘야 할 수 있습니다.</p>}
       <Suspense><GoTo item={item} /></Suspense>
       {closed ? (
         <ConfirmButton action={reopenTask} id={task.id} label="처리 취소" tone="secondary" question="처리 기록을 취소하고 다시 할 일로 되돌릴까요?" />
@@ -95,11 +103,14 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           <input type="hidden" name="ref" value={item.ref} />
           <label className="block space-y-1.5 text-sm font-medium"><span>처리 결과</span>
             <select name="status" className={input}>
-              <option value="done">{notice ? '종이로 주고 서명을 받음' : '완료'}</option>
-              <option value="skipped">필요 없음</option>
+              {reply ? (
+                <><option value="reply_full">계획서를 모두 냄 (2차 필요 없음)</option><option value="reply_partial">일부만 냄 (나머지는 2차)</option><option value="reply_none">안 냄 (2차 보냄)</option></>
+              ) : (
+                <><option value="done">{notice ? '종이로 주고 서명을 받음' : '완료'}</option><option value="skipped">필요 없음</option></>
+              )}
             </select>
           </label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{notice ? '직원이 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>메모</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
       )}
@@ -115,7 +126,7 @@ function Section({ title, items, selected, badge, tone = '' }: { title: string; 
       <ul className={listBox}>
         {items.map((item) => (
           <ListLink key={item.ref} href={`${PATH}?id=${encodeURIComponent(item.ref)}`} selected={item.ref === selected} title={item.title}
-            sub={item.task && item.task.status !== 'open' ? `${formatDay(item.task.done_on!)} ${STATUS[item.task.status]}` : `${item.from ? `${formatDay(item.from)} ~ ` : ''}${formatDay(item.by)}까지`}
+            sub={item.task && item.task.status !== 'open' ? `${formatDay(item.task.done_on!)} ${STATUS[item.task.status]}` : `${item.from ? `${formatDay(item.from)} ~ ` : ''}${formatDay(item.by)}까지${item.notice?.days ? ` · 안 쓴 ${formatDays(item.notice.days.unused)}` : ''}`}
             badge={badge} />
         ))}
       </ul>

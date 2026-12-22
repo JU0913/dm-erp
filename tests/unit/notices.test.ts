@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { splitLeave, type Entry, type Grant, type LeaveEmployee } from '@/lib/leave';
-import { noticeInput, noticeTemplate, parseNoticeKey, type NoticeData } from '@/lib/notices';
+import { noticeInput, noticeTemplate, parseNoticeKey, refineNotices, type NoticeData } from '@/lib/notices';
+import { leaveNotices, type Notice, type Task } from '@/lib/tasks';
 import { isTaskLink } from '@/lib/task-links';
 
 const ID = '00000000-0000-4000-8000-000000000000';
@@ -53,4 +54,44 @@ describe('통지서에 채우는 값', () => {
 it('할 일에는 앱 안의 만들어진 화면만 연결할 수 있다', () => {
   for (const ok of ['/hr/leave', '/documents/new?template=employment_cert']) expect(isTaskLink(ok)).toBe(true);
   for (const bad of ['https://example.test', '//example.test', '/soon/hr-1', '/documents/new?template=../x']) expect(isTaskLink(bad)).toBe(false);
+});
+
+describe('할 일에서 빼고 더하는 규칙', () => {
+  const old = { ...employee, hired_on: '2020-01-01' };
+  const g = { ...grant, regular: 2, monthly: 0, carried: 0 };
+  const july = '2027-07-20';
+  const row = (k: string, extra: Partial<Task> = {}) => ({ source_key: `leave:${k}:${ID}`, status: 'done' as const, done_on: '2027-07-05', reply: null, ...extra });
+  const run = (entries: Entry[], closed: ReturnType<typeof row>[], today = july, who = old, given: Grant | undefined = g) =>
+    refineNotices(leaveNotices(who, today, none), closed, () => ({ employee: who, grant: given, entries, holidays: none, earlyLeave: 0.25 }), today);
+  const keys = (list: Notice[]) => list.map((n) => n.key.split(':')[1]);
+
+  it('계획만 있고 아직 안 쓴 연차는 남은 것이라 1차를 보낸다', () => {
+    const list = run([e('2027-11-01', '연'), e('2027-11-02', '연')], [], '2027-07-01');
+    expect(keys(list)).toEqual(['2027-1', '2027-2']);
+    expect(list[0].days).toEqual({ unused: 2, fixed: 2 });
+  });
+  it('이미 다 쓴 직원은 1차와 2차에서 빠진다', () => {
+    expect(run([e('2027-03-02', '연'), e('2027-03-03', '연')], [])).toEqual([]);
+  });
+  it('부여를 확정하지 않은 직원은 빼지 않는다', () => {
+    expect(keys(refineNotices(leaveNotices(old, july, none), [], () => ({ employee: old, entries: [], holidays: none, earlyLeave: 0 }), july))).toEqual(['2027-1', '2027-2']);
+  });
+  it('1차를 받으면 10일 동안 계획서 확인이 나오고, 2차는 그다음 날부터다', () => {
+    const list = run([], [row('2027-1')]);
+    expect(list.map((n) => [n.key.split(':')[1], n.from, n.due])).toEqual([['2027-1r', '2027-07-05', '2027-07-15'], ['2027-2', '2027-07-16', '2027-10-31']]);
+    expect(list[0].title).toBe('사용 계획서 확인 · 가상직원');
+  });
+  it('계획서를 모두 냈거나 1차가 필요 없었으면 2차에서 빠지고, 안 냈으면 남는다', () => {
+    expect(run([], [row('2027-1'), row('2027-1r', { reply: 'full' })])).toEqual([]);
+    expect(run([], [row('2027-1', { status: 'skipped' })])).toEqual([]);
+    for (const reply of ['none', 'partial'] as const) expect(keys(run([], [row('2027-1'), row('2027-1r', { reply })]))).toEqual(['2027-2']);
+  });
+  it('2026년 입사자의 이월이 0이면 다 썼는지 알 수 없어 빼지 않는다', () => {
+    const zero = { ...grant, carried: 0, monthly: 0 };
+    expect(keys(run([], [], '2027-01-04', employee, zero))).toContain('monthly-2');
+  });
+  it('지정 통보서는 정할 일수만큼 줄을 만든다', () => {
+    const input = noticeInput(key('2027-2'), data({ employee: old, grant: { ...g, regular: 2.5 }, today: july }));
+    expect((input.days as { amount: string }[]).map((d) => d.amount)).toEqual(['1', '1', '0.5']);
+  });
 });

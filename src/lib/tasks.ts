@@ -10,6 +10,8 @@ export type Notice = {
   start: string | null; due: string;
   /** 주말·공휴일을 피해 실제로 줄 날. 시작은 다음 평일, 마감은 앞 평일. */
   from: string | null; by: string;
+  /** 안 쓴 일수와 그중 쓸 날짜가 정해진 일수. 계산할 수 없으면 없다. */
+  days?: { unused: number; fixed: number };
 };
 
 function workday(day: string, step: 1 | -1, holidays: Holidays): string {
@@ -56,6 +58,7 @@ export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays
 export type Task = {
   id: string; source_key: string | null; employee_id: string | null; title: string; start_on: string | null; due_on: string;
   status: 'open' | 'done' | 'skipped'; done_on: string | null; note: string; link: string | null;
+  reply: 'full' | 'partial' | 'none' | null;
 };
 export type Item = {
   /** 주소에 쓰는 값. 저장된 일은 id, 계산한 기한은 key. */

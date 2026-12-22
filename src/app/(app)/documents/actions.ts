@@ -40,7 +40,7 @@ export async function saveDraft(_prev: ActionState, form: FormData): Promise<Act
   const subject = input[version.title_field];
   const values = { issued_on, site_id, input, title: `${version.template.name}${subject ? ` · ${subject}` : ''}`.slice(0, 250) };
   const key = String(form.get('source_key') ?? '');
-  const source_key = user.role === 'admin' && parseNoticeKey(key) ? key : null;
+  const source_key = user.role === 'admin' && parseNoticeKey(key)?.reply === false ? key : null;
   const { data, error } = existing
     ? await supabase.from('documents').update(values).eq('id', id).select('id')
     : await supabase.from('documents').insert({ ...values, template_version_id: version.id, source_key }).select('id');

@@ -8,11 +8,15 @@ import { isDate } from '@/lib/company';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
+import { parseNoticeKey } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
 import { readNotices } from '@/lib/task-data';
 import { isTaskLink } from '@/lib/task-links';
 
 const PATH = '/tasks';
+const REPLIES: Record<string, { reply: 'full' | 'partial' | 'none'; label: string }> = {
+  reply_full: { reply: 'full', label: '모두 냄' }, reply_partial: { reply: 'partial', label: '일부만 냄' }, reply_none: { reply: 'none', label: '안 냄' },
+};
 const isAdmin = async () => (await requireUser()).role === 'admin';
 const refresh = () => { revalidatePath(PATH); revalidatePath('/'); };
 
@@ -40,7 +44,8 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
   const done_on = String(form.get('done_on') ?? '');
   const note = String(form.get('note') ?? '').trim();
   const today = todayInSeoul();
-  if (!['done', 'skipped'].includes(status)) return fail('어떻게 처리했는지 골라 주세요.');
+  const reply = REPLIES[status];
+  if (!reply && !['done', 'skipped'].includes(status)) return fail('어떻게 처리했는지 골라 주세요.');
   if (!isDate(done_on) || done_on > today) return fail('처리한 날을 확인해 주세요. 오늘보다 뒤일 수 없습니다.');
   if (status === 'skipped' && !note) return fail('필요 없는 이유를 메모에 적어 주세요. 예: 사용 계획서를 모두 받음');
   if (note.length > 500) return fail('메모는 500자까지 쓸 수 있습니다.');
@@ -50,9 +55,13 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
   if (ref.startsWith('leave:')) {
     const notice = (await readNotices(supabase, today)).find((n) => n.key === ref);
     if (!notice) return fail(SAVE_FAILED);
+    if (Boolean(reply) !== Boolean(parseNoticeKey(ref)?.reply)) return fail('어떻게 처리했는지 골라 주세요.');
+    if (reply && done_on < notice.start!) return fail(`촉구서를 받은 날(${notice.start})보다 빠를 수 없습니다.`);
+    if (reply?.reply === 'none' && today <= notice.due) return fail(`${notice.due}까지는 계획서를 낼 수 있습니다. 그날이 지난 뒤에 '안 냄'으로 기록해 주세요.`);
     if (status === 'done' && notice.start && done_on < notice.start) return fail(`법정 기간이 ${notice.start}부터라 그 전에 준 것은 인정되지 않을 수 있습니다. 날짜를 확인해 주세요.`);
     const { error } = await supabase.from('tasks').insert({
-      source_key: ref, employee_id: notice.employee_id, title: notice.title, start_on: notice.start, due_on: notice.due, status, done_on, note,
+      source_key: ref, employee_id: notice.employee_id, title: reply ? `${notice.title} (${reply.label})` : notice.title,
+      start_on: notice.start, due_on: notice.due, status: reply ? 'done' : status, done_on, note, reply: reply?.reply ?? null,
     });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {
@@ -70,7 +79,10 @@ export async function reopenTask(_prev: ActionState, form: FormData): Promise<Ac
   const supabase = await createClient();
   const { data: task } = await supabase.from('tasks').select('source_key').eq('id', id).is('deleted_at', null).maybeSingle();
   if (!task) return fail(SAVE_FAILED);
-  const { error } = await supabase.from('tasks').update(task.source_key ? { deleted_at: new Date().toISOString() } : { status: 'open', done_on: null }).eq('id', id);
+  // 촉구서를 준 기록을 취소하면 그 뒤의 계획서 확인도 함께 취소한다.
+  const { error } = task.source_key
+    ? await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).in('source_key', [task.source_key, task.source_key.replace(/-([13]):/, '-$1r:')]).is('deleted_at', null)
+    : await supabase.from('tasks').update({ status: 'open', done_on: null }).eq('id', id);
   if (error) return fail(SAVE_FAILED);
   refresh();
   redirect(PATH);
