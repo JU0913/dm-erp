@@ -1,0 +1,40 @@
+[
+  {
+    "key": "employee",
+    "label": "근로자",
+    "type": "employee",
+    "required": true,
+    "subject": true
+  },
+  {
+    "key": "period",
+    "label": "계약기간",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "duties",
+    "label": "업무 내용",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "wage",
+    "label": "임금",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "hours",
+    "label": "근로시간",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "holidays",
+    "label": "휴일",
+    "type": "text",
+    "required": true
+  }
+]

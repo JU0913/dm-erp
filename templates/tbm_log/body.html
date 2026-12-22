@@ -1,0 +1,17 @@
+<div class="skeleton">
+  <header class="sk-head">
+    {{#if brand.logo_url}}<img class="logo" src="{{brand.logo_url}}" alt="">{{/if}}
+    <span class="org">{{company.legal_name}}</span>
+    <span class="no">{{doc.no}}</span>
+  </header>
+  <h1 class="sk-title">TBM 일지</h1>
+  <table class="grid">
+    <tr><th>사업장명</th><td>{{site.name}}</td></tr>
+    <tr><th>참석대상</th><td>{{input.attendees}}</td></tr>
+    <tr><th>작업</th><td>{{input.work}}</td></tr>
+    <tr><th>위험요인</th><td>{{input.hazards | nl2br}}</td></tr>
+    <tr><th>대책</th><td>{{input.measures | nl2br}}</td></tr>
+    <tr><th>작성일</th><td>{{doc.issued_on | date}}</td></tr>
+  </table>
+  <p class="sk-note">준비중 양식(뼈대)입니다. 참석자 선택·휴대폰 서명은 3주차에 추가합니다.</p>
+</div>

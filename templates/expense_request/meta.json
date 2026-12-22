@@ -1,0 +1,16 @@
+{
+  "name": "지출결의서",
+  "category": "회계재무",
+  "number_prefix": "지출",
+  "status": "soon",
+  "sort": 8,
+  "issue_roles": [
+    "admin",
+    "manager"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "company.legal_name"
+  ],
+  "description": "지출결의서 (뼈대). 결재 흐름은 6주차에 결재선과 연결합니다."
+}

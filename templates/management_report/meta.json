@@ -1,0 +1,15 @@
+{
+  "name": "경영보고서",
+  "category": "경영관리",
+  "number_prefix": "보고",
+  "status": "soon",
+  "sort": 10,
+  "issue_roles": [
+    "admin"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "company.legal_name"
+  ],
+  "description": "경영보고서 (뼈대). 경영현황 지표는 7주차에 자동으로 채웁니다."
+}

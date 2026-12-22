@@ -1,0 +1,21 @@
+<div class="skeleton">
+  <header class="sk-head">
+    {{#if brand.logo_url}}<img class="logo" src="{{brand.logo_url}}" alt="">{{/if}}
+    <span class="org">{{company.legal_name}}</span>
+    <span class="no">{{doc.no}}</span>
+  </header>
+  <h1 class="sk-title">근 로 계 약 서</h1>
+  <table class="grid">
+    <tr><th>회사명</th><td>{{company.legal_name}}</td></tr>
+    <tr><th>대표자</th><td>{{company.ceo_name}}</td></tr>
+    <tr><th>사업장 주소</th><td>{{site.full_address}}</td></tr>
+    <tr><th>근로자</th><td>{{input.employee.name}}</td></tr>
+    <tr><th>계약기간</th><td>{{input.period}}</td></tr>
+    <tr><th>업무 내용</th><td>{{input.duties}}</td></tr>
+    <tr><th>임금</th><td>{{input.wage | nl2br}}</td></tr>
+    <tr><th>근로시간</th><td>{{input.hours}}</td></tr>
+    <tr><th>휴일</th><td>{{input.holidays}}</td></tr>
+    <tr><th>작성일</th><td>{{doc.issued_on | date}}</td></tr>
+  </table>
+  <p class="sk-note">준비중 양식(뼈대)입니다. 필수 기재사항은 노무사 검토 후 확정합니다.</p>
+</div>

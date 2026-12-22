@@ -1,0 +1,28 @@
+[
+  {
+    "key": "department",
+    "label": "작성부서",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "period",
+    "label": "기간",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "metrics",
+    "label": "지표",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "opinion",
+    "label": "의견",
+    "type": "textarea",
+    "required": false,
+    "rows": 4
+  }
+]

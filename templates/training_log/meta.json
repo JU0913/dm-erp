@@ -1,0 +1,16 @@
+{
+  "name": "교육일지",
+  "category": "교육관리",
+  "number_prefix": "교육",
+  "status": "soon",
+  "sort": 4,
+  "issue_roles": [
+    "admin",
+    "manager"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "site.name"
+  ],
+  "description": "교육일지 (뼈대). 부서·교육대상은 4주차에 직원 데이터에서 선택하도록 바뀝니다. 서명은 3~4주차."
+}

@@ -1,0 +1,9 @@
+[
+  { "key": "kind", "label": "구분", "type": "select", "options": ["일반 공문", "내용증명"], "required": true, "default": "일반 공문" },
+  { "key": "recipient", "label": "수신", "type": "text", "required": true, "placeholder": "예: ○○주식회사 대표이사" },
+  { "key": "recipient_address", "label": "수신인 주소 (내용증명)", "type": "text", "showIf": { "key": "kind", "equals": "내용증명" } },
+  { "key": "cc", "label": "참조", "type": "text" },
+  { "key": "subject", "label": "제목", "type": "text", "required": true, "titleSource": true },
+  { "key": "body", "label": "본문", "type": "textarea", "required": true, "rows": 12 },
+  { "key": "attachments", "label": "붙임 (한 줄에 하나)", "type": "textarea", "rows": 3 }
+]

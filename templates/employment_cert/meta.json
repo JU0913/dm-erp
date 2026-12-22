@@ -1,0 +1,11 @@
+{
+  "name": "재직·경력증명서",
+  "category": "인사급여",
+  "number_prefix": "증명",
+  "status": "ready",
+  "sort": 3,
+  "issue_roles": ["admin"],
+  "sensitive_area": null,
+  "required_context": ["company.legal_name", "company.biz_no", "company.ceo_name", "site.address"],
+  "description": "법인명·사업자번호·대표자가 자동으로 들어가는 재직·경력증명서"
+}

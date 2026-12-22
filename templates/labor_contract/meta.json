@@ -1,0 +1,17 @@
+{
+  "name": "근로계약서",
+  "category": "인사급여",
+  "number_prefix": "근로",
+  "status": "soon",
+  "sort": 2,
+  "issue_roles": [
+    "admin"
+  ],
+  "sensitive_area": "labor_contract",
+  "required_context": [
+    "company.legal_name",
+    "company.ceo_name",
+    "site.address"
+  ],
+  "description": "근로계약서 (뼈대). 필수 기재사항은 노무사 검토 후 확정합니다."
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "key": "department",
+    "label": "부서",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "approver",
+    "label": "결재권자",
+    "type": "text",
+    "required": false
+  },
+  {
+    "key": "amount",
+    "label": "금액",
+    "type": "money",
+    "required": true
+  },
+  {
+    "key": "reason",
+    "label": "사유",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "evidence",
+    "label": "증빙",
+    "type": "text",
+    "required": false
+  }
+]

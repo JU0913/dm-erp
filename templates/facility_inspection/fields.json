@@ -1,0 +1,35 @@
+[
+  {
+    "key": "facility",
+    "label": "시설명",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "owner",
+    "label": "담당자",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "items",
+    "label": "점검항목",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "result",
+    "label": "결과",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "action",
+    "label": "조치",
+    "type": "textarea",
+    "required": false,
+    "rows": 4
+  }
+]

@@ -1,0 +1,40 @@
+[
+  {
+    "key": "process",
+    "label": "공정",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "owner",
+    "label": "담당자",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "hazard",
+    "label": "유해·위험요인",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "level",
+    "label": "위험수준",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "measure",
+    "label": "대책",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "due_on",
+    "label": "기한",
+    "type": "date",
+    "required": true
+  }
+]
