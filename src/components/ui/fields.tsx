@@ -21,11 +21,11 @@ export function Fields({ fields, values = {} }: { fields: FieldDef[]; values?: V
   });
 }
 
-export function EffectiveDateField({ hint }: { hint: string }) {
+export function EffectiveDateField({ hint, label = '시행일' }: { hint: string; label?: string }) {
   return (
     <div className="space-y-1.5 text-sm">
       <label className="block space-y-1.5 font-medium">
-        <span>시행일<span className="text-red-700"> (필수)</span></span>
+        <span>{label}<span className="text-red-700"> (필수)</span></span>
         <input name="effective_from" type="date" required aria-describedby="effective-hint" className={input} />
       </label>
       <p id="effective-hint" className="text-stone-500">{hint}</p>

@@ -22,7 +22,7 @@ export function SaveForm({ action, submitLabel, children }: { action: Action; su
       className="space-y-4"
     >
       {children}
-      {state && <p role={state.ok ? 'status' : 'alert'} className={`text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
+      {state && <p role={state.ok ? 'status' : 'alert'} className={`whitespace-pre-line text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
       {state?.confirmReplace && (
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
           <input type="checkbox" name="replace" value="yes" className="size-5 accent-orange-600" /> 기존 기록을 취소하고 이 내용으로 대체

@@ -3,6 +3,7 @@ import type { BrandAsset, CompanyProfile, Site } from '@/lib/company';
 import { buildPage } from '@/lib/doc-engine/page';
 import { findMissing, renderBody, type Missing } from '@/lib/doc-engine/render';
 import type { DocContext, DocInput, TemplateVersion } from '@/lib/doc-engine/types';
+import type { EmployeeOption } from '@/lib/employees';
 import { pickEffective } from '@/lib/effective';
 import type { createClient } from '@/lib/supabase/server';
 
@@ -59,6 +60,22 @@ export async function imageData(supabase: Supabase, fileId?: string | null): Pro
   if (!file) return undefined;
   const { data } = await supabase.storage.from(file.storage_bucket).download(file.storage_path);
   return data ? `data:${file.mime};base64,${Buffer.from(await data.arrayBuffer()).toString('base64')}` : undefined;
+}
+
+/** 증명서를 채울 직원 명단. 관리자만 읽을 수 있고, 그 외에는 빈 목록이라 직접 입력한다. */
+export async function getEmployeeOptions(supabase: Supabase, version: TemplateVersion, isAdmin: boolean): Promise<EmployeeOption[]> {
+  if (!isAdmin || !version.fields_schema.some((f) => f.type === 'employee')) return [];
+  const [employees, secrets] = await Promise.all([
+    supabase.from('employees').select('id, name, department, position, duty, hired_on, left_on').is('deleted_at', null).order('name'),
+    supabase.from('employee_private').select('id, birth, address, phone'),
+  ]);
+  if (employees.error || secrets.error) throw new Error('직원 명단을 읽지 못했습니다.');
+  const byId = new Map(secrets.data.map((s) => [s.id, s]));
+  return employees.data.map(({ position, ...e }) => {
+    const secret = byId.get(e.id);
+    const role = [e.department, position].filter(Boolean).join(' ');
+    return { ...e, birth: secret?.birth ?? null, address: secret?.address ?? '', phone: secret?.phone ?? '', relation: role ? `직원 (${role})` : '직원' };
+  });
 }
 
 /** 작성 화면에서 쓰는 로고들. 발행일을 바꾸면 로고도 바뀔 수 있어 모두 담는다. */

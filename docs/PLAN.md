@@ -145,7 +145,8 @@ erDiagram
 | `bank_accounts` | purpose(대금수령 등), bank_name, account_no, holder, is_default, **effective_from**, ended_on | 용도별로 유효 행 1개 |
 | `sites` | name, kind(본점/사업소/공장), address, address_detail, phone, status(`이전`/`운영`/`예정`), opened_on, closed_on, sort | 여러 개 |
 | `departments` | name, parent_id, sort | 1주차는 빈 목록 + 데모 |
-| `employees` | name, department_id, site_id, position, job_title, hired_on, left_on, phone, email | **주민번호 컬럼 없음**. 1주차는 증명서용 최소 필드 |
+| `employees`, `employee_private` | name, department(글자), position, duty, hired_on, left_on, user_id / birth, address, phone, note | **구현됨(5단계)**. 기본정보는 관리자와 본인, 개인정보는 관리자만. **주민번호 컬럼 없음** |
+| `employee_pay`, `employee_payroll` | effective_from, base_pay, fixed_overtime_pay, other_allowance / 계좌, 퇴직금 정산 여부 | **구현됨(5단계)**. `payroll` 지정을 받은 관리자만. 급여는 적용일 이력. 금액 계산은 하지 않는다 |
 | `users` | auth_user_id(→auth.users), employee_id, display_name, email, is_active | Supabase Auth와 1:1 |
 | `user_roles` | user_id, role(`admin`/`manager`/`staff`), department_id(부서담당 범위) | |
 | `profiles`, `allowed_emails` | email, display_name, role / 초대 명단 | **구현됨(2단계)**. 위 `users`·`user_roles`를 `profiles` 하나로 합쳤다. 부서 범위는 `departments`를 만들 때 추가 |
@@ -204,7 +205,8 @@ erDiagram
 - 위임장·사용인감계·주주명부는 관리자 전용. 사용인감계의 인감 두 칸은 실제 도장을 찍도록 비워 둔다.
 - 주민등록번호는 저장하지 않으므로 증명서에는 생년월일을 쓴다.
 - 이후 추가: 연차휴가 대체사용 합의서, 연차 사용촉진 통지서(1·2차), 주차증 발급 신청서. 직원 정보와 함께 만든다.
-- 직원을 고르면 자동으로 채우는 기능과 양식 관리 화면은 다음 단계에서 만든다.
+- 5단계: 재직·퇴직증명서와 위임장에서 직원을 고르면 자동으로 채운다. 재직·퇴직증명서의 생년월일과 주소는 필수.
+- 양식 관리 화면은 다음 단계에서 만든다.
 
 뼈대 = 템플릿 행·자리표시자·필드 스키마는 등록하되 문서함에서 "준비중"으로 숨김. 부서·공정·담당자·시설명·결재권자는 해당 데이터가 생기는 주차에 선택 목록으로 연결.
 
@@ -274,9 +276,15 @@ docs/PLAN.md  CLAUDE.md
 
 ---
 
-### 실제 직원 정보를 넣기 전 조건
-1. 정식으로 쓸 서버(배포)와 매일 자동 백업을 갖춘다. 파일(로고·직인·PDF)도 백업에 포함한다.
-2. 백업으로 되살리는 연습을 한 번 한다. 로컬에서는 `npm run backup`, `npm run restore`를 쓴다.
+### 운영 방식 (2026-12-22 사용자 결정)
+당분간 한 사람이 PC 한 대에서 로컬로 쓴다. 클라우드 배포는 나중에 다시 검토한다.
+
+실제 직원 정보를 넣기 전 조건:
+1. `DM_ERP_firewall.bat`을 실행하고, `npm run erp`로 켜서 데이터베이스와 앱이 이 PC에서만 열리는 것을 확인한다.
+2. 윈도우 로그인 비밀번호와 화면 잠금을 쓴다. 가능하면 디스크 암호화도 켠다.
+3. 하루 한 번 자동으로 만드는 백업 폴더를 PC 밖의 접근 제한된 곳에 복사한다.
+
+다른 사람과 함께 쓰거나 다른 기기에서 쓰게 되면, 배포와 실제 이메일 로그인, 서버 백업을 먼저 갖춘다.
 
 ---
 
