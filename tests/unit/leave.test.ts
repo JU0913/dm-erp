@@ -104,6 +104,6 @@ it('2026년에 쓴 월차를 받으면 남은 일수를 이월로 계산한다',
   expect(read('4').values).toMatchObject({ prior_used: 4, carried: 5 });
   expect(read('0').values).toMatchObject({ prior_used: 0, carried: 9 });
   expect(read('').values).toMatchObject({ prior_used: null, carried: 0 });
-  expect(read('9.5').error).toContain('조정');
+  expect(read('11.5').values).toMatchObject({ prior_used: 11.5, carried: 0, adjustment: 0 }); // 더 쓴 일수는 빼지 않는다
   expect(read('4', 0).values).toMatchObject({ prior_used: null, carried: 3 }); // 2026년 입사자가 아니면 이월 칸을 그대로 쓴다
 });

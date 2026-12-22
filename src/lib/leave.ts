@@ -202,9 +202,9 @@ export function readGrant(form: FormData, prior = 0): { values: Grant; error?: s
   const used = String(form.get('prior_used') ?? '').trim();
   if (prior > 0) {
     if (used && !/^\d{1,2}(\.\d{1,2})?$/.test(used)) return { values, error: '2026년에 쓴 월차를 숫자로 입력해 주세요. 하나도 안 썼으면 0입니다.' };
-    if (Number(used) > prior) return { values, error: `2026년에 생긴 월차는 ${prior}일입니다. 더 쓴 일수는 조정 칸에 빼고(-) 메모에 이유를 적어 주세요.` };
     values.prior_used = used ? Number(used) : null;
-    values.carried = used ? Number((prior - Number(used)).toFixed(2)) : 0;
+    // 생긴 것보다 더 쓴 일수는 추가 휴무로 보고 2027년 연차에서 빼지 않는다.
+    values.carried = used ? Math.max(0, Number((prior - Number(used)).toFixed(2))) : 0;
   }
   if (values.adjustment !== 0 && !values.note) return { values, error: '조정한 이유를 메모에 적어 주세요.' };
   if (values.note.length > 200) return { values, error: '메모는 200자까지 쓸 수 있습니다.' };
