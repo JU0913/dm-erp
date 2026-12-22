@@ -1,0 +1,16 @@
+{
+  "name": "시설점검표",
+  "category": "시설장비관리",
+  "number_prefix": "점검",
+  "status": "soon",
+  "sort": 7,
+  "issue_roles": [
+    "admin",
+    "manager"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "site.name"
+  ],
+  "description": "시설점검표 (뼈대). 설비대장·사진 첨부는 5주차에 연결합니다."
+}

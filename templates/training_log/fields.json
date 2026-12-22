@@ -1,0 +1,39 @@
+[
+  {
+    "key": "department",
+    "label": "부서",
+    "type": "text",
+    "required": false
+  },
+  {
+    "key": "target",
+    "label": "교육대상",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "held_at",
+    "label": "일시",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "course",
+    "label": "과정",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "instructor",
+    "label": "강사",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "content",
+    "label": "내용",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  }
+]

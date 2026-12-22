@@ -1,0 +1,15 @@
+[
+  {
+    "key": "partner",
+    "label": "거래처",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "items",
+    "label": "품목·수량·단가",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  }
+]

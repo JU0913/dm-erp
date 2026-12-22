@@ -1,0 +1,9 @@
+[
+  { "key": "cert_type", "label": "증명서 종류", "type": "select", "options": ["재직증명서", "경력증명서"], "required": true, "default": "재직증명서", "titleSource": true },
+  { "key": "employee", "label": "대상 직원", "type": "employee", "required": true, "subject": true },
+  { "key": "duties", "label": "담당업무", "type": "text" },
+  { "key": "period_from", "label": "근무 시작일", "type": "date", "required": true, "autofill": { "from": "employee", "prop": "hired_on" } },
+  { "key": "period_to", "label": "근무 종료일 (재직 중이면 비움)", "type": "date", "autofill": { "from": "employee", "prop": "left_on" } },
+  { "key": "purpose", "label": "용도", "type": "text", "required": true, "placeholder": "예: 금융기관 제출" },
+  { "key": "submit_to", "label": "제출처", "type": "text" }
+]

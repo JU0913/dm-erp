@@ -1,0 +1,17 @@
+{
+  "name": "견적서·거래명세서",
+  "category": "거래처관리",
+  "number_prefix": "견적",
+  "status": "soon",
+  "sort": 9,
+  "issue_roles": [
+    "admin",
+    "manager"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "company.legal_name",
+    "company.biz_no"
+  ],
+  "description": "견적서·거래명세서 (뼈대). 품목 표와 합계·부가세 계산은 6주차에 추가합니다."
+}

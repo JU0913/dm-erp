@@ -1,0 +1,37 @@
+<div class="letter">
+  <header class="letter-head">
+    {{#if brand.logo_url}}<img class="logo" src="{{brand.logo_url}}" alt="">{{/if}}
+    <div class="org">{{company.legal_name}}</div>
+    <div class="org-sub">{{site.full_address}} · 전화 {{site.phone}}</div>
+  </header>
+
+  {{#if input.kind == "내용증명"}}
+  <div class="badge">내 용 증 명</div>
+  <table class="parties">
+    <tr><th>발신인</th><td>{{company.legal_name}} 대표이사 {{company.ceo_name}}<br>{{site.full_address}}</td></tr>
+    <tr><th>수신인</th><td>{{input.recipient}}<br>{{input.recipient_address}}</td></tr>
+  </table>
+  {{/if}}
+
+  <table class="meta">
+    <tr><th>문서번호</th><td>{{doc.no}}</td><th>시행일자</th><td>{{doc.issued_on | date}}</td></tr>
+    <tr><th>수&nbsp;&nbsp;&nbsp;&nbsp;신</th><td colspan="3">{{input.recipient}}</td></tr>
+    {{#if input.cc}}<tr><th>참&nbsp;&nbsp;&nbsp;&nbsp;조</th><td colspan="3">{{input.cc}}</td></tr>{{/if}}
+    <tr><th>제&nbsp;&nbsp;&nbsp;&nbsp;목</th><td colspan="3" class="subject">{{input.subject}}</td></tr>
+  </table>
+
+  <div class="body">{{input.body | nl2br}}</div>
+
+  {{#if input.attachments}}
+  <div class="attach"><span>붙임</span><div>{{input.attachments | nl2br}}</div></div>
+  {{/if}}
+  <p class="end">끝.</p>
+
+  <footer class="sender">
+    <div class="sender-name">{{company.legal_name}} 대표이사 {{company.ceo_name}}</div>
+    {{#if brand.seal_url}}<img class="seal" src="{{brand.seal_url}}" alt="직인">{{else}}<span class="seal-box">(직인)</span>{{/if}}
+  </footer>
+  <div class="contact">
+    {{site.name}} · {{site.full_address}} · 전화 {{site.phone}}{{#if company.email}} · {{company.email}}{{/if}}
+  </div>
+</div>

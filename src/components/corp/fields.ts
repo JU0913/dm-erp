@@ -1,0 +1,18 @@
+export const PROFILE_FIELDS: { key: string; label: string; type?: "date" | "number" | "textarea"; required?: boolean; hint?: string }[] = [
+  { key: "legal_name", label: "법인명(상호)", required: true },
+  { key: "trade_name", label: "사업소명" },
+  { key: "english_name", label: "영문명" },
+  { key: "corp_type", label: "법인 형태" },
+  { key: "ceo_name", label: "대표자" },
+  { key: "biz_no", label: "사업자등록번호", hint: "000-00-00000" },
+  { key: "corp_reg_no", label: "법인등록번호", hint: "000000-0000000" },
+  { key: "biz_type", label: "업태" },
+  { key: "biz_item", label: "종목" },
+  { key: "capital", label: "자본금(원)", type: "number" },
+  { key: "founded_on", label: "개업일", type: "date" },
+  { key: "phone", label: "대표 전화" },
+  { key: "fax", label: "팩스" },
+  { key: "email", label: "대표 메일" },
+  { key: "hq_address", label: "본점 소재지(등기)" },
+  { key: "note", label: "메모", type: "textarea" },
+];

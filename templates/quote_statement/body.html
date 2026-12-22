@@ -1,0 +1,20 @@
+<div class="skeleton">
+  <header class="sk-head">
+    {{#if brand.logo_url}}<img class="logo" src="{{brand.logo_url}}" alt="">{{/if}}
+    <span class="org">{{company.legal_name}}</span>
+    <span class="no">{{doc.no}}</span>
+  </header>
+  <h1 class="sk-title">견 적 서</h1>
+  <table class="grid">
+    <tr><th>상호</th><td>{{company.legal_name}}</td></tr>
+    <tr><th>사업자번호</th><td>{{company.biz_no}}</td></tr>
+    <tr><th>대표자</th><td>{{company.ceo_name}}</td></tr>
+    <tr><th>연락처</th><td>{{site.phone}}</td></tr>
+    <tr><th>계좌</th><td>{{bank.bank_name}}</td></tr>
+    <tr><th>계좌번호</th><td>{{bank.account_no}}</td></tr>
+    <tr><th>거래처</th><td>{{input.partner}}</td></tr>
+    <tr><th>품목·수량·단가</th><td>{{input.items | nl2br}}</td></tr>
+    <tr><th>작성일</th><td>{{doc.issued_on | date}}</td></tr>
+  </table>
+  <p class="sk-note">준비중 양식(뼈대)입니다. 품목 표와 합계·부가세 계산은 6주차에 추가합니다.</p>
+</div>

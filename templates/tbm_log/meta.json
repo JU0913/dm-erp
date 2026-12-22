@@ -1,0 +1,16 @@
+{
+  "name": "TBM 일지",
+  "category": "안전보건관리",
+  "number_prefix": "TBM",
+  "status": "soon",
+  "sort": 5,
+  "issue_roles": [
+    "admin",
+    "manager"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "site.name"
+  ],
+  "description": "TBM 일지 (뼈대). 참석자 선택·휴대폰 서명은 3주차에 추가합니다."
+}

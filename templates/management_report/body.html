@@ -1,0 +1,17 @@
+<div class="skeleton">
+  <header class="sk-head">
+    {{#if brand.logo_url}}<img class="logo" src="{{brand.logo_url}}" alt="">{{/if}}
+    <span class="org">{{company.legal_name}}</span>
+    <span class="no">{{doc.no}}</span>
+  </header>
+  <h1 class="sk-title">경 영 보 고 서</h1>
+  <table class="grid">
+    <tr><th>회사명</th><td>{{company.legal_name}}</td></tr>
+    <tr><th>작성부서</th><td>{{input.department}}</td></tr>
+    <tr><th>기간</th><td>{{input.period}}</td></tr>
+    <tr><th>지표</th><td>{{input.metrics | nl2br}}</td></tr>
+    <tr><th>의견</th><td>{{input.opinion | nl2br}}</td></tr>
+    <tr><th>작성일</th><td>{{doc.issued_on | date}}</td></tr>
+  </table>
+  <p class="sk-note">준비중 양식(뼈대)입니다. 경영현황 지표는 7주차에 자동으로 채웁니다.</p>
+</div>

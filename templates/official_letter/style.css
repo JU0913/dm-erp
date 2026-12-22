@@ -1,0 +1,23 @@
+.letter { display: flex; flex-direction: column; min-height: 100%; }
+.letter-head { text-align: center; border-bottom: 2px solid var(--brand); padding-bottom: 6mm; margin-bottom: 6mm; }
+.letter-head .logo { height: 14mm; margin-bottom: 2mm; }
+.letter-head .org { font-size: 20pt; font-weight: 700; letter-spacing: 0.08em; }
+.letter-head .org-sub { font-size: 9pt; color: #555; margin-top: 1.5mm; }
+.badge { text-align: center; font-size: 18pt; font-weight: 700; margin: 2mm 0 5mm; letter-spacing: 0.2em; }
+.parties, .meta { width: 100%; border-collapse: collapse; margin-bottom: 5mm; font-size: 10.5pt; }
+.parties th, .meta th { width: 22mm; text-align: left; font-weight: 700; padding: 1.6mm 2mm 1.6mm 0; vertical-align: top; white-space: nowrap; }
+.parties td, .meta td { padding: 1.6mm 2mm; vertical-align: top; }
+.parties { border: 1px solid #999; }
+.parties th { padding-left: 2mm; background: #f5f5f4; border-right: 1px solid #ccc; }
+.parties tr + tr { border-top: 1px solid #ccc; }
+.meta { border-top: 1px solid #222; border-bottom: 1px solid #222; }
+.meta .subject { font-weight: 700; }
+.body { font-size: 11pt; line-height: 1.85; margin: 4mm 0 6mm; min-height: 60mm; }
+.attach { display: flex; gap: 4mm; font-size: 10.5pt; }
+.attach span { font-weight: 700; white-space: nowrap; }
+.end { font-size: 11pt; margin: 3mm 0 0; }
+.sender { margin-top: auto; padding-top: 14mm; display: flex; justify-content: center; align-items: center; gap: 6mm; }
+.sender-name { font-size: 17pt; font-weight: 700; letter-spacing: 0.06em; }
+.seal { width: 22mm; height: 22mm; object-fit: contain; }
+.seal-box { font-size: 10pt; color: #888; }
+.contact { border-top: 1px solid #222; margin-top: 8mm; padding-top: 2mm; font-size: 8.5pt; color: #444; text-align: center; }

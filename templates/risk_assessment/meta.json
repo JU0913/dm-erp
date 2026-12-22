@@ -1,0 +1,16 @@
+{
+  "name": "위험성평가표",
+  "category": "안전보건관리",
+  "number_prefix": "위험",
+  "status": "soon",
+  "sort": 6,
+  "issue_roles": [
+    "admin",
+    "manager"
+  ],
+  "sensitive_area": null,
+  "required_context": [
+    "site.name"
+  ],
+  "description": "위험성평가표 (뼈대). 평가 항목은 현행 고시 확인 후 3주차에 확정합니다."
+}

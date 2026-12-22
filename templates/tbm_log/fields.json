@@ -1,0 +1,28 @@
+[
+  {
+    "key": "attendees",
+    "label": "참석대상",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "work",
+    "label": "작업",
+    "type": "text",
+    "required": true
+  },
+  {
+    "key": "hazards",
+    "label": "위험요인",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  },
+  {
+    "key": "measures",
+    "label": "대책",
+    "type": "textarea",
+    "required": true,
+    "rows": 4
+  }
+]

@@ -1,0 +1,19 @@
+<div class="skeleton">
+  <header class="sk-head">
+    {{#if brand.logo_url}}<img class="logo" src="{{brand.logo_url}}" alt="">{{/if}}
+    <span class="org">{{company.legal_name}}</span>
+    <span class="no">{{doc.no}}</span>
+  </header>
+  <h1 class="sk-title">교 육 일 지</h1>
+  <table class="grid">
+    <tr><th>사업장명</th><td>{{site.name}}</td></tr>
+    <tr><th>부서</th><td>{{input.department}}</td></tr>
+    <tr><th>교육대상</th><td>{{input.target}}</td></tr>
+    <tr><th>일시</th><td>{{input.held_at}}</td></tr>
+    <tr><th>과정</th><td>{{input.course}}</td></tr>
+    <tr><th>강사</th><td>{{input.instructor}}</td></tr>
+    <tr><th>내용</th><td>{{input.content | nl2br}}</td></tr>
+    <tr><th>작성일</th><td>{{doc.issued_on | date}}</td></tr>
+  </table>
+  <p class="sk-note">준비중 양식(뼈대)입니다. 부서·교육대상은 4주차에 직원 데이터에서 선택하도록 바뀝니다. 서명은 3~4주차.</p>
+</div>

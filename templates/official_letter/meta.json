@@ -1,0 +1,11 @@
+{
+  "name": "공문·내용증명",
+  "category": "총무관리",
+  "number_prefix": "공문",
+  "status": "ready",
+  "sort": 1,
+  "issue_roles": ["admin"],
+  "sensitive_area": null,
+  "required_context": ["company.legal_name", "company.ceo_name", "site.address"],
+  "description": "법인명·대표자·주소·연락처가 자동으로 들어가는 공문과 내용증명"
+}
