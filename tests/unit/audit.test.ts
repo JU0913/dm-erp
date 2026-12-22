@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { allMenuItems, settingsGroup, visibleItems } from '@/config/menu';
+import { describeChange } from '@/lib/audit';
+
+describe('describeChange', () => {
+  it('바뀐 항목만 한글로 보여준다', () => {
+    const before = { id: '1', email: 'a@example.test', role: 'staff', deleted_at: null, updated_at: 'x' };
+    expect(describeChange(before, { ...before, role: 'admin', deleted_at: '2026-12-22', updated_at: 'y' })).toEqual([
+      '역할: 직원 → 대표/관리자',
+      '사용 중지·취소: 아니요 → 예',
+    ]);
+  });
+  it('등록할 때 빈 항목은 빼고 보여준다', () => {
+    expect(describeChange(null, { email: 'a@example.test', display_name: '', deleted_at: null })).toEqual(['이메일: a@example.test']);
+  });
+});
+
+describe('메뉴', () => {
+  it('주소가 겹치지 않는다', () => {
+    expect(new Set(allMenuItems.map((m) => m.href)).size).toBe(allMenuItems.length);
+  });
+  it('설정은 관리자에게만 보인다', () => {
+    expect(visibleItems(settingsGroup.items, 'admin')).toHaveLength(2);
+    expect(visibleItems(settingsGroup.items, 'staff')).toHaveLength(0);
+  });
+});

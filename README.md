@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 디엠 ERP
 
-## Getting Started
+주식회사 디엠공업사 사내 ERP. 설계는 `docs/PLAN.md`, 작업 규칙은 `CLAUDE.md`를 따른다.
 
-First, run the development server:
+## 실행
 
-```bash
+Node.js 22 이상과 Docker Desktop이 필요하다.
+
+```
+npm install
+npx supabase start
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+처음 한 번은 `.env.example`을 `.env.local`로 복사하고, `npx supabase status`에 나온 Publishable 키를 넣는다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- 앱: http://localhost:3000
+- 로컬 메일함(로그인 링크): http://127.0.0.1:54324
+- 개발용 계정: `admin@example.test`(관리자), `staff@example.test`(직원)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+새 코드를 받은 뒤에는 `npm install`과 `npx supabase migration up`을 실행한다. 데이터는 유지된다.
+`npx supabase db reset`은 로컬 데이터를 모두 지우고 처음부터 다시 만든다.
 
-## Learn More
+## 테스트
 
-To learn more about Next.js, take a look at the following resources:
+로컬 Supabase가 켜져 있어야 한다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+npm run lint
+npm run typecheck
+npm test            # 단위 테스트, DB 권한 테스트(롤백되어 데이터를 남기지 않음)
+npm run test:e2e    # 브라우저 테스트. 처음 한 번 npx playwright install chromium
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`test:e2e`는 로컬 DB에 `e2e-…@example.test` 계정을 남긴다.
