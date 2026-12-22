@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { NoAccess } from '@/components/no-access';
-import { ACTION_LABEL, describeChange, TABLE_LABEL } from '@/lib/audit';
+import { ACTION_LABEL, describeChange, TABLE_LABEL, targetName } from '@/lib/audit';
 import { requireUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
@@ -28,7 +28,7 @@ async function Audit() {
       <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-5">
         {data.length === 0 && <li className="py-4 text-sm text-stone-500">아직 기록이 없습니다.</li>}
         {data.map((log) => {
-          const target = (log.after ?? log.before)?.email;
+          const target = targetName(log.table_name, log.after ?? log.before);
           return (
             <li key={log.id} className="grid gap-1 py-4 text-sm md:grid-cols-[12rem_1fr] md:gap-4">
               <p className="text-stone-500">{time.format(new Date(log.at))}</p>

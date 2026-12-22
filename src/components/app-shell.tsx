@@ -161,7 +161,7 @@ function UserMenu({ user }: { user: ShellUser }) {
   );
 }
 
-export function AppShell({ user, children }: { user: ShellUser; children: ReactNode }) {
+export function AppShell({ user, siteName, children }: { user: ShellUser; siteName: string; children: ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
@@ -187,7 +187,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: ReactN
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-stone-200 bg-white px-2 sm:px-4">
           <MobileMenu role={user.role} />
           <span className="font-bold text-orange-700 lg:hidden">디엠 ERP</span>
-          <span className="ml-auto hidden text-sm text-stone-500 sm:block">서초정비사업소</span>
+          <span className="ml-auto hidden text-sm text-stone-500 sm:block">{siteName}</span>
           <div className="ml-auto sm:ml-0"><UserMenu user={user} /></div>
         </header>
         <main className="flex-1 px-4 pb-24 pt-6 lg:px-8 lg:pb-10">{children}</main>

@@ -1,10 +1,13 @@
 import { Suspense, type ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
 import { requireUser } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
 
 async function Shell({ children }: { children: ReactNode }) {
   const { name, email, role } = await requireUser();
-  return <AppShell user={{ name, email, role }}>{children}</AppShell>;
+  const supabase = await createClient();
+  const { data: site } = await supabase.from('sites').select('name').eq('status', '운영').is('deleted_at', null).order('sort').limit(1).maybeSingle();
+  return <AppShell user={{ name, email, role }} siteName={site?.name ?? ''}>{children}</AppShell>;
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
