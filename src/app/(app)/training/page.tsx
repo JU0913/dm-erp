@@ -12,7 +12,9 @@ import { Stepper } from '../hr/leave/leave-header';
 
 export const metadata: Metadata = { title: '교육 현황 | 디엠 ERP' };
 const PATH = '/training';
-const FIRST = Number(TRAINING_START.slice(0, 4));
+const START = Number(TRAINING_START.slice(0, 4));
+/** ERP를 쓰기 시작한 해. 그 해에 적은 기록도 볼 수 있게 한다. */
+const FIRST = START - 1;
 type Params = Promise<{ y?: string; id?: string }>;
 
 const CYCLE: Record<Course['cycle'], string> = { half: '반기마다', year: '해마다', anniversary: '지정일부터 해마다', hire: '입사할 때', event: '필요할 때', renew: '임명 뒤 1년 안, 그 뒤 3년마다' };
@@ -79,7 +81,7 @@ async function Training({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   const today = todayInSeoul();
   const wanted = Number(params.y);
-  const year = Number.isInteger(wanted) && wanted >= FIRST && wanted <= 2100 ? wanted : Math.max(FIRST, Number(today.slice(0, 4)));
+  const year = Number.isInteger(wanted) && wanted >= FIRST && wanted <= 2100 ? wanted : Math.max(START, Number(today.slice(0, 4)));
   const { courses, people, sessions } = await readTraining(await createClient());
   const active = courses.filter((c) => c.is_active);
   const view = active.map((course) => ({
@@ -98,6 +100,11 @@ async function Training({ searchParams }: { searchParams: Params }) {
       detail={selected && <CourseDetail key={selected.course.id} {...selected} year={year} noTarget={selected.course.cycle !== 'event' && !people.some((p) => isTarget(selected.course, p))} />}
       list={
         <>
+          {year < START && (
+            <p className="rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900">
+              <strong>{year}년은 ERP에 적은 교육만 셉니다.</strong> 그 전에 한 교육은 엑셀 통합관리 파일에 있으니, 남은 시간은 엑셀과 함께 보세요.
+            </p>
+          )}
           {unknown > 0 && (
             <div className="space-y-3 rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900">
               <p><strong>{unknown}명의 교육 구분이 비어 있습니다.</strong> 정할 때까지 현장직으로 보고 모든 교육의 대상으로 셉니다.</p>

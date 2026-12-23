@@ -8,7 +8,7 @@ import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { readSourceDocument } from '@/lib/task-data';
-import { HANDOUT, heldText, hours, sessionKey, type Course, type Session } from '@/lib/training';
+import { countedIn, HANDOUT, heldText, hours, sessionKey, type Course, type Session } from '@/lib/training';
 import { readTraining } from '@/lib/training-data';
 import { deleteSession } from '../actions';
 import { SessionForm } from './session-form';
@@ -35,6 +35,11 @@ async function Detail({ session, course, today }: { session: Session; course: Co
       {planned && (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {session.held_on > today ? '교육일지와 서명부를 미리 인쇄해 두세요. ' : ''}교육을 마치면 <strong>수정</strong>을 눌러 실제 참석한 사람으로 맞추고, 진행 상태를 <strong>실시함</strong>으로 바꾸세요. 그래야 이수로 셉니다.
+        </p>
+      )}
+      {!planned && (
+        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
+          <strong>{countedIn(course, session.held_on)}</strong> 이수로 셌습니다. <Link href={`/training?y=${session.held_on.slice(0, 4)}&id=${course.code}`} className="font-medium underline">교육 현황에서 보기</Link>
         </p>
       )}
       <div className="flex flex-wrap gap-2">

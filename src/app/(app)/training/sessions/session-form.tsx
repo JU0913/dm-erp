@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { SaveForm } from '@/components/ui/save-form';
 import { input } from '@/components/ui/styles';
-import { defaultMinutes, HANDOUT, hours, isTarget, METHODS, type Course, type Person, type Session } from '@/lib/training';
+import { countedIn, defaultMinutes, HANDOUT, hours, isTarget, METHODS, type Course, type Person, type Session } from '@/lib/training';
 import { saveSession } from '../actions';
 
 const label = 'block space-y-1.5 text-sm font-medium';
@@ -68,6 +68,7 @@ export function SessionForm({ courses, people, today, session, courseId }: { cou
           </select>
         </label>
       </div>
+      {heldOn && <p className="text-sm text-stone-600">이 교육은 <strong>{countedIn(course, heldOn)}</strong> 이수로 셉니다.</p>}
       <label className={label}><span>교육 방법</span>
         <select name="method" value={method} onChange={(e) => setMethod(e.target.value)} className={input}>
           {METHODS.map((m) => <option key={m} disabled={m === HANDOUT && !course.allow_handout}>{m}</option>)}

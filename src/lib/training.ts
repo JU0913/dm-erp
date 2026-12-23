@@ -92,6 +92,11 @@ export function periodLabel(course: Course, period: Period): string {
   if (course.cycle === 'anniversary') return `${formatDay(period.from)}부터 1년`;
   return course.cycle === 'hire' ? '입사할 때' : `${year}년`;
 }
+/** 그 날 한 교육을 언제의 이수로 세는지. */
+export function countedIn(course: Course, day: string): string {
+  const period = ['half', 'year'].includes(course.cycle) ? periodOf(course, null, day) : null;
+  return period ? periodLabel(course, period) : `${Number(day.slice(0, 4))}년`;
+}
 /** 그 해의 이수 현황. 지금 다니는 사람만, 끝난 기간은 마지막 날에 다니던 사람만 센다. */
 export function yearGroups(course: Course, people: Person[], sessions: Session[], year: number, today: string): Group[] {
   const [first, last] = [`${year}-01-01`, `${year}-12-31`];

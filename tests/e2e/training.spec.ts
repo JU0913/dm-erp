@@ -77,6 +77,10 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
   await page.getByRole('checkbox', { name: FIELD }).check();
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.getByText('자료 받은 사람 1명')).toBeVisible();
+  // 오늘 한 교육은 오늘이 든 해의 현황에서 센다.
+  await page.getByRole('link', { name: '교육 현황에서 보기' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: FIELD }).filter({ hasText: '자료 받음' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/y1.png' });
   await page.goto('/training?id=safety');
   await expect(page.getByRole('heading', { name: /2027년 상반기 · \d+명 중/ })).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: OFFICE }).first()).toContainText('0시간 / 6시간');

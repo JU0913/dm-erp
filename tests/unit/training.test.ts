@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSession, defaultMinutes, isTarget, keySession, logInput, periodOf, progressOf, trainingCode, trainingRoutines, planInput, renewal, yearGroups, yearPlan, type Course, type Person, type Session, type Target } from '@/lib/training';
+import { checkSession, countedIn, defaultMinutes, isTarget, keySession, logInput, periodOf, progressOf, trainingCode, trainingRoutines, planInput, renewal, yearGroups, yearPlan, type Course, type Person, type Session, type Target } from '@/lib/training';
 
 const course = (c: Partial<Course>): Course => ({
   id: c.code ?? 'safety', code: 'safety', name: '정기교육', section: '정기교육', cycle: 'half', audience: 'worker', field_minutes: 720, office_minutes: 360,
@@ -43,6 +43,11 @@ describe('이수', () => {
     const sessions = [...[1, 2, 3].map((m) => session(`2027-0${m}-05`, 120, ['현', '사'])), session('2027-07-02', 120, ['현', '사']), session('2027-04-05', 120, ['현'], { status: 'planned' })];
     expect(progressOf(safety, field, h1, sessions)).toMatchObject({ minutes: 360, done: false });
     expect(progressOf(safety, office, h1, sessions)).toMatchObject({ minutes: 360, done: true });
+  });
+  it('한 날이 들어 있는 해와 반기로 센다', () => {
+    expect([countedIn(safety, '2026-12-23'), countedIn(safety, '2027-01-08'), countedIn(yearly, '2027-01-08'), countedIn(hire, '2027-01-08')]).toEqual(['2026년 하반기', '2027년 상반기', '2027년', '2027년']);
+    const [h1, h2] = yearGroups(safety, [field], [session('2026-12-23', 120, ['현'])], 2026, '2026-12-23');
+    expect([h1.rows[0].minutes, h2.rows[0].minutes]).toEqual([0, 120]);
   });
   it('자료 배포는 인정되는 교육에서만 센다', () => {
     const handout = (id: string) => [session('2027-06-05', 0, ['현'], { course_id: id, method: '자료 배포', starts_at: null, ends_at: null })];
