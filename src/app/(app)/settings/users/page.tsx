@@ -5,12 +5,17 @@ import { ConfirmButton } from '@/components/ui/save-form';
 import { requireUser } from '@/lib/auth';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
 import { createClient } from '@/lib/supabase/server';
-import { togglePayrollGrant } from './actions';
+import { toggleGrant } from './actions';
 import { CancelInviteForm, InviteForm, UserForm } from './forms';
 
 export const metadata: Metadata = { title: '사용자·권한 | 디엠 ERP' };
 
 const card = 'rounded-2xl border border-stone-200 bg-white p-5';
+
+const AREAS = [
+  { area: 'payroll', title: '급여·계좌를 볼 수 있는 사람', short: '급여·계좌', what: '전 직원의 급여와 계좌를' },
+  { area: 'accident', title: '산업재해를 볼 수 있는 사람', short: '산업재해', what: '산업재해 기록을' },
+] as const;
 
 async function Users() {
   const me = await requireUser();
@@ -20,7 +25,7 @@ async function Users() {
   const [profiles, invites, grants] = await Promise.all([
     supabase.from('profiles').select('id, email, display_name, role, deleted_at').order('created_at'),
     supabase.from('allowed_emails').select('email, display_name, role').is('deleted_at', null).order('created_at'),
-    supabase.from('sensitive_grants').select('user_id').eq('area', 'payroll').is('deleted_at', null),
+    supabase.from('sensitive_grants').select('user_id, area').is('deleted_at', null),
   ]);
   if (profiles.error || invites.error || grants.error) throw new Error('사용자 목록을 읽지 못했습니다.');
   const joined = new Set(profiles.data.map((p) => p.email));
@@ -53,23 +58,25 @@ async function Users() {
         </ul>
       </section>
 
-      <section className={card}>
-        <h2 className="font-semibold">급여·계좌를 볼 수 있는 사람</h2>
-        <p className="mt-1 text-sm text-stone-600">관리자도 여기서 지정해야 볼 수 있습니다. 부서담당과 직원은 직원 명단 자체가 보이지 않아 관리자만 지정할 수 있습니다.</p>
+      {AREAS.map(({ area, title, short, what }) => (
+      <section key={area} id={area} aria-label={title} className={card}>
+        <h2 className="font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-stone-600">관리자도 여기서 지정해야 볼 수 있습니다. {area === 'payroll' && '부서담당과 직원은 직원 명단 자체가 보이지 않아 '}관리자만 지정할 수 있습니다.</p>
         <ul className="mt-2 divide-y divide-stone-100">
           {profiles.data.filter((p) => p.role === 'admin' && !p.deleted_at).map((p) => {
             const name = p.display_name || p.email;
-            const granted = grants.data.some((g) => g.user_id === p.id);
+            const granted = grants.data.some((g) => g.user_id === p.id && g.area === area);
             return (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <p className="text-sm"><span className="font-medium">{name}</span> · {granted ? '볼 수 있음' : '볼 수 없음'}</p>
-                <ConfirmButton tone="secondary" action={togglePayrollGrant} id={p.id} label={granted ? '권한 거두기' : '볼 수 있게 하기'}
-                  question={granted ? `${name} 님의 급여·계좌 권한을 거둘까요?` : `${name} 님이 전 직원의 급여와 계좌를 볼 수 있게 할까요?`} />
+                <ConfirmButton tone="secondary" action={toggleGrant.bind(null, area)} id={p.id} label={granted ? '권한 거두기' : '볼 수 있게 하기'}
+                  question={granted ? `${name} 님의 ${short} 권한을 거둘까요?` : `${name} 님이 ${what} 볼 수 있게 할까요?`} />
               </li>
             );
           })}
         </ul>
       </section>
+      ))}
 
       <section className={card}>
         <h2 className="font-semibold">아직 로그인하지 않은 초대 {waiting.length}명</h2>

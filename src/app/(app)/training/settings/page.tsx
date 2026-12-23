@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { SaveForm } from '@/components/ui/save-form';
 import { Loading } from '@/components/ui/split-view';
 import { card, input } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
+import { readAccidentYears } from '@/lib/accident-data';
 import { createClient } from '@/lib/supabase/server';
 import { targetOf, WORK_KINDS, type Course, type Person } from '@/lib/training';
 import { readYearChecks, readCourses, readPeople } from '@/lib/training-data';
@@ -63,7 +65,7 @@ async function Settings() {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
   const supabase = await createClient();
   const today = todayInSeoul();
-  const [courses, all, checks] = await Promise.all([readCourses(supabase), readPeople(supabase), readYearChecks(supabase)]);
+  const [courses, all, checks, accidents] = await Promise.all([readCourses(supabase), readPeople(supabase), readYearChecks(supabase), readAccidentYears(supabase)]);
   const thisYear = Number(today.slice(0, 4));
   const people = all.filter((p) => !p.left_on || p.left_on >= today);
   return (
@@ -90,9 +92,17 @@ async function Settings() {
           <h2 className="font-semibold">산재가 없었던 해의 시간 감면</h2>
           <p className="mb-2 mt-1 text-sm text-stone-600">전년도에 산재가 <strong>한 건도 없었을 때만</strong> 그해의 정기 안전보건교육(근로자, 관리감독자)을 절반까지 줄일 수 있습니다. 해가 바뀐 뒤 <a href="https://portal.kosha.or.kr/" target="_blank" rel="noreferrer" className="font-medium text-orange-700 underline">산업안전포털</a>의 <strong>사업장 산업재해 현황 조회</strong>에서 전년도 결과를 확인하고, 화면을 저장하거나 인쇄해 보관하세요.</p>
           <p className="mb-2 text-sm text-stone-500">산업재해율 확인서(조회결과) 발급은 2026년 12월 18일에 끝났습니다. 아직 승인되지 않은 산재는 조회에 안 나올 수 있으니 회사의 사고 기록과도 맞춰 보세요.</p>
+          <p className="mb-2 text-sm text-stone-600">산재는 여기가 아니라 <Link href="/safety/accidents" className="font-medium text-orange-700 underline">산업재해</Link>에 한 건씩 적습니다. 적은 건수가 아래에 자동으로 나옵니다.</p>
           <div className="divide-y divide-stone-100">
             {[thisYear, thisYear + 1].map((year) => {
               const check = checks.find((c) => c.year === year);
+              const count = accidents.get(year - 1);
+              if (count) return (
+                <div key={year} className="py-3 text-sm">
+                  <p className="flex items-center justify-between gap-3"><span className="font-medium">{year}년 교육</span><span className="text-stone-500">원래 시간</span></p>
+                  <p className="mt-1 text-stone-600">{year - 1}년 산재 <strong>{count}건</strong>이 기록되어 줄일 수 없습니다.</p>
+                </div>
+              );
               return (
                 <details key={year} className="py-1">
                   <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm"><span className="font-medium">{year}년 교육</span><span className="text-stone-500">{check?.no_accident ? '절반으로 줄임' : '원래 시간'}</span></summary>

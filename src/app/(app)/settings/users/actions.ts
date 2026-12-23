@@ -53,16 +53,17 @@ export async function cancelInvite(_prev: ActionState, form: FormData): Promise<
   return { ok: true, message: '초대를 취소했습니다.' };
 }
 
-/** 급여·계좌 열람 권한을 주거나 거둔다. 변경 기록에 남는다. */
-export async function togglePayrollGrant(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** 민감 영역 열람 권한을 주거나 거둔다. 변경 기록에 남는다. */
+export async function toggleGrant(area: 'payroll' | 'accident', _prev: ActionState, form: FormData): Promise<ActionState> {
   if ((await requireUser()).role !== 'admin') return fail('권한이 없습니다.');
+  if (area !== 'payroll' && area !== 'accident') return fail('권한이 없습니다.');
   const user_id = String(form.get('id'));
   const supabase = await createClient();
   const { data: revoked, error } = await supabase.from('sensitive_grants').update({ deleted_at: new Date().toISOString() })
-    .eq('user_id', user_id).eq('area', 'payroll').is('deleted_at', null).select('id');
+    .eq('user_id', user_id).eq('area', area).is('deleted_at', null).select('id');
   if (error) return fail(explain(error.message));
   if (!revoked.length) {
-    const { error: grantError } = await supabase.from('sensitive_grants').insert({ user_id, area: 'payroll' });
+    const { error: grantError } = await supabase.from('sensitive_grants').insert({ user_id, area });
     if (grantError) return fail(explain(grantError.message));
   }
   revalidatePath('/settings/users');

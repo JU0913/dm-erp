@@ -48,6 +48,8 @@ const FILTERS: Record<string, (value: unknown) => string> = {
   after10days: (v) => (isDate(String(v)) ? koreanDate(addDays(String(v), 10)) : ''),
   dots: (v) => String(v).replaceAll('-', '.'),
   number,
+  /** 주식회사 가상 → (주)가상, 가상 주식회사 → 가상(주) */
+  corp: (v) => String(v).trim().replace(/^주식회사\s*/, '(주)').replace(/\s*주식회사$/, '(주)'),
   won: (v) => (number(v) ? `${number(v)}원` : ''),
 };
 
