@@ -13,6 +13,7 @@ import { formatDays } from '@/lib/leave';
 import { isDesignation, parseNoticeKey } from '@/lib/notices';
 import { readBoard, readSourceDocument } from '@/lib/task-data';
 import { taskLinks } from '@/lib/task-links';
+import { trainingCode } from '@/lib/training';
 import { confirmMonth, RISK_GUIDE, RISKS, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
 import { closeTask, deleteTask, reopenTask, saveTask } from './actions';
 
@@ -52,7 +53,7 @@ async function TaskForm({ today, task }: { today: string; task?: Task }) {
         </label>
         <label className="block space-y-1.5 text-sm font-medium"><span>메모</span><textarea name="note" maxLength={500} rows={3} defaultValue={task?.note} className={`${input} py-2.5`} /></label>
       </SaveForm>
-      <p className="mt-4 text-sm text-stone-500">연차 촉구 기한은 직원의 입사일로 자동 계산되니 따로 넣지 않아도 됩니다.</p>
+      <p className="mt-4 text-sm text-stone-500">연차 촉구, 월별 확인서, 법정교육 기한은 자동으로 나오니 따로 넣지 않아도 됩니다.</p>
     </>
   );
 }
@@ -84,11 +85,14 @@ async function GoTo({ item }: { item: Item }) {
     return (
       <div className="flex flex-wrap gap-2">
         {doc ? <Link href={`/documents?id=${doc.id}`} className={primaryButton}>{doc.status === 'draft' ? '작성 중인 확인서 열기' : '확인서 열기 · 인쇄'}</Link>
-          : routine && <Link href={routine.href} className={primaryButton}>확인서 만들기</Link>}
+          : routine && <Link href={routine.href} className={primaryButton}>{routine.label}</Link>}
         <Link href={`/hr/leave?y=${y}&m=${m}`} className={secondaryButton}>월별 기록 보기</Link>
       </div>
     );
   }
+  if (routine) return <Link href={routine.href} className={primaryButton}>{routine.label}</Link>;
+  const code = trainingCode(task?.source_key ?? '');
+  if (code) return <Link href={`/training?id=${code}`} className={secondaryButton}>교육 현황 보기</Link>;
   if (!task?.link) return null;
   const { screens, documents } = await getLinks();
   return <Link href={task.link} className={primaryButton}>{[...documents, ...screens].find((l) => l.href === task.link)?.label ?? '바로 가기'} 열기</Link>;
@@ -101,7 +105,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
   const facts: [string, string][] = reply ? [['회신 기한', `${formatDay(notice.due)}까지`]] : notice
     ? [['시작일(줄 날)', formatDay(notice.from)], ['마감일', formatDay(notice.by)],
       ['법정 기한', notice.start ? `${notice.start} ~ ${notice.due}` : `${notice.due}까지`]]
-    : [...(item.from ? [['시작일', formatDay(item.from)] as [string, string]] : []), ['마감일', formatDay(item.due)]];
+    : [...(item.from ? [['시작일', formatDay(item.from)] as [string, string]] : []), ['마감일', formatDay(item.by)], ...(routine?.recorded && item.due !== item.by ? [['법정 기한', formatDay(item.due)] as [string, string]] : [])];
   facts.push(['위험도', `${item.risk}${notice && !reply ? ' (기한을 놓치면 수당을 줘야 할 수 있음)' : ''}`]);
   if (notice?.target) facts.unshift(['대상', notice.target]);
   if (notice?.days) facts.push(['안 쓴 연차', `${formatDays(notice.days.unused)}${notice.days.fixed > 0 ? ` (그중 ${formatDays(notice.days.fixed)}은 쓸 날짜가 정해짐)` : ''}`]);
@@ -128,8 +132,14 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
       {closed ? (
         <ConfirmButton action={reopenTask} id={task.id} label="처리 취소" tone="secondary" question="처리 기록을 취소하고 다시 할 일로 되돌릴까요?" />
       ) : (
-        <SaveForm action={closeTask} submitLabel="처리 기록">
+        <SaveForm action={closeTask} submitLabel={routine?.recorded ? '필요 없음으로 기록' : '처리 기록'}>
           <input type="hidden" name="ref" value={item.ref} />
+          {routine?.recorded ? (
+            <>
+              <input type="hidden" name="status" value="skipped" />
+              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">교육을 실시함으로 기록하면 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
+            </>
+          ) : (
           <label className="block space-y-1.5 text-sm font-medium"><span>처리 결과</span>
             <select name="status" className={input}>
               {reply ? (
@@ -139,8 +149,9 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
               )}
             </select>
           </label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>메모</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : undefined} className={`${input} py-2.5`} /></label>
+          )}
+          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine && !routine.recorded ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
       )}
       {task && !task.source_key && (

@@ -11,18 +11,22 @@ import { noticeTemplate, parseNoticeKey } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
 import { readLeaveForm } from '@/lib/leave-data';
 import { readNoticeInput } from '@/lib/task-data';
+import { sessionKey } from '@/lib/training';
+import { readTrainingLog } from '@/lib/training-data';
 import { DocumentEditor } from '../editor';
 
 export const metadata: Metadata = { title: '문서 작성 | 디엠 ERP' };
-type Params = Promise<{ template?: string; task?: string; leave?: string }>;
+type Params = Promise<{ template?: string; task?: string; leave?: string; training?: string }>;
 
 async function NewDocument({ searchParams }: { searchParams: Params }) {
   const user = await requireUser();
-  const { template, task, leave } = await searchParams;
+  const { template, task, leave, training } = await searchParams;
   const supabase = await createClient();
   const notice = user.role === 'admin' && task ? parseNoticeKey(task) : undefined;
   const form = user.role === 'admin' && leave ? parseLeaveForm(leave) : undefined;
-  const key = notice ? noticeTemplate(notice) : form ? form.template : template;
+  const log = user.role === 'admin' && training && /^[0-9a-f-]{36}$/.test(training) ? await readTrainingLog(supabase, training) : undefined;
+  if (training && !log) notFound();
+  const key = log ? 'training_log' : notice ? noticeTemplate(notice) : form ? form.template : template;
 
   if (!key) {
     const { data, error } = await supabase.from('document_templates').select('id, key, name, category, admin_only').eq('is_active', true).is('deleted_at', null).order('sort');
@@ -73,9 +77,10 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
           {['월별 기록의 내용으로 미리 채웠습니다. 저장하기 전에 확인하세요.', ...prepared.warnings].map((text) => <li key={text}>{text}</li>)}
         </ul>
       )}
-      <DocumentEditor key={task ?? leave ?? key} sourceKey={filled ? task : form?.month ? `confirm:${leave}` : undefined} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
+      {log && <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">교육 기록으로 미리 채웠습니다. 여기서 고친 내용은 교육 기록에 반영되지 않으니, 틀린 곳은 교육 기록에서 고치세요.</p>}
+      <DocumentEditor key={task ?? leave ?? training ?? key} sourceKey={log ? sessionKey(training!) : filled ? task : form?.month ? `confirm:${leave}` : undefined} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
-        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input } }} />
+        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input, ...log } }} />
     </>
   );
 }
