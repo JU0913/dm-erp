@@ -12,7 +12,7 @@ export function Calendar({ month, today, days, selected }: { month: string; toda
   const [year, m] = month.split('-').map(Number);
   const move = (n: number) => `${PATH}?m=${addMonths(`${month}-01`, n).slice(0, 7)}`;
   return (
-    <section aria-label="달력" className="rounded-2xl border border-stone-200 bg-white p-3 sm:p-5">
+    <section aria-label="달력" className="rounded-2xl border border-stone-200 bg-white p-3 sm:p-5 fit:flex fit:h-full fit:flex-col fit:p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link href={move(-1)} scroll={false} aria-label="지난달" className={arrow}>‹</Link>
@@ -24,10 +24,10 @@ export function Calendar({ month, today, days, selected }: { month: string; toda
           <span className="flex items-center gap-1.5"><i aria-hidden className="size-2.5 rounded-sm bg-sky-600" />일정</span><span className="flex items-center gap-1.5"><i aria-hidden className="size-2.5 rounded-sm bg-orange-500" />할 일 마감</span>
         </p>
       </div>
-      <div className="grid grid-cols-7 overflow-hidden rounded-xl border border-stone-200 text-xs">
+      <div className="grid grid-cols-7 overflow-hidden rounded-xl border border-stone-200 text-xs fit:min-h-0 fit:flex-1 fit:auto-rows-[minmax(0,1fr)] fit:grid-rows-[auto]">
         {[...'일월화수목금토'].map((w, i) => <p key={w} className={`border-b border-stone-200 bg-stone-50 py-1.5 text-center font-medium ${i ? 'border-l' : 'text-red-700'} ${i === 6 ? 'text-sky-800' : ''}`}>{w}</p>)}
         {days.map(({ day, inMonth, holiday, items }, i) => (
-          <div key={day} className={`min-w-0 border-stone-200 p-1 sm:min-h-24 ${i % 7 ? 'border-l' : ''} ${i >= 7 ? 'border-t' : ''} ${inMonth ? '' : 'bg-stone-50'}`}>
+          <div key={day} className={`min-w-0 border-stone-200 p-1 sm:min-h-24 fit:min-h-0 fit:overflow-y-auto fit:[scrollbar-width:none] ${i % 7 ? 'border-l' : ''} ${i >= 7 ? 'border-t' : ''} ${inMonth ? '' : 'bg-stone-50'}`}>
             <Link href={`${PATH}?new=event&day=${day}&m=${month}`} scroll={false} aria-label={`${day} 일정 추가`}
               className={`inline-flex min-h-7 min-w-7 items-center justify-center rounded-full px-1 hover:bg-stone-100 ${day === today ? 'bg-orange-600 font-semibold text-white hover:bg-orange-700' : holiday || i % 7 === 0 ? 'text-red-700' : i % 7 === 6 ? 'text-sky-800' : 'text-stone-800'} ${inMonth ? '' : 'opacity-60'}`}>
               {Number(day.slice(8))}
@@ -38,7 +38,7 @@ export function Calendar({ month, today, days, selected }: { month: string; toda
                 <li key={item.ref} className={n >= SHOWN ? 'sm:hidden' : ''}>
                   <Link href={item.href ?? `${itemHref(item)}&m=${month}`} scroll={false} title={item.title} aria-current={item.ref === selected ? 'true' : undefined}
                     className={`block size-2.5 overflow-hidden rounded-sm sm:size-auto sm:truncate sm:px-1.5 sm:py-0.5 ${isEvent(item) ? 'bg-sky-600 sm:bg-sky-100 sm:text-sky-900' : 'bg-orange-500 sm:bg-orange-100 sm:text-orange-900'} ${item.ref === selected ? 'ring-2 ring-orange-600' : ''}`}>
-                    <span className="sr-only sm:not-sr-only">{isEvent(item) && item.task!.at_time && item.from === day ? `${item.task!.at_time.slice(0, 5)} ` : ''}{item.title}</span>
+                    <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">{isEvent(item) && item.task!.at_time && item.from === day ? `${item.task!.at_time.slice(0, 5)} ` : ''}{item.title}</span>
                   </Link>
                 </li>
               ))}

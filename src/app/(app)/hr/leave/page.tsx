@@ -32,7 +32,7 @@ async function Month({ searchParams }: { searchParams: Params }) {
   const link = (y: number, m: number) => (y < FIRST_YEAR || y > LAST_YEAR ? undefined : { href: `/hr/leave?y=${y}&m=${m}`, label: `${y}년 ${m}월` });
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div>
       <LeaveHeader active="" year={year} isAdmin={isAdmin}>
         <Stepper label={`${year}년 ${month}월`} prev={month === 1 ? link(year - 1, 12) : link(year, month - 1)} next={month === 12 ? link(year + 1, 1) : link(year, month + 1)} />
       </LeaveHeader>

@@ -33,7 +33,7 @@ async function Users() {
   const waiting = invites.data.filter((i) => !joined.has(i.email));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-xl font-bold">사용자·권한</h1>
 
       <section className={card}>

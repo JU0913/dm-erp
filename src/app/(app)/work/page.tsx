@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { Empty, PageHead, td, th } from '@/components/ui/board';
 import { Badge, Loading } from '@/components/ui/split-view';
-import { input, secondaryButton } from '@/components/ui/styles';
+import { fitPage, input, secondaryButton } from '@/components/ui/styles';
 import { menuGroups, registerScreen } from '@/config/menu';
 import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
@@ -24,9 +24,9 @@ async function AllWork({ searchParams }: { searchParams: Params }) {
   const q = (params.q ?? '').trim();
   const shown = all.filter((r) => inState(r, state, today, all) && (!dept || registerScreen(r.menu)?.group?.id === dept) && matchesText(r, q)).sort(byUrgency);
   return (
-    <div className="mx-auto max-w-[90rem]">
+    <div className={fitPage}>
       <PageHead title="관리대장 모아 보기" sub={`${shown.length}건`} />
-      <section aria-label="관리대장" className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      <section aria-label="관리대장" className="overflow-hidden rounded-2xl border border-stone-200 bg-white fit:min-h-0 fit:flex-1 fit:overflow-y-auto">
         <form key={`${q}${dept}${state}`} className="flex flex-wrap gap-2 border-b border-stone-200 p-3">
           <input name="q" defaultValue={q} aria-label="검색" placeholder="이름, 내용 검색" className={`${input} basis-40 sm:flex-1`} />
           <select name="dept" defaultValue={dept ?? ''} aria-label="대분류" className={`${input} !w-auto flex-1 sm:flex-none`}><option value="">전체 분류</option>{menuGroups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select>

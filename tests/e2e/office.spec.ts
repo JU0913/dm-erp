@@ -62,11 +62,12 @@ test('모든 메뉴가 열리고, 로고를 누르면 홈으로 간다', async (
   }
 });
 
-test('메뉴 강조, 접기, 현재 위치', async ({ page }) => {
+test('메뉴 강조와 접기', async ({ page }) => {
   await page.goto('/work/tbm');
   const nav = page.getByRole('navigation', { name: '주 메뉴' });
   await expect(nav.getByRole('link', { name: 'TBM 관리' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('navigation', { name: '현재 위치' })).toHaveText(/자동차정비사업.*안전보건관리.*안전점검.*TBM 관리/);
+  await expect(page.getByRole('navigation', { name: '현재 위치' })).toHaveCount(0); // 메뉴 경로와 번호는 쓰지 않는다
+  await expect(nav.getByText(/^0[1-6]$/)).toHaveCount(0);
   await shot(page, 'tbm-empty');
   await page.getByRole('button', { name: '사이드바 접기' }).click();
   await expect(nav.getByRole('link', { name: 'TBM 관리' })).toHaveCount(0);
@@ -297,6 +298,39 @@ test('직원에게는 관리자 화면이 막힌다', async ({ page, browser }) 
   await other.context().close();
   await page.goto('/');
 });
+
+for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950]]) {
+  test(`${width}×${height} 창에서 메인 화면이 스크롤 없이 한 화면에 들어간다`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width, height });
+    const screens = { home: '/', long: '/?m=2027-01&day=2027-01-31', legal: '/dept/legal', hr: '/dept/hr', finance: '/dept/finance', repair: '/dept/repair', partner: '/dept/partner', general: '/dept/general', tasks: '/tasks', list: '/work/patrol', tabs: '/work/officers', all: '/work', papers: '/hr/papers', employees: '/hr/employees', documents: '/documents', training: '/training', sessions: '/training/sessions', profile: '/corp/profile', bank: '/corp/bank-accounts', sites: '/business/sites', accidents: '/safety/accidents', pay: '/hr/pay' };
+    for (const [name, path] of Object.entries(screens)) {
+      await page.goto(path);
+      await expect(seen(page).getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      const measured = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll('main section')].filter((s) => (s as HTMLElement).offsetParent).map((s) => s.getBoundingClientRect());
+        return { over: document.documentElement.scrollHeight - window.innerHeight, wide: document.documentElement.scrollWidth - window.innerWidth, bottom: Math.max(...boxes.map((b) => b.bottom)) };
+      });
+      expect(measured.over, `${name} 세로`).toBeLessThanOrEqual(0);
+      expect(measured.wide, `${name} 가로`).toBeLessThanOrEqual(0);
+      if (name in { home: 1, long: 1, legal: 1, hr: 1, finance: 1, repair: 1, partner: 1, general: 1 }) {
+        expect(measured.bottom, `${name} 카드 아래`).toBeLessThanOrEqual(height);
+        expect(measured.bottom, `${name} 카드가 창을 채움`).toBeGreaterThan(height - 40);
+        // 자료가 있는 카드는 첫 줄이 보이고, 보이는 줄은 반쯤 잘리지 않는다
+        const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main .fit-lines, main .fit-table')].filter((l) => l.offsetParent && l.children.length).flatMap((list) => {
+          const box = list.closest('[class*="container-type"]')!.getBoundingClientRect();
+          const rows = ([...list.children] as HTMLElement[]).filter((r) => r.offsetHeight);
+          return !rows.length || rows.at(-1)!.getBoundingClientRect().bottom > box.bottom + 2 ? [list.closest('section')!.getAttribute('aria-label')] : [];
+        }));
+        expect(cut, `${name} 잘린 카드`).toEqual([]);
+      }
+      // 여섯 주짜리 달도 달력이 잘리지 않는다
+      if (name === 'home' || name === 'long') expect(await page.locator('[data-part=days]:visible').evaluate((d) => d.scrollHeight - d.clientHeight), name).toBeLessThanOrEqual(1);
+      await shot(page, `fit-${width}-${name}`, false);
+    }
+  });
+}
 
 for (const width of [360, 768]) {
   test(`${width}px에서 홈, 현황판, 등록 화면이 넘치지 않고 상세가 화면을 채운다`, async ({ page }) => {

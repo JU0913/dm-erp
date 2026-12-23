@@ -112,7 +112,7 @@ async function finance({ supabase, today, records }: Context): Promise<DeptView>
   const trade = ofMenu(records, 'sales');
   const of = (type: string, m: string) => sum(trade.filter((r) => r.data.type === type && monthOf(r) === m));
   const unpaid = trade.filter((r) => r.data.type === '매출' && !isClosed(r));
-  const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, i - 5).slice(0, 7));
+  const months = Array.from({ length: 6 }, (_, i) => addMonths(`${month}-01`, -i).slice(0, 7));
   const top = Math.max(1, ...months.flatMap((m) => [of('매출', m), of('매입', m)]));
   const taxes = soon(ofMenu(records, 'taxes'), today, 30);
   const cards = soon(ofMenu(records, 'cards'), today, 60);

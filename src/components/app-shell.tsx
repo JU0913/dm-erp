@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { signOut } from '@/app/login/actions';
 import { GlobalSearch } from '@/components/global-search';
 import { clearDrafts } from '@/components/ui/use-draft';
@@ -77,20 +77,20 @@ function Nav({ role, collapsed, onExpand, onNavigate }: { role: Role; collapsed?
       </div>
     );
   });
-  const renderGroup = (group: MenuGroup, number?: string) => {
+  const renderGroup = (group: MenuGroup, hasBoard = false) => {
     const nodes = visibleNodes(group.nodes, role);
     if (!nodes.length) return null;
     const isOpen = !collapsed && openId === group.id;
     const Icon = ICONS[group.id];
     const tone = at.dept === group.id ? 'bg-orange-100 text-orange-800' : at.group === group.id ? 'text-orange-800 hover:bg-stone-100' : 'text-stone-800 hover:bg-stone-100';
-    const inside = <><Icon aria-hidden className="size-4 shrink-0" />{!collapsed && <span className="flex-1">{number && <span aria-hidden className="mr-1.5 text-xs font-medium tabular-nums text-stone-500">{number}</span>}{group.label}</span>}</>;
+    const inside = <><Icon aria-hidden className="size-4 shrink-0" />{!collapsed && <span className="flex-1">{group.label}</span>}</>;
     const shared = 'flex min-h-9 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm font-semibold';
     return (
       <div key={group.id}>
         <div className="flex items-center gap-0.5">
-          {number ? <Link href={deptPath(group.id)} onClick={() => { setOpenId(group.id); onNavigate?.(); }} title={collapsed ? group.label : undefined} aria-label={collapsed ? group.label : undefined} aria-current={at.dept === group.id ? 'page' : undefined} className={`${shared} ${tone}`}>{inside}</Link>
+          {hasBoard ? <Link href={deptPath(group.id)} onClick={() => { setOpenId(group.id); onNavigate?.(); }} title={collapsed ? group.label : undefined} aria-label={collapsed ? group.label : undefined} aria-current={at.dept === group.id ? 'page' : undefined} className={`${shared} ${tone}`}>{inside}</Link>
             : <button type="button" onClick={() => { setOpenId(isOpen ? null : group.id); if (collapsed) onExpand?.(); }} title={collapsed ? group.label : undefined} aria-label={collapsed ? group.label : undefined} aria-expanded={isOpen} className={`${shared} ${tone}`}>{inside}</button>}
-          {!collapsed && number && <button type="button" aria-label={`${group.label} 하위 메뉴`} aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : group.id)} className="grid size-9 shrink-0 place-items-center rounded-xl text-stone-400 hover:bg-stone-100"><ChevronDown aria-hidden className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} /></button>}
+          {!collapsed && hasBoard && <button type="button" aria-label={`${group.label} 하위 메뉴`} aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : group.id)} className="grid size-9 shrink-0 place-items-center rounded-xl text-stone-400 hover:bg-stone-100"><ChevronDown aria-hidden className={`size-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} /></button>}
         </div>
         {isOpen && <div ref={showWhole} className="mb-1 ml-5 mt-0.5 border-l border-stone-200 pl-1.5">{renderNodes(nodes, nodes.filter(isFolder).map((n) => n.id))}</div>}
       </div>
@@ -101,7 +101,7 @@ function Nav({ role, collapsed, onExpand, onNavigate }: { role: Role; collapsed?
     <nav aria-label="주 메뉴" className="thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2.5">
       {links(topMenu)}
       <div className="my-1.5 shrink-0 border-t border-stone-200" />
-      {menuGroups.map((g, i) => renderGroup(g, String(i + 1).padStart(2, '0')))}
+      {menuGroups.map((g) => renderGroup(g, true))}
       <div className="my-1.5 shrink-0 border-t border-stone-200" />
       {links(bottomMenu)}
       {renderGroup(settingsGroup)}
@@ -231,30 +231,10 @@ function AlertMenu() {
   );
 }
 
-/** 지금 메뉴까지의 길. */
-function Path() {
-  const { screen, dept } = here(usePathname());
-  const group = menuGroups.find((g) => g.id === (dept ?? screen?.group?.id)) ?? screen?.group;
-  if (!screen && !group) return null;
-  const parts = [
-    ...(group ? [{ label: group.label, href: menuGroups.includes(group) ? deptPath(group.id) : undefined }] : []),
-    ...(screen?.trail.map((t) => ({ label: t.label, href: undefined })) ?? []), ...(screen ? [{ label: screen.label, href: undefined }] : []),
-  ];
-  return (
-    <nav aria-label="현재 위치" className="hidden min-w-0 shrink items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm text-stone-500 xl:flex">
-      <Link href="/" className="hover:underline">DM AI OFFICE</Link>
-      {parts.map((p, i) => <span key={i} className="flex min-w-0 items-center gap-1.5"><span aria-hidden>/</span>{p.href && i < parts.length - 1 ? <Link href={p.href} className="hover:underline">{p.label}</Link> : <span aria-current={i === parts.length - 1 ? 'page' : undefined} className={`truncate ${i === parts.length - 1 ? 'font-semibold text-stone-900' : ''}`}>{p.label}</span>}</span>)}
-    </nav>
-  );
-}
-
 /** 한 메뉴에 화면이 여러 개면 탭으로 오간다. */
-function ScreenTabs({ role }: { role: Role }) {
-  const { screen } = here(usePathname());
-  const tabs = visibleItems(screen?.menu.tabs ?? [], role);
-  if (tabs.length < 2) return null;
+function ScreenTabs({ screen, tabs }: { screen: ReturnType<typeof here>['screen']; tabs: MenuItem[] }) {
   return (
-    <nav aria-label={`${screen!.menu.label} 탭`} className="thin-scroll mx-auto mb-4 flex max-w-[90rem] gap-1 overflow-x-auto border-b border-stone-200">
+    <nav aria-label={`${screen!.menu.label} 탭`} className="thin-scroll mb-4 flex h-10 gap-1 overflow-x-auto border-b border-stone-200">
       {tabs.map((t) => <Link key={t.id} href={t.href} aria-current={t.id === screen!.id ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center border-b-2 px-3 text-sm ${t.id === screen!.id ? 'border-orange-600 font-semibold text-orange-800' : 'border-transparent text-stone-600 hover:text-stone-900'}`}>{t.label}</Link>)}
     </nav>
   );
@@ -265,6 +245,8 @@ export function AppShell({ user, siteName, today, children }: { user: ShellUser;
   const [collapsed, setCollapsed] = useState(false);
   const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
   const at = here(pathname);
+  const tabs = visibleItems(at.screen?.menu.tabs ?? [], user.role);
+  const hasTabs = tabs.length > 1;
 
   return (
     <div className="flex min-h-dvh">
@@ -282,12 +264,12 @@ export function AppShell({ user, siteName, today, children }: { user: ShellUser;
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-stone-200 bg-white px-2 sm:gap-3 sm:px-4">
           <MobileMenu role={user.role} />
           {pathname !== '/' && <BackButton />}
-          <Path />
           <GlobalSearch role={user.role} />
           <span className="ml-auto hidden whitespace-nowrap text-sm tabular-nums text-stone-500 md:block">{formatDay(today)}{siteName && <span className="ml-3 hidden 2xl:inline">{siteName}</span>}</span>
           <div className="flex shrink-0 items-center">{user.role === 'admin' && <AlertMenu />}<UserMenu user={user} /></div>
         </header>
-        <main className="flex-1 px-4 pb-24 pt-5 lg:px-6 lg:pb-10"><ScreenTabs role={user.role} />{children}</main>
+        {/* 한 화면 맞춤(fitPage)이 높이를 계산할 수 있게 탭의 높이를 알려준다. */}
+        <main style={{ '--tabs': hasTabs ? '3.5rem' : '0rem' } as CSSProperties} className="flex-1 px-4 pb-24 pt-5 lg:px-6 lg:pb-5">{hasTabs && <ScreenTabs screen={at.screen} tabs={tabs} />}{children}</main>
       </div>
 
       <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">

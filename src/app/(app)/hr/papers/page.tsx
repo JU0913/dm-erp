@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { Empty, Metrics, PageHead, td, th } from '@/components/ui/board';
 import { Badge, Loading } from '@/components/ui/split-view';
-import { card, primaryButton } from '@/components/ui/styles';
+import { card, fitPage, primaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { addDays } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
@@ -21,7 +21,7 @@ async function Papers({ searchParams }: { searchParams: Params }) {
   const today = todayInSeoul();
   const rows = await readContracts(await createClient());
   const head = <PageHead title="입사·퇴사·근로계약" sub="직원을 누르면 근로계약서와 사직서를 적고 고칠 수 있습니다." actions={<Link href="/hr/employees?mode=new" className={primaryButton}><Plus aria-hidden className="size-4" />입사 등록</Link>} />;
-  if (!rows) return <div className="mx-auto max-w-[90rem]">{head}<p className={`${card} text-sm`}>근로계약서와 사직서는 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p></div>;
+  if (!rows) return <div className={fitPage}>{head}<p className={`${card} text-sm`}>근로계약서와 사직서는 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p></div>;
   const views = rows.map((r) => ({ ...r, state: contractState(r, today) }));
   const working = views.filter((v) => !v.employee.left_on || v.employee.left_on >= today);
   const lists: Record<string, typeof views> = {
@@ -30,14 +30,14 @@ async function Papers({ searchParams }: { searchParams: Params }) {
   };
   const shown = lists[f] ?? working;
   return (
-    <div className="mx-auto max-w-[90rem]">
+    <div className={fitPage}>
       {head}
       <Metrics label="근로계약 현황" items={[
         { label: '재직', value: working.length, unit: '명', href: PATH }, { label: '계약서 없음', value: lists.none.length, unit: '명', href: `${PATH}?f=none`, alert: true },
         { label: '1부 교부 전', value: lists.copy.length, unit: '명', href: `${PATH}?f=copy`, alert: true }, { label: '60일 안 계약 만료', value: lists.end.length, unit: '명', href: `${PATH}?f=end` },
         { label: '이번 달 입사', value: lists.new.length, unit: '명', href: `${PATH}?f=new` }, { label: '퇴사', value: lists.left.length, unit: '명', href: `${PATH}?f=left` },
       ]} />
-      <section aria-label="근로계약 목록" className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      <section aria-label="근로계약 목록" className="overflow-hidden rounded-2xl border border-stone-200 bg-white fit:min-h-0 fit:flex-1 fit:overflow-y-auto">
         {shown.length === 0 ? <Empty>해당하는 직원이 없습니다.</Empty> : (
           <table className="w-full table-fixed text-sm">
             <thead className="bg-stone-50"><tr><th className={th}>이름</th><th className={`${th} w-28`}>입사일</th><th className={`${th} hidden w-44 md:table-cell`}>계약 종류</th><th className={`${th} hidden w-28 md:table-cell`}>계약 만료</th><th className={`${th} hidden w-28 sm:table-cell`}>퇴직일</th><th className={`${th} hidden lg:table-cell`}>보관 위치</th><th className={`${th} w-28`}>계약서</th></tr></thead>

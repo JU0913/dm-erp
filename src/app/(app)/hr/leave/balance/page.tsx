@@ -172,10 +172,11 @@ async function Balance({ searchParams }: { searchParams: Params }) {
 
   return (
     <>
-      <div className={`mx-auto max-w-6xl ${selected ? 'hidden lg:block' : ''}`}>
+      <div className={selected ? 'hidden lg:block' : ''}>
         <LeaveHeader active="/balance" year={year} isAdmin={isAdmin}><Stepper label={`${year}년`} prev={step(year - 1)} next={step(year + 1)} /></LeaveHeader>
       </div>
       <SplitView
+        fit={false}
         backHref={`${PATH}?y=${year}`}
         detail={selected && <Detail person={selected} year={year} isAdmin={isAdmin} earlyLeave={earlyLeave} today={today} />}
         list={

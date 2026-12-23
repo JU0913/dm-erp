@@ -12,12 +12,14 @@ type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
  * 적다가 다른 화면에 다녀와도 내용이 남는다(use-draft).
  * 같은 시행일 기록이 있으면 서버가 confirmReplace로 되묻고, 사용자가 체크해야 대체한다.
  */
-export function SaveForm({ action, submitLabel, sticky = false, clear = false, children }: {
+export function SaveForm({ action, submitLabel, sticky = false, clear = false, compact = false, children }: {
   action: Action; submitLabel: string; children: ReactNode;
   /** 긴 폼에서 저장 단추를 화면 아래에 붙여 둔다. card 안에서만 쓴다. */
   sticky?: boolean;
   /** 저장한 뒤 같은 화면에 남아 이어서 적는 폼은 칸을 비운다. */
   clear?: boolean;
+  /** 카드에 넣는 짧은 폼. 두 칸씩 놓고 단추도 한 칸을 쓴다. */
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const draft = useDraft(ref, submitLabel);
@@ -42,16 +44,16 @@ export function SaveForm({ action, submitLabel, sticky = false, clear = false, c
         draft.onSend();
         startTransition(() => dispatch(data));
       }}
-      className="space-y-4"
+      className={compact ? 'grid grid-cols-2 gap-2' : 'space-y-4'}
     >
       {draft.restored && (
-        <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+        <p role="status" className="col-span-full flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
           적다가 만 내용을 불러왔습니다.<button type="button" onClick={draft.discard} className="min-h-9 font-medium underline">지우고 처음부터</button>
         </p>
       )}
       {children}
-      <div className={sticky ? 'sticky bottom-14 z-10 -mx-5 -mb-5 space-y-3 rounded-b-2xl border-t border-stone-200 bg-white px-5 py-3 lg:bottom-0' : 'space-y-4'}>
-        {state && <p role={state.ok ? 'status' : 'alert'} className={`whitespace-pre-line text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
+      <div className={sticky ? 'sticky bottom-14 z-10 -mx-5 -mb-5 space-y-3 rounded-b-2xl border-t border-stone-200 bg-white px-5 py-3 lg:bottom-0' : compact ? 'contents' : 'space-y-4'}>
+        {state && <p role={state.ok ? 'status' : 'alert'} className={`col-span-full whitespace-pre-line text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
         {state?.confirmReplace && (
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
             <input type="checkbox" name="replace" value="yes" className="size-5 accent-orange-600" /> 기존 기록을 취소하고 이 내용으로 대체
