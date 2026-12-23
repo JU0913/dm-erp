@@ -10,7 +10,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut } from '@/app/login/actions';
 import { GlobalSearch } from '@/components/global-search';
-import { menuGroups, settingsGroup, topMenu, visibleItems, type MenuGroup, type MenuItem } from '@/config/menu';
+import { allMenuItems, menuGroups, settingsGroup, topMenu, visibleItems, type MenuGroup, type MenuItem } from '@/config/menu';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -23,7 +23,9 @@ const ICONS: Record<string, LucideIcon> = {
 type ShellUser = { name: string; email: string; role: Role };
 
 const isActive = (pathname: string, href: string) =>
-  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  href === '/' ? pathname === '/' : pathname === href
+    // /training 아래의 /training/sessions처럼 더 맞는 메뉴가 있으면 그 메뉴만 켠다.
+    || (pathname.startsWith(`${href}/`) && !allMenuItems.some((i) => i.href.startsWith(`${href}/`) && (pathname === i.href || pathname.startsWith(`${i.href}/`))));
 
 function ItemLink({ item, pathname, collapsed, onNavigate }: {
   item: MenuItem; pathname: string; collapsed?: boolean; onNavigate?: () => void;

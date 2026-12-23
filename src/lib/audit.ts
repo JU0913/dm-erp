@@ -24,6 +24,9 @@ export const TABLE_LABEL: Record<string, string> = {
   leave_grants: '연차 부여',
   leave_entries: '연차 기록',
   tasks: '할 일',
+  training_courses: '교육 기준',
+  training_targets: '교육 대상 구분',
+  training_sessions: '교육 기록',
 };
 export const ACTION_LABEL: Record<string, string> = {
   insert: '등록', update: '수정', delete: '삭제', issue: '발행', print: '인쇄',
@@ -35,17 +38,22 @@ const FIELD_LABEL: Record<string, string> = {
   leave_exempt: '연차 대상에서 뺌', day: '날짜', year: '연도', early_leave_days: '조기퇴근 1회 차감(일)',
   regular: '정기 연차', monthly: '월차', carried: '이월', prior_used: '2026년에 쓴 월차', adjustment: '조정',
   risk: '위험도', reply: '사용 계획서', start_on: '시작일', due_on: '기한', done_on: '처리한 날',
+  code: '코드', section: '구분', cycle: '주기', audience: '대상', field_minutes: '현장직 시간(분)', office_minutes: '사무직 시간(분)', plan_month: '하기로 한 달', is_active: '사용',
+  work_kind: '근무 구분', supervisor_on: '관리감독자 지정일', privacy: '개인정보 취급', pension: '퇴직연금 가입', exempt: '교육 대상에서 뺌',
+  held_on: '교육한 날', starts_at: '시작 시각', ends_at: '끝난 시각', minutes: '교육 시간(분)', method: '교육 방법', place: '장소', instructor: '강사',
+  content: '교육 내용', materials: '사용 자료', attendees: '참석자',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
-  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link']);
+  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id']);
 
-const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음' };
+const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음', planned: '예정' };
 
 function show(key: string, value: unknown) {
   if (key === 'deleted_at') return value ? '예' : '아니요';
   if (typeof value === 'boolean') return value ? '예' : '아니요';
+  if (key === 'attendees') return (value as { name: string; minutes: number }[]).map((a) => `${a.name}${a.minutes ? ` ${a.minutes}분` : ''}`).join(', ') || '없음';
   if (key === 'input') return value ? '있음' : '없음';
   if (key === 'status') return DOC_STATUS[String(value)] ?? String(value);
   if (key === 'role' && isRole(value)) return ROLE_LABEL[value];
@@ -54,7 +62,7 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name' }[table];
+  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 

@@ -44,7 +44,11 @@ export const menuGroups: MenuGroup[] = [
   group('business', '사업관리', ['사업자등록', '인허가', ready('sites', '사업장', '/business/sites'), '신축']),
   group('auto-repair', '자동차정비사업', ['정비업 등록', '정비책임자', '기술인력', '정도검사']),
   group('safety', '안전보건관리', ['위험성평가', 'TBM', '산업재해', '건강진단', '안전점검']),
-  group('training', '교육관리', ['법정의무교육', '신규교육', '정기교육', '특별교육']),
+  group('training', '교육관리', [
+    ready('training-status', '교육 현황', '/training', ['admin']),
+    ready('training-sessions', '교육 기록', '/training/sessions', ['admin']),
+    ready('training-settings', '교육 대상·기준', '/training/settings', ['admin']),
+  ]),
   group('environment', '환경관리', ['대기배출시설', '자가측정', '환경기술인', '폐기물']),
   group('facility', '시설장비관리', ['리프트', '지게차', '압력용기', '도장부스', '소방', '전기']),
   group('vendor', '거래처관리', ['거래업체', '담당자', '명함', '계약', '연락처']),

@@ -78,8 +78,12 @@ export function leaveNotices(e: LeaveEmployee, today: string, holidays: Holidays
   return list.filter((n) => !e.left_on || e.left_on >= n.due);
 }
 
-/** 매달 되풀이되는 일. 처리하면 key로 기록이 남아 다시 나오지 않는다. */
-export type Routine = { key: string; title: string; guide: string; risk: Risk; from: string; by: string; due: string; href: string };
+/** 되풀이되는 일. 처리하면 key로 기록이 남아 다시 나오지 않는다. */
+export type Routine = {
+  key: string; title: string; guide: string; risk: Risk; from: string; by: string; due: string; href: string; label: string;
+  /** 해당 화면에 기록하면 저절로 처리되는 일. 할 일에서는 '필요 없음'만 적을 수 있다. */
+  recorded?: boolean;
+};
 const CONFIRM_DUE_DAY = 5;
 const CONFIRM_KEY = /^confirm:(\d{4}-(?:0[1-9]|1[0-2]))$/;
 /** 'confirm:2027-01'에서 '2027-01'을 꺼낸다. */
@@ -95,7 +99,7 @@ export function monthlyConfirms(today: string, holidays: Holidays): Routine[] {
     const from = workday(next, 1, holidays);
     const month = first.slice(0, 7);
     return {
-      key: `confirm:${month}`, title: `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월 연차 확인서 서명 받기`, risk: '보통', from: from > by ? by : from, by, due, href: `/documents/new?leave=${month}`,
+      key: `confirm:${month}`, title: `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월 연차 확인서 서명 받기`, risk: '보통', from: from > by ? by : from, by, due, href: `/documents/new?leave=${month}`, label: '확인서 만들기',
       guide: '월별 기록이 실제와 맞는지 확인하고 확인서를 만들어 전 직원 서명을 받습니다. 확인일은 발행일로 찍히니 서명받는 날에 발행하세요.',
     };
   });

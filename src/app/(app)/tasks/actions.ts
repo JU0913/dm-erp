@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/server';
 import { readNotices, readRoutines } from '@/lib/task-data';
 import { isTaskLink } from '@/lib/task-links';
 import { confirmMonth, RISKS } from '@/lib/tasks';
+import { trainingCode } from '@/lib/training';
 
 const PATH = '/tasks';
 const REPLIES: Record<string, { reply: 'full' | 'partial' | 'none'; label: string }> = {
@@ -55,7 +56,7 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
   const reply = REPLIES[status];
   if (!reply && !['done', 'skipped'].includes(status)) return fail('어떻게 처리했는지 골라 주세요.');
   if (!isDate(done_on) || done_on > today) return fail('처리한 날을 확인해 주세요. 오늘보다 뒤일 수 없습니다.');
-  if (status === 'skipped' && !note) return fail('필요 없는 이유를 메모에 적어 주세요. 예: 사용 계획서를 모두 받음');
+  if (status === 'skipped' && !note) return fail('필요 없는 이유를 메모에 적어 주세요. 예: 다른 날에 이미 처리함');
   if (note.length > 500) return fail('메모는 500자까지 쓸 수 있습니다.');
   if (hasResidentNo(note)) return fail(RESIDENT_NO_ERROR);
 
@@ -72,9 +73,10 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
       start_on: notice.start, due_on: notice.due, status: reply ? 'done' : status, done_on, note, reply: reply?.reply ?? null, risk: notice.risk,
     });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
-  } else if (confirmMonth(ref)) {
+  } else if (confirmMonth(ref) || trainingCode(ref)) {
     const routine = (await readRoutines(supabase, today)).find((r) => r.key === ref);
     if (!routine || reply) return fail(SAVE_FAILED);
+    if (routine.recorded && status !== 'skipped') return fail('교육은 교육 기록에서 실시함으로 적어 주세요.');
     const { error } = await supabase.from('tasks').insert({ source_key: ref, title: routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {

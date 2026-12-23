@@ -8,6 +8,7 @@ import { requireUser, type CurrentUser } from '@/lib/auth';
 import { getDocument, renderDocument, STATUS_LABEL, type DocStatus, type DocumentRow } from '@/lib/documents';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
+import { keySession } from '@/lib/training';
 import { createPdf, deleteDraft, issueDocument, reviseDocument, voidDocument } from './actions';
 
 export const metadata: Metadata = { title: '문서함 | 디엠 ERP' };
@@ -30,6 +31,7 @@ async function Detail({ doc, user }: { doc: DocumentRow; user: CurrentUser }) {
       .or(`revision_of_id.eq.${doc.id}${doc.revision_of_id ? `,id.eq.${doc.revision_of_id}` : ''}`),
   ]);
   const isAdmin = user.role === 'admin';
+  const session = keySession(doc.source_key ?? '');
   const info = [
     ['양식', doc.version.template.name], ['발행일', doc.issued_on], ['사업장', String(doc.snapshot?.site.name ?? site?.name ?? '')],
     ...(doc.void_reason ? [['폐기 사유', doc.void_reason]] : []),
@@ -76,8 +78,9 @@ async function Detail({ doc, user }: { doc: DocumentRow; user: CurrentUser }) {
 
       {isAdmin && doc.source_key && (
         <p className="text-sm text-stone-700">
-          {doc.status === 'draft' ? '발행하면 인쇄할 수 있습니다. ' : '인쇄해서 서명을 받은 뒤, 받은 날을 할 일에 기록하세요. '}
-          <Link href={`/tasks?id=${encodeURIComponent(doc.source_key)}`} className="font-medium text-orange-700 underline">할 일로 돌아가기</Link>
+          {doc.status === 'draft' ? '발행하면 인쇄할 수 있습니다. ' : session ? '인쇄해서 참석자 서명을 받은 뒤, 교육 기록을 실시함으로 바꾸세요. ' : '인쇄해서 서명을 받은 뒤, 받은 날을 할 일에 기록하세요. '}
+          {session ? <Link href={`/training/sessions?id=${session}`} className="font-medium text-orange-700 underline">교육 기록으로 돌아가기</Link>
+            : <Link href={`/tasks?id=${encodeURIComponent(doc.source_key)}`} className="font-medium text-orange-700 underline">할 일로 돌아가기</Link>}
         </p>
       )}
 

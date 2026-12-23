@@ -1,0 +1,94 @@
+import type { Metadata } from 'next';
+import { NoAccess } from '@/components/no-access';
+import { SaveForm } from '@/components/ui/save-form';
+import { Loading } from '@/components/ui/split-view';
+import { card, input } from '@/components/ui/styles';
+import { requireUser } from '@/lib/auth';
+import { todayInSeoul } from '@/lib/effective';
+import { createClient } from '@/lib/supabase/server';
+import { WORK_KINDS, type Course, type Person } from '@/lib/training';
+import { readCourses, readPeople } from '@/lib/training-data';
+import { saveCourse, saveTargets } from '../actions';
+
+export const metadata: Metadata = { title: '교육 대상·기준 | 디엠 ERP' };
+const FLAGS = [['privacy', '개인정보 취급'], ['pension', '퇴직연금 가입'], ['exempt', '교육에서 뺌']] as const;
+
+function PersonRow({ person: p, today }: { person: Person; today: string }) {
+  return (
+    <fieldset className="rounded-xl border border-stone-200 px-4 py-3">
+      <legend className="px-1 text-sm font-semibold">{p.name} <span className="font-normal text-stone-500">{[p.department, p.position].filter(Boolean).join(' ')}</span></legend>
+      <div className="grid grid-cols-1 items-end gap-x-3 gap-y-1 sm:grid-cols-2">
+        <label className="block space-y-1 text-sm"><span className="text-stone-600">근무 구분</span>
+          <select name={`kind:${p.id}`} defaultValue={p.target?.work_kind ?? ''} className={input}>
+            <option value="">정하지 않음</option>{WORK_KINDS.map((k) => <option key={k}>{k}</option>)}
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm"><span className="text-stone-600">관리감독자 지정일</span><input name={`supervisor:${p.id}`} type="date" max={today} defaultValue={p.target?.supervisor_on ?? ''} className={input} /></label>
+        <div className="flex flex-wrap gap-x-5 sm:col-span-2">
+          {FLAGS.map(([key, name]) => (
+            <label key={key} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name={`${key}:${p.id}`} defaultChecked={p.target?.[key]} className="size-5 accent-orange-600" />{name}</label>
+          ))}
+        </div>
+      </div>
+    </fieldset>
+  );
+}
+
+function CourseRow({ course }: { course: Course }) {
+  return (
+    <details className="py-1">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
+        <span className="font-medium">{course.name}</span>
+        <span className="shrink-0 text-stone-500">{!course.is_active ? '안 함' : course.plan_month ? `${course.plan_month}월에` : '사용'}</span>
+      </summary>
+      <div className="space-y-3 pb-3">
+        <p className="text-sm text-stone-600">{course.guide}{course.law && ` (${course.law})`}</p>
+        <SaveForm action={saveCourse} submitLabel="저장">
+          <input type="hidden" name="id" value={course.id} />
+          {course.cycle === 'year' && (
+            <label className="block space-y-1.5 text-sm font-medium"><span>해마다 교육할 달</span>
+              <select name="plan_month" defaultValue={course.plan_month ?? 6} className={input}>{Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}월</option>)}</select>
+            </label>
+          )}
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="is_active" defaultChecked={course.is_active} className="size-5 accent-orange-600" />이 교육을 챙깁니다 (현황과 할 일에 나옴)</label>
+        </SaveForm>
+      </div>
+    </details>
+  );
+}
+
+async function Settings() {
+  if ((await requireUser()).role !== 'admin') return <NoAccess />;
+  const supabase = await createClient();
+  const today = todayInSeoul();
+  const [courses, all] = await Promise.all([readCourses(supabase), readPeople(supabase)]);
+  const people = all.filter((p) => !p.left_on || p.left_on >= today);
+  return (
+    <div className="mx-auto max-w-6xl">
+      <h1 className="mb-6 text-2xl font-bold">교육 대상·기준</h1>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <section className={card}>
+          <h2 className="font-semibold">직원별 구분 {people.length}명</h2>
+          <ul className="mb-4 mt-2 list-disc space-y-1 pl-5 text-sm text-stone-600">
+            <li><strong>근무 구분</strong>: 안전보건교육이 반기에 현장직 12시간, 사무직 6시간입니다. 대표는 안전보건교육 대상이 아닙니다.</li>
+            <li><strong>관리감독자 지정일</strong>: 지정한 사람만 적습니다. 적으면 직원 정기교육 대신 해마다 16시간 교육을 챙깁니다.</li>
+            <li><strong>교육에서 뺌</strong>: 장기 휴직처럼 교육할 수 없는 동안만 켜고, 돌아오면 끄세요.</li>
+          </ul>
+          {people.length === 0 ? <p className="text-sm text-stone-500">등록한 직원이 없습니다.</p> : (
+            <SaveForm action={saveTargets} submitLabel="직원 구분 저장" sticky>
+              <div className="space-y-3">{people.map((p) => <PersonRow key={p.id} person={p} today={today} />)}</div>
+            </SaveForm>
+          )}
+        </section>
+        <section className={card}>
+          <h2 className="mb-2 font-semibold">교육 종류 {courses.length}개</h2>
+          <div className="divide-y divide-stone-100">{courses.map((c) => <CourseRow key={c.id} course={c} />)}</div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export default function TrainingSettingsPage() {
+  return <Loading><Settings /></Loading>;
+}

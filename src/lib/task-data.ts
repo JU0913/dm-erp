@@ -5,6 +5,8 @@ import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHoliday
 import { noticeInput, parseNoticeKey, refineNotices } from '@/lib/notices';
 import { buildBoard, leaveNotices, monthlyConfirms, type Notice, type Task } from '@/lib/tasks';
 import type { createClient } from '@/lib/supabase/server';
+import { trainingRoutines } from '@/lib/training';
+import { readTraining } from '@/lib/training-data';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -37,8 +39,9 @@ export async function readBoard(supabase: Client, today: string) {
 
 export async function readRoutines(supabase: Client, today: string) {
   const year = Number(today.slice(0, 4));
-  const holidays = await readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`);
-  return monthlyConfirms(today, new Set(holidays.map((h) => h.day)));
+  const [rows, training] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase)]);
+  const holidays = new Set(rows.map((h) => h.day));
+  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays })];
 }
 
 /** 할 일의 key로 통지서에 채울 값을 만든다. 직원을 찾지 못하면 undefined. */
