@@ -6,9 +6,9 @@ import { noticeInput, parseNoticeKey, refineNotices } from '@/lib/notices';
 import { buildBoard, leaveNotices, monthlyConfirms, type Notice, type Task } from '@/lib/tasks';
 import type { createClient } from '@/lib/supabase/server';
 import { trainingRoutines } from '@/lib/training';
-import { readAccidents } from '@/lib/accident-data';
-import { accidentRoutines } from '@/lib/accidents';
-import { readTraining } from '@/lib/training-data';
+import { readAccidents, readAccidentYears } from '@/lib/accident-data';
+import { accidentRoutines, cutRoutines } from '@/lib/accidents';
+import { readTraining, readYearChecks } from '@/lib/training-data';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -41,9 +41,11 @@ export async function readBoard(supabase: Client, today: string) {
 
 export async function readRoutines(supabase: Client, today: string) {
   const year = Number(today.slice(0, 4));
-  const [rows, training, accidents] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase)]);
+  const [rows, training, accidents, accidentYears, checks] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
+    readAccidentYears(supabase), readYearChecks(supabase)]);
   const holidays = new Set(rows.map((h) => h.day));
-  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays)];
+  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays),
+    ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
 }
 
 /** 할 일의 key로 통지서에 채울 값을 만든다. 직원을 찾지 못하면 undefined. */

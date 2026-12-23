@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { accidentRoutines, checkAccident, reportDue, type Accident } from '@/lib/accidents';
+import { accidentRoutines, checkAccident, cutRoutines, cutYear, reportDue, type Accident } from '@/lib/accidents';
 
 const base: Accident = {
   id: '00000000-0000-4000-8000-000000000001', employee_id: null, victim: '가상사고', occurred_on: '2030-01-31', occurred_time: null, place: '', injury: '', description: '가상 내용', cause: '', prevention: '',
@@ -24,4 +24,14 @@ it('날짜의 앞뒤가 맞는지 확인한다', () => {
   expect(checkAccident({ ...base, reported_on: '2030-01-30' }, today)).toMatch('조사표 낸 날');
   expect(checkAccident({ ...base, applied_on: '2030-02-10', decided_on: '2030-02-09' }, today)).toMatch('신청한 날보다');
   expect(checkAccident({ ...base, rest_days: NaN }, today)).toMatch('숫자');
+});
+it('전년도 산재가 없으면 1월에 감면을 켜라고 알리고, 산재가 있거나 이미 켰으면 알리지 않는다', () => {
+  const run = (today: string, years: [number, number][] = [], clean: number[] = []) => cutRoutines({ today, accidentYears: new Map(years), clean, holidays: new Set(['2028-01-26', '2028-01-27', '2028-01-28']) });
+  const [task] = run('2028-01-01');
+  expect(task).toMatchObject({ key: 'training-cut:2028', from: '2028-01-03', by: '2028-01-31', due: '2028-01-31', recorded: true });
+  expect(cutYear(task.key)).toBe('2028');
+  expect(run('2028-01-01', [[2027, 1]])).toEqual([]);
+  expect(run('2028-01-01', [[2026, 2]])).toHaveLength(1);
+  expect(run('2028-01-01', [], [2028])).toEqual([]);
+  expect(run('2026-12-23')).toEqual([]);
 });
