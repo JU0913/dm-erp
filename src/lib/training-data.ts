@@ -7,15 +7,17 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 const PAGE = 1000;
 const SESSION = 'id, course_id, status, held_on, starts_at, ends_at, minutes, method, place, instructor, content, materials, note, attendees';
 
-export async function readCleanYears(supabase: Client): Promise<number[]> {
-  const { data, error } = await supabase.from('training_years').select('year').eq('no_accident', true);
+export type YearCheck = { year: number; no_accident: boolean; checked_on: string | null; evidence: string };
+export async function readYearChecks(supabase: Client): Promise<YearCheck[]> {
+  const { data, error } = await supabase.from('training_years').select('year, no_accident, checked_on, evidence');
   if (error) throw new Error('교육 감면 설정을 읽지 못했습니다.');
-  return data.map((y) => y.year);
+  return data;
 }
 export async function readCourses(supabase: Client): Promise<Course[]> {
-  const [{ data, error }, clean] = await Promise.all([supabase.from('training_courses')
-    .select('id, code, name, section, cycle, audience, field_minutes, office_minutes, allow_handout, monthly, plan_month, risk, law, guide, is_active, online_percent').is('deleted_at', null).order('sort'), readCleanYears(supabase)]);
+  const [{ data, error }, checks] = await Promise.all([supabase.from('training_courses')
+    .select('id, code, name, section, cycle, audience, field_minutes, office_minutes, allow_handout, monthly, plan_month, risk, law, guide, is_active, online_percent').is('deleted_at', null).order('sort'), readYearChecks(supabase)]);
   if (error) throw new Error('교육 종류를 읽지 못했습니다.');
+  const clean = checks.filter((y) => y.no_accident).map((y) => y.year);
   // 무재해 감면은 정기 안전보건교육(근로자·관리감독자)에만 있다.
   return (data as Course[]).map((c) => (c.section === '정기교육' ? { ...c, halved: clean } : c));
 }

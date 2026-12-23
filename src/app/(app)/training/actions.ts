@@ -159,11 +159,17 @@ export async function saveCleanYear(_prev: ActionState, form: FormData): Promise
   const year = Number(form.get('year'));
   if (!Number.isInteger(year) || year < 2026 || year > 2100) return fail(SAVE_FAILED);
   const no_accident = form.get('no_accident') === 'on';
-  if (no_accident && form.get('certificate') !== 'on') return fail('산업재해율 확인서를 받은 뒤에 켤 수 있습니다. 확인서가 있으면 두 칸을 모두 체크해 주세요.');
+  const checked_on = String(form.get('checked_on') ?? '') || null;
+  const evidence = String(form.get('evidence') ?? '').trim();
+  if (evidence.length > 200) return fail('증빙 보관 위치는 200자까지 쓸 수 있습니다.');
+  if (hasResidentNo(evidence)) return fail(RESIDENT_NO_ERROR);
+  if (checked_on && (!isDate(checked_on) || checked_on > todayInSeoul())) return fail('조회한 날을 확인해 주세요. 오늘보다 뒤일 수 없습니다.');
+  if (no_accident && (!checked_on || !evidence)) return fail('산재 현황을 조회한 날과 증빙 보관 위치를 적은 뒤에 켤 수 있습니다.');
+  if (no_accident && checked_on! < `${year}-01-01`) return fail(`${year - 1}년이 끝나기 전의 조회 결과로는 확인할 수 없습니다. ${year}년 1월 1일 이후에 조회해 주세요.`);
   const supabase = await createClient();
-  const { data, error } = await supabase.from('training_years').update({ no_accident }).eq('year', year).select('id');
+  const { data, error } = await supabase.from('training_years').update({ no_accident, checked_on, evidence }).eq('year', year).select('id');
   if (error) return fail(SAVE_FAILED);
-  if (!data.length && (await supabase.from('training_years').insert({ year, no_accident })).error) return fail(SAVE_FAILED);
+  if (!data.length && (await supabase.from('training_years').insert({ year, no_accident, checked_on, evidence })).error) return fail(SAVE_FAILED);
   refresh();
   return { ok: true, message: no_accident ? `${year}년 정기 안전보건교육 시간을 절반으로 줄였습니다.` : `${year}년은 원래 시간대로 셉니다.` };
 }

@@ -84,6 +84,12 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
       )}
       {log && <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">교육 기록으로 미리 채웠습니다. 여기서 고친 내용은 교육 기록에 반영되지 않으니, 틀린 곳은 교육 기록에서 고치세요.</p>}
       {yearly && <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">연간 일정표로 미리 채웠습니다. 교육할 날을 정했으면 예정일을 고치세요. 결재 칸은 비워 두었습니다.</p>}
+      {key === 'env_appointment' && (
+        <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          회사에 보관하는 임명장입니다. 관할 구청에 내는 임명 신고는 따로 해야 합니다. 임명장을 만든 뒤에는{' '}
+          <Link href="/training/settings" className="font-medium underline">교육 대상·기준</Link>에 같은 임명일을 적어야 교육 기한이 잡힙니다.
+        </p>
+      )}
       <DocumentEditor key={task ?? leave ?? training ?? plan ?? key} sourceKey={log ? sessionKey(training!) : filled ? task : form?.month ? `confirm:${leave}` : undefined} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
         initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input, ...log, ...yearly } }} />

@@ -40,6 +40,7 @@ function CourseDetail({ course, groups, sessions, year, noTarget, halved }: { ha
         </p>
       )}
       <Link href={`/training/sessions?new&course=${course.code}`} className={primaryButton}>교육 기록하기</Link>
+      {course.audience === 'env' && <p className="text-sm"><Link href="/documents/new?template=env_appointment" className="inline-flex min-h-11 items-center font-medium text-orange-700 underline">환경기술인 임명장 만들기</Link></p>}
       {groups.map((g) => {
         const done = g.rows.filter((r) => r.done).length;
         return (

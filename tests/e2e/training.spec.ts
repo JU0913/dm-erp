@@ -143,6 +143,19 @@ test('연간 일정표를 보고 교육계획서를 만든다', async ({ page })
   await page.getByRole('button', { name: '직원 구분 저장' }).click();
   await expect(page.getByText('1명의 구분을 저장했습니다')).toBeVisible();
 
+  // 임명장은 직원을 고르면 채워지고, 맡는 일이 미리 들어 있다.
+  await page.goto('/documents/new?template=env_appointment');
+  const letter = page.locator('iframe:visible').contentFrame();
+  await page.getByLabel(/임명받는 사람/).fill(NAME);
+  await page.getByRole('option', { name: new RegExp(NAME) }).click();
+  await page.getByLabel(/담당 분야/).fill('대기');
+  await page.getByLabel(/^임명일/).fill('2026-12-03');
+  await expect(letter.getByText('위 사람을 2026년 12월 3일부터')).toBeVisible();
+  await expect(letter.getByText('운영기록의 작성과 보존')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/a1.png', fullPage: true });
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page).toHaveURL(/\/documents\?id=/);
+
   await page.goto('/training/plan?y=2027');
   const december = page.getByRole('region', { name: '12월', exact: true });
   await expect(december.getByRole('link', { name: new RegExp(NAME) })).toContainText('12월 2일까지');
@@ -188,18 +201,25 @@ test('연간 일정표를 보고 교육계획서를 만든다', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test('무재해 감면은 확인서가 있어야 켤 수 있고, 관리감독자 교육의 수칙이 보인다', async ({ page }) => {
+test('무재해 감면은 해가 끝난 뒤의 증빙이 있어야 켤 수 있고, 관리감독자 교육의 수칙이 보인다', async ({ page }) => {
   await login(page, 'admin@example.test');
   await page.goto('/training/settings');
-  const year = new Date(Date.now() + 9 * 3_600_000).getUTCFullYear() + 1;
+  const year = new Date(Date.now() + 9 * 3_600_000).getUTCFullYear();
   await page.getByText(`${year}년 교육`, { exact: true }).click();
   const none = page.getByLabel(new RegExp(`${year - 1}년 1월부터 12월까지 산재가`));
   const form = page.locator('form').filter({ has: none });
   const save = form.getByRole('button', { name: '저장' });
+  await form.getByLabel('증빙 보관 위치').fill('');
+  await form.getByLabel('산재 현황을 조회한 날').fill('');
   await none.check();
   await save.click();
-  await expect(page.getByText('확인서를 받은 뒤에 켤 수 있습니다')).toBeVisible();
-  await form.getByLabel('산업재해율 확인서를 받아 보관했습니다').check();
+  await expect(page.getByText('증빙 보관 위치를 적은 뒤에 켤 수 있습니다')).toBeVisible();
+  await form.getByLabel('증빙 보관 위치').fill('가상 교육 기록철');
+  await form.getByLabel('산재 현황을 조회한 날').fill(`${year - 1}-12-31`);
+  await save.click();
+  await expect(page.getByText(`${year - 1}년이 끝나기 전의 조회 결과`)).toBeVisible();
+  await form.getByLabel('산재 현황을 조회한 날').fill(`${year}-01-02`);
+  await page.screenshot({ path: 'test-results/screens/e1.png' });
   await save.click();
   await expect(page.getByText(`${year}년 정기 안전보건교육 시간을 절반으로 줄였습니다`)).toBeVisible();
   await page.goto(`/training?y=${year}&id=supervisor`);

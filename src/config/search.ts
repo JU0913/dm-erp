@@ -8,7 +8,7 @@ export type SearchHit = { kind: SearchKind; label: string; sub?: string; href: s
 /** 메뉴 id별 관련 낱말. */
 const WORDS: Record<string, string> = {
   tasks: '업무 마감 우선순위 위험도 기한 투두',
-  documents: '증명서 양식 발행 인쇄 재직증명서 퇴직증명서 위임장 사용인감계 공문 확인서 주주명부',
+  documents: '증명서 양식 발행 인쇄 재직증명서 퇴직증명서 위임장 사용인감계 공문 확인서 주주명부 환경기술인 임명장',
   'corp-profile': '회사정보 사업자번호 법인번호 등록번호 대표자 주소 전화 상호',
   'corp-brand': '로고 도장 직인 인감 브랜드',
   'corp-bank': '계좌번호 통장 은행',
