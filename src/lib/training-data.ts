@@ -1,7 +1,7 @@
 import 'server-only';
 import type { DocInput } from '@/lib/doc-engine/types';
 import type { createClient } from '@/lib/supabase/server';
-import { logInput, type Course, type Person, type Session } from '@/lib/training';
+import { logInput, planInput, yearPlan, type Course, type Person, type Session } from '@/lib/training';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 const PAGE = 1000;
@@ -16,7 +16,7 @@ export async function readCourses(supabase: Client): Promise<Course[]> {
 export async function readPeople(supabase: Client): Promise<Person[]> {
   const [people, targets] = await Promise.all([
     supabase.from('employees').select('id, name, department, position, hired_on, left_on').is('deleted_at', null).order('hired_on').order('name').limit(PAGE),
-    supabase.from('training_targets').select('id, work_kind, supervisor_on, privacy, pension, exempt').limit(PAGE),
+    supabase.from('training_targets').select('id, work_kind, supervisor_on, env_on, privacy, pension, exempt').limit(PAGE),
   ]);
   if (people.error || targets.error) throw new Error('교육 대상을 읽지 못했습니다.');
   const byId = new Map(targets.data.map(({ id, ...target }) => [id, target]));
@@ -47,4 +47,8 @@ export async function readTrainingLog(supabase: Client, id: string): Promise<Doc
   const [session, courses, people] = await Promise.all([readSession(supabase, id), readCourses(supabase), readPeople(supabase)]);
   const course = courses.find((c) => c.id === session?.course_id);
   return session && course ? logInput(session, course, people) : undefined;
+}
+
+export async function readTrainingPlan(supabase: Client, year: number, today: string): Promise<DocInput> {
+  return planInput(year, yearPlan({ ...(await readTraining(supabase)), year, today }));
 }

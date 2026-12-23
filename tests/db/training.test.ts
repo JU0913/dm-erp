@@ -28,3 +28,17 @@ it('시간이 맞지 않는 기록과 삭제, 법정 기준 문구 변경을 막
   await rejects('delete from public.training_sessions', [], /permission denied/);
   await rejects(`update public.training_courses set law = '바꿈'`, [], /permission denied/);
 });
+
+it('직원을 저장할 때 적은 근무 구분이 교육 대상에 들어가고, 다른 설정은 그대로 둔다', async () => {
+  await actAs(users.admin);
+  const save = async (item: object) => (await db.query('select public.save_employees($1) as id', [JSON.stringify([{ name: '가상구분', hired_on: '2026-01-02', ...item }])])).rows[0].id;
+  const read = async (id: string) => (await db.query('select work_kind, privacy, pension from public.training_targets where id = $1', [id])).rows[0];
+  const id = await save({});
+  expect(await read(id)).toBeUndefined();
+  await save({ id, work_kind: '현장직' });
+  expect(await read(id)).toEqual({ work_kind: '현장직', privacy: true, pension: true });
+  await db.query('update public.training_targets set privacy = false where id = $1', [id]);
+  await save({ id, work_kind: '사무직' });
+  await save({ id });
+  expect(await read(id)).toEqual({ work_kind: '사무직', privacy: false, pension: true });
+});

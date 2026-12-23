@@ -15,7 +15,7 @@ const PATH = '/training';
 const FIRST = Number(TRAINING_START.slice(0, 4));
 type Params = Promise<{ y?: string; id?: string }>;
 
-const CYCLE: Record<Course['cycle'], string> = { half: '반기마다', year: '해마다', anniversary: '지정일부터 해마다', hire: '입사할 때', event: '필요할 때' };
+const CYCLE: Record<Course['cycle'], string> = { half: '반기마다', year: '해마다', anniversary: '지정일부터 해마다', hire: '입사할 때', event: '필요할 때', renew: '임명 뒤 1년 안, 그 뒤 3년마다' };
 function rule(c: Course): string {
   const time = !c.field_minutes ? '1회' : c.field_minutes === c.office_minutes ? hours(c.field_minutes) : `현장직 ${hours(c.field_minutes)}, 사무직 ${hours(c.office_minutes)}`;
   return `${CYCLE[c.cycle]} ${time}`;

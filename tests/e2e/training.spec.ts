@@ -11,21 +11,25 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
     await page.goto('/hr/employees?mode=new');
     await page.getByLabel('이름').fill(name);
     await page.getByLabel('입사일').fill('2020-01-02');
+    if (name === OFFICE) await page.getByLabel('근무 구분').selectOption('사무직');
     await page.getByRole('button', { name: '저장' }).click();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
+  await expect(page.getByText('사무직', { exact: true })).toBeVisible();
 
   await page.goto('/training');
   await expect(page.getByText(/교육 구분이 비어 있습니다/)).toBeVisible();
   await page.getByRole('link', { name: '현장직·사무직 구분하기' }).click();
   const row = (name: string) => page.getByRole('group', { name });
-  await row(FIELD).getByLabel('퇴직연금 가입').check();
+  await expect(row(OFFICE).getByLabel('근무 구분')).toHaveValue('사무직'); // 직원 등록에서 넘어온 값
+  await expect(row(FIELD).getByLabel('퇴직연금 가입')).toBeChecked();
+  await row(FIELD).getByLabel('환경기술인 임명일').fill('2026-12-03');
   await page.getByRole('button', { name: '직원 구분 저장' }).click();
   await expect(page.getByText(`${FIELD} 님의 근무 구분을 골라 주세요`)).toBeVisible();
   await row(FIELD).getByLabel('근무 구분').selectOption('현장직');
-  await row(OFFICE).getByLabel('근무 구분').selectOption('사무직');
+  await row(FIELD).getByLabel('환경기술인 임명일').fill('');
   await page.getByRole('button', { name: '직원 구분 저장' }).click();
-  await expect(page.getByText('2명의 구분을 저장했습니다')).toBeVisible();
+  await expect(page.getByText('1명의 구분을 저장했습니다')).toBeVisible();
   await expect(page.getByRole('navigation', { name: '주 메뉴' }).locator('[aria-current=page]')).toHaveText('교육 대상·기준');
   await page.screenshot({ path: 'test-results/screens/t1.png' });
 
@@ -105,8 +109,41 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
 
 test('직원은 교육관리를 볼 수 없다', async ({ page }) => {
   await login(page, 'staff@example.test');
-  for (const path of ['/training', '/training/sessions', '/training/settings']) {
+  for (const path of ['/training', '/training/plan', '/training/sessions', '/training/settings']) {
     await page.goto(path);
     await expect(page.getByText(/권한이 없/)).toBeVisible();
   }
+});
+
+test('연간 일정표를 보고 교육계획서를 만든다', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  const NAME = `가상환경${STAMP}`;
+  await login(page, 'admin@example.test');
+  await page.goto('/hr/employees?mode=new');
+  await page.getByLabel('이름').fill(NAME);
+  await page.getByLabel('입사일').fill('2020-01-02');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
+  await page.goto('/training/settings');
+  const row = page.getByRole('group', { name: NAME });
+  await row.getByLabel('근무 구분').selectOption('사무직');
+  await row.getByLabel('환경기술인 임명일').fill('2026-12-03');
+  await page.screenshot({ path: 'test-results/screens/p1.png' });
+  await page.getByRole('button', { name: '직원 구분 저장' }).click();
+  await expect(page.getByText('1명의 구분을 저장했습니다')).toBeVisible();
+
+  await page.goto('/training/plan?y=2027');
+  const december = page.getByRole('region', { name: '12월', exact: true });
+  await expect(december.getByRole('link', { name: new RegExp(NAME) })).toContainText('12월 2일까지');
+  await expect(page.getByRole('region', { name: '6월', exact: true })).toContainText('성희롱 예방교육');
+  await page.screenshot({ path: 'test-results/screens/p2.png', fullPage: true });
+  await page.getByRole('link', { name: '연간 교육계획서 만들기' }).click();
+  await expect(page.getByRole('heading', { name: '연간 교육계획서 작성' })).toBeVisible();
+  await expect(page.locator('iframe:visible').contentFrame().getByRole('cell', { name: '환경기술인 교육' }).first()).toBeVisible();
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page).toHaveURL(/\/documents\?id=/);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/training/plan?y=2027');
+  await expect(december).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSession, defaultMinutes, isTarget, keySession, logInput, periodOf, progressOf, trainingCode, trainingRoutines, yearGroups, type Course, type Person, type Session, type Target } from '@/lib/training';
+import { checkSession, defaultMinutes, isTarget, keySession, logInput, periodOf, progressOf, trainingCode, trainingRoutines, planInput, renewal, yearGroups, yearPlan, type Course, type Person, type Session, type Target } from '@/lib/training';
 
 const course = (c: Partial<Course>): Course => ({
   id: c.code ?? 'safety', code: 'safety', name: '정기교육', section: '정기교육', cycle: 'half', audience: 'worker', field_minutes: 720, office_minutes: 360,
@@ -9,7 +9,7 @@ const safety = course({});
 const yearly = course({ code: 'disability', id: 'disability', name: '장애인 교육', cycle: 'year', audience: 'all', field_minutes: 60, office_minutes: 60, allow_handout: true, monthly: false, plan_month: 6 });
 const supervisor = course({ code: 'supervisor', id: 'supervisor', name: '관리감독자 교육', cycle: 'anniversary', audience: 'supervisor', field_minutes: 960, office_minutes: 960, monthly: false });
 const hire = course({ code: 'hire', id: 'hire', name: '채용 시 교육', cycle: 'hire', audience: 'hire', field_minutes: 480, office_minutes: 480, monthly: false });
-const target = (t: Partial<Target> = {}): Target => ({ work_kind: '현장직', supervisor_on: null, privacy: false, pension: false, exempt: false, ...t });
+const target = (t: Partial<Target> = {}): Target => ({ work_kind: '현장직', supervisor_on: null, env_on: null, privacy: false, pension: false, exempt: false, ...t });
 const person = (id: string, p: Partial<Person> = {}): Person => ({ id, name: `가상${id}`, department: '', position: '사원', hired_on: '2020-01-02', left_on: null, target: target(), ...p });
 const session = (held_on: string, minutes: number, who: string[], s: Partial<Session> = {}): Session => ({
   id: held_on, course_id: 'safety', status: 'done', held_on, starts_at: '16:00:00', ends_at: '18:00:00', minutes, method: '집합교육', place: '', instructor: '', content: '', materials: '', note: '',
@@ -117,5 +117,33 @@ describe('기록 확인', () => {
     const people = [field, office];
     expect(logInput(ok, safety, people)).toMatchObject({ held: '2027년 1월 8일(금) 16:00 ~ 18:00 (2시간)', count: '대상 2명 / 참석 1명 / 미참석 1명', absent: '가상사', people: [{ name: '가상현', team: '사원', minutes: '2시간' }] });
     expect(logInput({ ...ok, status: 'planned' }, safety, people).absent).toBeNull();
+  });
+});
+
+describe('환경기술인과 연간 일정', () => {
+  const env = course({ code: 'env', id: 'env', name: '환경기술인 교육', cycle: 'renew', audience: 'env', field_minutes: 0, office_minutes: 0, monthly: false });
+  const tech = person('환', { target: target({ env_on: '2026-12-03' }) });
+  const held = (day: string) => session(day, 420, ['환'], { course_id: 'env' });
+  it('임명 뒤 1년 안에 받고, 받은 날부터 3년마다 받는다', () => {
+    expect(renewal(env, tech, [])).toEqual({ last: null, due: '2027-12-02' });
+    expect(renewal(env, tech, [held('2027-03-10')])).toEqual({ last: '2027-03-10', due: '2030-03-09' });
+    expect(renewal(env, tech, [held('2022-03-10')]).due).toBe('2027-12-02');
+    expect(renewal(env, tech, [held('2025-03-10')]).due).toBe('2028-03-09');
+    expect(yearGroups(env, [tech, field], [], 2027, '2027-01-05')[0].rows.map((r) => r.done)).toEqual([false]);
+    expect(yearGroups(env, [tech], [held('2027-03-10')], 2027, '2027-04-05')[0].rows[0].done).toBe(true);
+    const [task] = trainingRoutines({ courses: [env], people: [tech], sessions: [], today: '2026-12-23', holidays: new Set() });
+    expect(task).toMatchObject({ key: 'training:env:2027-12-02:환', title: '환경기술인 교육(신규) · 가상환', from: '2027-06-02', by: '2027-12-02' });
+  });
+  it('열두 달 일정에 한 교육, 예정, 남은 교육을 넣는다', () => {
+    const plan = (sessions: Session[], today: string) => yearPlan({ courses: [safety, supervisor, yearly, env, hire], people: [field, office, boss, tech], sessions, year: 2027, today });
+    const before = plan([], '2026-12-23');
+    expect(before).toHaveLength(12 + 3);
+    expect(before.filter((i) => i.course !== safety).map((i) => [i.month, i.detail, i.when, i.state])).toEqual([
+      [3, '가상감, 16시간', '3월 1일까지', '계획'], [6, '4명, 1시간', '6월 중', '계획'], [12, '가상환', '12월 2일까지', '계획'],
+    ]);
+    expect(before[0]).toMatchObject({ month: 1, detail: '현장직 2시간, 사무직 1시간', when: '1월 중' });
+    const later = plan([session('2027-01-08', 120, ['현']), session('2027-03-05', 120, ['현'], { status: 'planned' })], '2027-03-02').filter((i) => i.course === safety);
+    expect(later.slice(0, 4).map((i) => i.state)).toEqual(['실시', '늦음', '예정', '계획']);
+    expect(planInput(2027, before)).toMatchObject({ year: '2027년', plan: expect.arrayContaining([expect.objectContaining({ month: '6월', course: '장애인 교육', done: null })]) });
   });
 });

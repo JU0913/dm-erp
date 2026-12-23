@@ -11,6 +11,8 @@ import { checkEmployee, PAY_FIELDS, PAYROLL_FIELDS, readSheetRows, RESIDENT_NO_E
 import { createClient } from '@/lib/supabase/server';
 
 const PATH = '/hr/employees';
+/** 근무 구분이 바뀌면 교육 화면과 할 일도 달라진다. */
+const refresh = () => { for (const path of [PATH, '/training', '/training/plan', '/training/settings', '/tasks', '/']) revalidatePath(path); };
 const isAdmin = async () => (await requireUser()).role === 'admin';
 
 function explain(message: string): string {
@@ -23,14 +25,14 @@ function explain(message: string): string {
 export async function saveEmployee(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
   const text = (key: string) => String(form.get(key) ?? '').trim() || null;
-  const row = Object.fromEntries(['name', 'department', 'position', 'duty', 'hired_on', 'left_on', 'birth', 'address', 'phone', 'note'].map((k) => [k, text(k)]));
+  const row = Object.fromEntries(['name', 'department', 'position', 'duty', 'hired_on', 'left_on', 'work_kind', 'birth', 'address', 'phone', 'note'].map((k) => [k, text(k)]));
   const invalid = checkEmployee(row);
   if (invalid) return fail(invalid);
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('save_employees', { rows: [{ ...row, id: text('id'), user_id: text('user_id'), site_id: text('site_id') }] });
   if (error) return fail(explain(error.message));
-  revalidatePath(PATH);
+  refresh();
   redirect(`${PATH}?id=${data[0]}`);
 }
 
@@ -58,7 +60,7 @@ export async function importEmployees(_prev: ActionState, form: FormData): Promi
 
   const { error } = await supabase.rpc('save_employees', { rows: fresh });
   if (error) return fail(explain(error.message));
-  revalidatePath(PATH);
+  refresh();
   const skipped = rows.length - fresh.length;
   return { ok: true, message: `${fresh.length}명을 등록했습니다.${skipped ? ` 이미 있는 ${skipped}명은 건드리지 않았습니다.` : ''}` };
 }

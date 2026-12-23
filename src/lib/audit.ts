@@ -39,7 +39,7 @@ const FIELD_LABEL: Record<string, string> = {
   regular: '정기 연차', monthly: '월차', carried: '이월', prior_used: '2026년에 쓴 월차', adjustment: '조정',
   risk: '위험도', reply: '사용 계획서', start_on: '시작일', due_on: '기한', done_on: '처리한 날',
   code: '코드', section: '구분', cycle: '주기', audience: '대상', field_minutes: '현장직 시간(분)', office_minutes: '사무직 시간(분)', plan_month: '하기로 한 달', is_active: '사용',
-  work_kind: '근무 구분', supervisor_on: '관리감독자 지정일', privacy: '개인정보 취급', pension: '퇴직연금 가입', exempt: '교육 대상에서 뺌',
+  work_kind: '근무 구분', supervisor_on: '관리감독자 지정일', env_on: '환경기술인 임명일', privacy: '개인정보 취급', pension: '퇴직연금 가입', exempt: '교육 대상에서 뺌',
   held_on: '교육한 날', starts_at: '시작 시각', ends_at: '끝난 시각', minutes: '교육 시간(분)', method: '교육 방법', place: '장소', instructor: '강사',
   content: '교육 내용', materials: '사용 자료', attendees: '참석자',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',

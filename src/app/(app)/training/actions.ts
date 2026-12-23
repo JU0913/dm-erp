@@ -16,7 +16,7 @@ const PATH = '/training/sessions';
 const TEXTS = { place: 100, instructor: 100, content: 2000, materials: 500, note: 500 } as const;
 const TEXT_LABEL: Record<keyof typeof TEXTS, string> = { place: '장소', instructor: '강사', content: '교육 내용', materials: '사용 자료', note: '메모' };
 const isAdmin = async () => (await requireUser()).role === 'admin';
-const refresh = () => { for (const path of ['/training', PATH, '/training/settings', '/tasks', '/']) revalidatePath(path); };
+const refresh = () => { for (const path of ['/training', '/training/plan', PATH, '/training/settings', '/tasks', '/']) revalidatePath(path); };
 const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 export async function saveSession(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -84,14 +84,16 @@ export async function saveTargets(_prev: ActionState, form: FormData): Promise<A
     if (!form.has(`kind:${p.id}`)) continue;
     const kind = String(form.get(`kind:${p.id}`));
     const supervisor_on = String(form.get(`supervisor:${p.id}`) ?? '') || null;
+    const env_on = String(form.get(`env:${p.id}`) ?? '') || null;
     const flag = (name: string) => form.get(`${name}:${p.id}`) === 'on';
-    const values = { work_kind: kind, supervisor_on, privacy: flag('privacy'), pension: flag('pension'), exempt: flag('exempt') };
+    const values = { work_kind: kind, supervisor_on, env_on, privacy: flag('privacy'), pension: flag('pension'), exempt: flag('exempt') };
     if (!kind) {
-      if (p.target || supervisor_on || values.privacy || values.pension || values.exempt) return fail(`${p.name} 님의 근무 구분을 골라 주세요.`);
+      if (p.target || supervisor_on || env_on) return fail(`${p.name} 님의 근무 구분을 골라 주세요.`);
       continue;
     }
     if (!WORK_KINDS.some((k) => k === kind)) return fail(SAVE_FAILED);
     if (supervisor_on && (!isDate(supervisor_on) || supervisor_on > todayInSeoul())) return fail(`${p.name} 님의 관리감독자 지정일을 확인해 주세요. 오늘보다 뒤일 수 없습니다.`);
+    if (env_on && (!isDate(env_on) || env_on > todayInSeoul())) return fail(`${p.name} 님의 환경기술인 임명일을 확인해 주세요. 오늘보다 뒤일 수 없습니다.`);
     const same = p.target && (Object.keys(values) as (keyof typeof values)[]).every((k) => p.target![k] === values[k]);
     if (!same) changes.push({ id: p.id, isNew: !p.target, values });
   }

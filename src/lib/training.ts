@@ -1,11 +1,12 @@
 // 교육관리 계산. 누가 언제까지 몇 시간을 받아야 하는지와, 할 일에 띄울 기한을 만든다.
 import { addDays, addMonths, formatDay } from '@/lib/dates';
 import type { DocInput } from '@/lib/doc-engine/types';
+import { WORK_KINDS } from '@/lib/employees';
 import { workday, type Risk, type Routine } from '@/lib/tasks';
 
 export const SECTIONS = ['정기교육', '법정의무교육', '신규교육', '특별교육'] as const;
 export const METHODS = ['집합교육', '온라인', '외부 위탁', '자료 배포'] as const;
-export const WORK_KINDS = ['현장직', '사무직', '대표'] as const;
+export { WORK_KINDS };
 export const HANDOUT = '자료 배포';
 /** 이 날부터 ERP로 관리한다. 그 전의 교육은 엑셀 통합관리 파일에 있다. */
 export const TRAINING_START = '2027-01-01';
@@ -13,11 +14,11 @@ const HIRE_START = '2026-12-23';
 export const MAX_SESSION_MINUTES = 600;
 
 export type Course = {
-  id: string; code: string; name: string; section: (typeof SECTIONS)[number]; cycle: 'half' | 'year' | 'anniversary' | 'hire' | 'event';
-  audience: 'worker' | 'supervisor' | 'all' | 'privacy' | 'pension' | 'hire' | 'any';
+  id: string; code: string; name: string; section: (typeof SECTIONS)[number]; cycle: 'half' | 'year' | 'anniversary' | 'hire' | 'event' | 'renew';
+  audience: 'worker' | 'supervisor' | 'all' | 'privacy' | 'pension' | 'hire' | 'any' | 'env';
   field_minutes: number; office_minutes: number; allow_handout: boolean; monthly: boolean; plan_month: number | null; risk: Risk; law: string; guide: string; is_active: boolean;
 };
-export type Target = { work_kind: (typeof WORK_KINDS)[number]; supervisor_on: string | null; privacy: boolean; pension: boolean; exempt: boolean };
+export type Target = { work_kind: (typeof WORK_KINDS)[number]; supervisor_on: string | null; env_on: string | null; privacy: boolean; pension: boolean; exempt: boolean };
 export type Person = { id: string; name: string; department: string; position: string; hired_on: string; left_on: string | null; target: Target | null };
 export type Attendee = { id: string; name: string; minutes: number };
 export type Session = {
@@ -29,7 +30,7 @@ type Period = { key: string; from: string; to: string };
 
 /** 구분을 아직 적지 않은 직원은 빠뜨리지 않도록 모든 교육의 대상으로 본다. 대표는 직위로 알아본다. */
 export const targetOf = (p: Person): Target =>
-  p.target ?? { work_kind: p.position.startsWith('대표') ? '대표' : '현장직', supervisor_on: null, privacy: true, pension: !p.position.startsWith('대표'), exempt: false };
+  p.target ?? { work_kind: p.position.startsWith('대표') ? '대표' : '현장직', supervisor_on: null, env_on: null, privacy: true, pension: !p.position.startsWith('대표'), exempt: false };
 
 export function isTarget(course: Course, person: Person): boolean {
   const t = targetOf(person);
@@ -37,6 +38,7 @@ export function isTarget(course: Course, person: Person): boolean {
   switch (course.audience) {
     case 'worker': return t.work_kind !== '대표' && !t.supervisor_on;
     case 'supervisor': return Boolean(t.supervisor_on);
+    case 'env': return Boolean(t.env_on);
     case 'privacy': return t.privacy;
     case 'pension': return t.pension;
     case 'hire': return t.work_kind !== '대표';
@@ -58,6 +60,14 @@ export function periodOf(course: Course, person: Person | null, on: string): Per
   if (addMonths(start, n * 12) > on) n -= 1;
   const from = addMonths(start, n * 12);
   return { key: from, from, to: addDays(addMonths(start, (n + 1) * 12), -1) };
+}
+
+/** 환경기술인 교육 기한. 임명된 날부터 1년 안에 받고, 받은 날부터 3년마다 다시 받는다. */
+export function renewal(course: Course, person: Person, sessions: Session[]): { last: string | null; due: string } {
+  const last = sessions.filter((s) => s.course_id === course.id && s.status === 'done' && s.attendees.some((a) => a.id === person.id)).map((s) => s.held_on).sort().at(-1) ?? null;
+  const first = addDays(addMonths(targetOf(person).env_on!, 12), -1);
+  const next = last && addDays(addMonths(last, 36), -1);
+  return { last, due: next && next > first ? next : first };
 }
 
 export type Progress = { person: Person; required: number; minutes: number; times: number; done: boolean };
@@ -91,6 +101,12 @@ export function yearGroups(course: Course, people: Person[], sessions: Session[]
     const rows = targets.filter((p) => p.hired_on >= HIRE_START && p.hired_on >= first && p.hired_on <= last).map((p) => progressOf(course, p, periodOf(course, p, last)!, sessions));
     return rows.length ? [{ period: { key: 'in', from: first, to: last }, label: `${year}년 입사자`, rows }] : [];
   }
+  if (course.cycle === 'renew') {
+    return targets.filter((p) => employedOn(p, now)).map((person) => {
+      const { last: held, due } = renewal(course, person, sessions);
+      return { period: { key: due, from: first, to: due }, label: `다음 기한 ${formatDay(due)}`, rows: [{ person, required: 0, minutes: 0, times: Number(Boolean(held)), done: Boolean(held) && due >= today }] };
+    });
+  }
   if (course.cycle === 'anniversary') {
     return targets.filter((p) => employedOn(p, now)).flatMap((p) => {
       const period = periodOf(course, p, now);
@@ -119,6 +135,8 @@ export const defaultMinutes = (course: Course, person: Person, session: number) 
 
 const LAG_DAYS = 60;
 const AHEAD_DAYS = 31;
+/** 정해진 날에만 열리는 외부 교육이라 여섯 달 전부터 신청하게 한다. */
+const RENEW_AHEAD_MONTHS = 6;
 const sessionHref = (course: Course) => `/training/sessions?new&course=${course.code}`;
 const names = (rows: Progress[]) => rows.map((r) => `${r.person.name}${r.required && r.minutes ? `(${hours(r.required - r.minutes)} 남음)` : ''}`).join(', ');
 
@@ -154,6 +172,16 @@ export function trainingRoutines({ courses, people, sessions, today, holidays }:
       }
       continue;
     }
+    if (course.cycle === 'renew') {
+      for (const p of targets.filter((x) => !x.left_on || x.left_on >= today)) {
+        const { last: held, due } = renewal(course, p, sessions);
+        make(course, {
+          key: `${due}:${p.id}`, title: `${course.name}(${held ? '보수' : '신규'}) · ${p.name}`, from: first(addMonths(due, -RENEW_AHEAD_MONTHS)), by: last(due), due,
+          guide: `${course.guide} ${held ? `마지막으로 받은 날은 ${formatDay(held)}입니다.` : '아직 받은 기록이 없습니다.'}`, within: [today, due],
+        });
+      }
+      continue;
+    }
     if (course.cycle === 'event') continue;
     const periods = new Map([addDays(today, -LAG_DAYS), base, addDays(today, AHEAD_DAYS)].map((on) => periodOf(course, null, on)!).filter((p) => p.from >= TRAINING_START).map((p) => [p.key, p]));
     for (const period of periods.values()) {
@@ -182,6 +210,63 @@ export function trainingRoutines({ courses, people, sessions, today, holidays }:
   }
   return list;
 }
+export type PlanItem = { month: number; course: Course; detail: string; when: string; state: '실시' | '예정' | '계획' | '늦음'; href: string };
+const kindMinutes = (c: Course) => {
+  const n = c.monthly ? 6 : 1;
+  return c.field_minutes === c.office_minutes ? (c.field_minutes ? hours(c.field_minutes / n) : '') : `현장직 ${hours(c.field_minutes / n)}, 사무직 ${hours(c.office_minutes / n)}`;
+};
+/** 한 해의 교육 일정. 한 교육과 예정한 교육은 그 달에, 남은 교육은 하기로 한 달이나 기한이 있는 달에 넣는다. */
+export function yearPlan({ courses, people, sessions, year, today }: { courses: Course[]; people: Person[]; sessions: Session[]; year: number; today: string }): PlanItem[] {
+  const list: PlanItem[] = [];
+  const inYear = (day: string) => day.startsWith(`${year}-`);
+  const month = (day: string) => Number(day.slice(5, 7));
+  for (const course of courses.filter((c) => c.is_active)) {
+    const mine = sessions.filter((s) => s.course_id === course.id && inYear(s.held_on));
+    for (const s of mine) list.push({ month: month(s.held_on), course, detail: `${s.attendees.length}명`, when: formatDay(s.held_on), state: s.status === 'done' ? '실시' : s.held_on < today ? '늦음' : '예정', href: `/training/sessions?id=${s.id}` });
+    const add = (m: number, detail: string, when: string, due: string) => list.push({ month: m, course, detail, when, state: due < today ? '늦음' : '계획', href: sessionHref(course) });
+    const targets = people.filter((p) => isTarget(course, p));
+    if (['privacy', 'pension', 'supervisor', 'env'].includes(course.audience) && !targets.length) continue;
+    const waiting = mine.some((s) => s.status === 'planned' && s.held_on >= today);
+    if (course.monthly) {
+      for (let m = 1; m <= 12; m += 1) {
+        const start = `${year}-${String(m).padStart(2, '0')}-01`;
+        const rows = groupRows(course, periodOf(course, null, start)!, targets, sessions, today);
+        if (mine.some((s) => month(s.held_on) === m) || !rows.some((r) => !r.done)) continue;
+        add(m, kindMinutes(course), `${m}월 중`, addDays(addMonths(start, 1), -1));
+      }
+    } else if (course.cycle === 'year') {
+      const rows = groupRows(course, periodOf(course, null, `${year}-01-01`)!, targets, sessions, today);
+      const left = rows.filter((r) => !r.done).length;
+      const m = course.plan_month ?? 12;
+      if (left && !waiting) add(m, [left < rows.length ? `${left}명 남음` : `${rows.length}명`, kindMinutes(course)].filter(Boolean).join(', '), `${m}월 중`, addDays(addMonths(`${year}-${String(m).padStart(2, '0')}-01`, 1), -1));
+    } else if (course.cycle !== 'event' && !waiting) {
+      for (const p of targets.filter((x) => !x.left_on || x.left_on >= today)) {
+        let due: string | null = null;
+        if (course.cycle === 'renew') due = renewal(course, p, sessions).due;
+        else if (course.cycle === 'hire') due = p.hired_on >= HIRE_START && !progressOf(course, p, periodOf(course, p, today)!, sessions).done ? p.hired_on : null;
+        else {
+          const period = periodOf(course, p, `${year}-01-01`) ?? periodOf(course, p, `${year}-12-31`);
+          due = period && !progressOf(course, p, period, sessions).done ? period.to : null;
+        }
+        if (due && inYear(due)) add(month(due), [p.name, kindMinutes(course)].filter(Boolean).join(', '), `${month(due)}월 ${Number(due.slice(8))}일까지`, due);
+      }
+    }
+  }
+  return list.sort((a, b) => a.month - b.month || courses.indexOf(a.course) - courses.indexOf(b.course) || a.when.localeCompare(b.when));
+}
+/** 대상을 아직 정하지 않아 일정에 넣지 못한 교육. */
+export const withoutTargets = (courses: Course[], people: Person[]) => courses.filter((c) => c.is_active && c.cycle !== 'event' && !people.some((p) => isTarget(c, p)));
+
+/** 연간 교육계획서에 채울 값. 예정일은 날짜를 정했을 때만 적고, 아니면 손으로 적게 '월 중'으로 둔다. */
+export function planInput(year: number, items: PlanItem[]): DocInput {
+  const used = [...new Set(items.map((i) => i.course))];
+  return {
+    year: `${year}년`,
+    plan: items.map((i) => ({ month: `${i.month}월`, course: i.course.name, detail: i.detail, day: i.when.replace(/^\d{4}년 /, ''), done: i.state === '실시' ? '실시' : null })),
+    basis: used.filter((c) => c.law).map((c) => `· ${c.name}: ${c.law}`).join('\n') || null,
+  };
+}
+
 /** 'training:safety:2027-01'에서 교육 코드를 꺼낸다. */
 export const trainingCode = (key: string) => key.match(/^training:([a-z_]{1,30}):/)?.[1];
 

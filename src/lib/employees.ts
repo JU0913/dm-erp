@@ -38,7 +38,10 @@ export const PAY_FIELDS: FieldDef[] = [
   { key: 'other_allowance', label: '기타수당(원)', type: 'number' },
   { key: 'note', label: '메모', max: 200, hint: '예: 식대 포함, 연봉 조정' },
 ];
-const FIELDS = [...BASIC_FIELDS, ...PRIVATE_FIELDS];
+export const WORK_KINDS = ['현장직', '사무직', '대표'] as const;
+/** 교육 시간을 정하는 구분. 직원 표가 아니라 training_targets에 저장한다. */
+export const WORK_FIELD: FieldDef = { key: 'work_kind', label: '근무 구분', type: 'select', options: [...WORK_KINDS] };
+const FIELDS = [...BASIC_FIELDS, WORK_FIELD, ...PRIVATE_FIELDS];
 
 export const RESIDENT_NO_ERROR = '주민등록번호로 보이는 값이 있습니다. 이 시스템에는 저장하지 않으니 지워 주세요.';
 
@@ -46,13 +49,14 @@ type Row = Record<string, string | null>;
 
 /** 직원 한 명의 값을 확인한다. 화면 입력과 엑셀이 같은 기준을 쓴다. */
 export function checkEmployee(row: Row): string | undefined {
-  for (const { key, label, type, required, max } of FIELDS) {
+  for (const { key, label, type, required, max, options } of FIELDS) {
     const value = row[key];
     if (!value) {
       if (required) return `${label}을(를) 입력해 주세요.`;
       continue;
     }
     if (type === 'date' && !isDate(value)) return `${label} 날짜를 확인해 주세요. (예: 2026-01-31)`;
+    if (options && !options.includes(value)) return `${label}은(는) ${options.join(', ')} 중 하나로 적어 주세요.`;
     if (max && value.length > max) return `${label}은(는) ${max}자까지 쓸 수 있습니다.`;
     if (hasResidentNo(value)) return `${label}: ${RESIDENT_NO_ERROR}`;
   }
@@ -77,7 +81,7 @@ export function readSheetRows(sheet: unknown[][]): { rows: Row[]; errors: string
   const header = (sheet[0] ?? []).map((h) => String(h ?? '').replace(/\s/g, ''));
   const forbidden = header.find((h) => /주민|급여|계좌/.test(h));
   if (forbidden) return { rows: [], errors: [`'${forbidden}' 열은 엑셀로 받지 않습니다. 열을 지우고 다시 올려 주세요.`] };
-  const columns = FIELDS.map((f) => ({ ...f, at: header.indexOf(f.label) }));
+  const columns = FIELDS.map((f) => ({ ...f, at: header.indexOf(f.label.replace(/\s/g, '')) }));
   const missing = columns.filter((c) => c.required && c.at < 0);
   if (missing.length) return { rows: [], errors: [`첫 줄에 ${missing.map((c) => c.label).join(', ')} 제목이 필요합니다. 양식을 내려받아 써 주세요.`] };
 

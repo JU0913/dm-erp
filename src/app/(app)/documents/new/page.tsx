@@ -12,21 +12,22 @@ import { createClient } from '@/lib/supabase/server';
 import { readLeaveForm } from '@/lib/leave-data';
 import { readNoticeInput } from '@/lib/task-data';
 import { sessionKey } from '@/lib/training';
-import { readTrainingLog } from '@/lib/training-data';
+import { readTrainingLog, readTrainingPlan } from '@/lib/training-data';
 import { DocumentEditor } from '../editor';
 
 export const metadata: Metadata = { title: '문서 작성 | 디엠 ERP' };
-type Params = Promise<{ template?: string; task?: string; leave?: string; training?: string }>;
+type Params = Promise<{ template?: string; task?: string; leave?: string; training?: string; plan?: string }>;
 
 async function NewDocument({ searchParams }: { searchParams: Params }) {
   const user = await requireUser();
-  const { template, task, leave, training } = await searchParams;
+  const { template, task, leave, training, plan } = await searchParams;
   const supabase = await createClient();
   const notice = user.role === 'admin' && task ? parseNoticeKey(task) : undefined;
   const form = user.role === 'admin' && leave ? parseLeaveForm(leave) : undefined;
   const log = user.role === 'admin' && training && /^[0-9a-f-]{36}$/.test(training) ? await readTrainingLog(supabase, training) : undefined;
   if (training && !log) notFound();
-  const key = log ? 'training_log' : notice ? noticeTemplate(notice) : form ? form.template : template;
+  const planYear = user.role === 'admin' && plan && /^20[2-9]\d$/.test(plan) && plan >= '2027' ? Number(plan) : undefined;
+  const key = log ? 'training_log' : planYear ? 'training_plan' : notice ? noticeTemplate(notice) : form ? form.template : template;
 
   if (!key) {
     const { data, error } = await supabase.from('document_templates').select('id, key, name, category, admin_only').eq('is_active', true).is('deleted_at', null).order('sort');
@@ -60,6 +61,7 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
   const filled = notice && task ? await readNoticeInput(supabase, task, today) : undefined;
   if (notice && !filled) notFound();
   const prepared = form && await readLeaveForm(supabase, form, today);
+  const yearly = planYear ? await readTrainingPlan(supabase, planYear, today) : undefined;
   const input: DocInput = Object.fromEntries(version.fields_schema.map((f) => [
     f.key, f.type === 'rows' ? [Object.fromEntries((f.columns ?? []).map((c) => [c.key, c.default ?? null]))] : f.default ?? null,
   ]));
@@ -78,9 +80,10 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
         </ul>
       )}
       {log && <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">교육 기록으로 미리 채웠습니다. 여기서 고친 내용은 교육 기록에 반영되지 않으니, 틀린 곳은 교육 기록에서 고치세요.</p>}
-      <DocumentEditor key={task ?? leave ?? training ?? key} sourceKey={log ? sessionKey(training!) : filled ? task : form?.month ? `confirm:${leave}` : undefined} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
+      {yearly && <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">연간 일정표로 미리 채웠습니다. 교육할 날을 정했으면 예정일을 고치세요. 결재 칸은 비워 두었습니다.</p>}
+      <DocumentEditor key={task ?? leave ?? training ?? plan ?? key} sourceKey={log ? sessionKey(training!) : filled ? task : form?.month ? `confirm:${leave}` : undefined} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
-        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input, ...log } }} />
+        initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input, ...log, ...yearly } }} />
     </>
   );
 }

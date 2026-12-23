@@ -7,7 +7,7 @@ import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { pickEffective, todayInSeoul, versionState } from '@/lib/effective';
 import {
-  BASIC_FIELDS, PAY_FIELDS, PAYROLL_FIELDS, PRIVATE_FIELDS, type Employee, type EmployeePay, type EmployeePayroll, type EmployeePrivate,
+  BASIC_FIELDS, PAY_FIELDS, PAYROLL_FIELDS, PRIVATE_FIELDS, WORK_FIELD, type Employee, type EmployeePay, type EmployeePayroll, type EmployeePrivate,
 } from '@/lib/employees';
 import { createClient } from '@/lib/supabase/server';
 import { addPay, cancelPay, deleteEmployee, importEmployees, saveEmployee, savePayroll } from './actions';
@@ -19,8 +19,9 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 
 async function EmployeeForm({ employee }: { employee?: Employee }) {
   const supabase = await createClient();
-  const [secret, users, sites] = await Promise.all([
+  const [secret, target, users, sites] = await Promise.all([
     employee ? supabase.from('employee_private').select('birth, address, phone, note').eq('id', employee.id).maybeSingle() : { data: null },
+    employee ? supabase.from('training_targets').select('work_kind').eq('id', employee.id).maybeSingle() : { data: null },
     supabase.from('profiles').select('id, email, display_name').is('deleted_at', null).order('email'),
     supabase.from('sites').select('id, name, status').is('deleted_at', null).order('sort'),
   ]);
@@ -31,6 +32,8 @@ async function EmployeeForm({ employee }: { employee?: Employee }) {
       <SaveForm action={saveEmployee} submitLabel="저장">
         {employee && <input type="hidden" name="id" value={employee.id} />}
         <Fields fields={BASIC_FIELDS} values={{ ...employee }} />
+        <Fields fields={[{ ...WORK_FIELD, required: Boolean(target.data) }]} values={{ ...target.data }} />
+        <p className="text-sm text-stone-500">근무 구분은 교육 대상·기준에 자동으로 들어갑니다. 안전보건교육 시간이 현장직과 사무직이 다릅니다.</p>
         <label className="block space-y-1.5 text-sm font-medium"><span>근무 사업장</span>
           <select name="site_id" defaultValue={site ?? ''} className={input}>
             <option value="">정하지 않음</option>{sites.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -123,13 +126,16 @@ async function Detail({ employee, isAdmin, mode }: { employee: Employee; isAdmin
   if (!isAdmin) return <><h2 className="mb-3 text-lg font-bold">{employee.name}</h2><Details fields={BASIC_FIELDS.slice(1)} values={employee} /></>;
   if (mode === 'pay' || mode === 'payroll') return <><h2 className="mb-4 text-lg font-bold">{employee.name}</h2><Payroll employee={employee} mode={mode} /></>;
   const supabase = await createClient();
-  const { data } = await supabase.from('employee_private').select('birth, address, phone, note').eq('id', employee.id).maybeSingle();
+  const [{ data }, { data: target }] = await Promise.all([
+    supabase.from('employee_private').select('birth, address, phone, note').eq('id', employee.id).maybeSingle(),
+    supabase.from('training_targets').select('work_kind').eq('id', employee.id).maybeSingle(),
+  ]);
   const secret: EmployeePrivate | null = data;
   return (
     <div className="space-y-6">
       <div>
         <h2 className="mb-3 text-lg font-bold">{employee.name}</h2>
-        <Details fields={[...BASIC_FIELDS.slice(1), ...PRIVATE_FIELDS]} values={{ ...employee, ...secret }} />
+        <Details fields={[...BASIC_FIELDS.slice(1), WORK_FIELD, ...PRIVATE_FIELDS]} values={{ ...employee, ...target, ...secret }} />
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href={`${PATH}?id=${employee.id}&mode=edit`} className={secondaryButton}>수정</Link>
           <ConfirmButton action={deleteEmployee} id={employee.id} label="명단에서 삭제" question={`${employee.name} 님을 명단에서 삭제할까요? 퇴직한 직원은 삭제하지 말고 퇴직일을 입력하세요.`} />
@@ -164,6 +170,7 @@ async function Employees({ searchParams }: { searchParams: Params }) {
         <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-stone-700">
           <li>양식을 내려받아 두 번째 줄부터 한 줄에 한 명씩 적습니다.</li>
           <li>이름과 입사일은 꼭 적습니다. 나머지는 나중에 채워도 됩니다.</li>
+          <li>근무 구분은 현장직, 사무직, 대표 중 하나로 적습니다. 교육 대상·기준에 자동으로 들어갑니다.</li>
           <li>주민등록번호, 급여, 계좌는 적지 않습니다.</li>
         </ol>
         <a href={`${PATH}/template`} className={`mb-5 ${secondaryButton}`}>양식 내려받기</a>
