@@ -7,8 +7,8 @@ import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { targetOf, WORK_KINDS, type Course, type Person } from '@/lib/training';
-import { readCourses, readPeople } from '@/lib/training-data';
-import { saveCourse, saveTargets } from '../actions';
+import { readCleanYears, readCourses, readPeople } from '@/lib/training-data';
+import { saveCleanYear, saveCourse, saveTargets } from '../actions';
 
 export const metadata: Metadata = { title: '교육 대상·기준 | 디엠 ERP' };
 const FLAGS = [['privacy', '개인정보 취급'], ['pension', '퇴직연금 가입'], ['exempt', '교육에서 뺌']] as const;
@@ -63,7 +63,8 @@ async function Settings() {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
   const supabase = await createClient();
   const today = todayInSeoul();
-  const [courses, all] = await Promise.all([readCourses(supabase), readPeople(supabase)]);
+  const [courses, all, clean] = await Promise.all([readCourses(supabase), readPeople(supabase), readCleanYears(supabase)]);
+  const thisYear = Number(today.slice(0, 4));
   const people = all.filter((p) => !p.left_on || p.left_on >= today);
   return (
     <div className="mx-auto max-w-6xl">
@@ -84,10 +85,32 @@ async function Settings() {
             </SaveForm>
           )}
         </section>
+        <div className="space-y-6">
+        <section className={card}>
+          <h2 className="font-semibold">산재가 없었던 해의 시간 감면</h2>
+          <p className="mb-2 mt-1 text-sm text-stone-600">전년도에 산재가 <strong>한 건도 없었을 때만</strong> 그해의 정기 안전보건교육(근로자, 관리감독자)을 절반까지 줄일 수 있습니다. 안전보건공단 누리집에서 산업재해율 확인서를 먼저 받으세요.</p>
+          <div className="divide-y divide-stone-100">
+            {[thisYear, thisYear + 1].map((year) => (
+              <details key={year} className="py-1">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm"><span className="font-medium">{year}년 교육</span><span className="text-stone-500">{clean.includes(year) ? '절반으로 줄임' : '원래 시간'}</span></summary>
+                <div className="pb-3">
+                  <SaveForm action={saveCleanYear} submitLabel="저장">
+                    <input type="hidden" name="year" value={year} />
+                    <div>
+                      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="no_accident" defaultChecked={clean.includes(year)} className="size-5 shrink-0 accent-orange-600" />{year - 1}년 1월부터 12월까지 산재가 한 건도 없었습니다</label>
+                      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="certificate" defaultChecked={clean.includes(year)} className="size-5 shrink-0 accent-orange-600" />산업재해율 확인서를 받아 보관했습니다</label>
+                    </div>
+                  </SaveForm>
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
         <section className={card}>
           <h2 className="mb-2 font-semibold">교육 종류 {courses.length}개</h2>
           <div className="divide-y divide-stone-100">{courses.map((c) => <CourseRow key={c.id} course={c} />)}</div>
         </section>
+        </div>
       </div>
     </div>
   );

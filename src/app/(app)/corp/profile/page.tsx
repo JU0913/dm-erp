@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Details, EffectiveDateField, Fields } from '@/components/ui/fields';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
+import { Rules } from '@/components/ui/rules';
 import { listBox, ListLink, Loading, SplitView, type SearchParams } from '@/components/ui/split-view';
 import { card, primaryButton } from '@/components/ui/styles';
+import { PAGE_RULES } from '@/config/rules';
 import { requireUser } from '@/lib/auth';
 import { COMPANY_FIELDS, type CompanyProfile } from '@/lib/company';
 import { pickEffective, todayInSeoul, versionState } from '@/lib/effective';
@@ -57,6 +59,7 @@ async function Profile({ searchParams }: { searchParams: SearchParams }) {
       detail={detail}
       list={
         <>
+          <Rules rules={PAGE_RULES.corp} />
           <section className={card}>
             <h2 className="mb-2 font-semibold">현재 유효한 정보</h2>
             {missing.length > 0 && (

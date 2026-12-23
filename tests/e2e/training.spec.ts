@@ -38,17 +38,24 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
   await expect(page.getByRole('heading', { name: '2027년 1월 안전보건교육 하기' })).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/t2.png' });
   await page.getByRole('link', { name: '교육 기록하기' }).click();
+  await expect(page.getByLabel('교육한 날')).toHaveValue(''); // 1월 일정이므로 오늘 날짜를 넣지 않는다
   await page.getByLabel('교육한 날').fill('2027-01-08');
   await expect(page.getByLabel('진행 상태')).toHaveValue('planned');
   await page.getByLabel('시작').fill('16:00');
   await page.getByLabel('끝', { exact: true }).fill('18:00');
-  await expect(page.getByLabel('시간(분)', { exact: true })).toHaveValue('120');
+  await expect(page.getByLabel(/^현장직 시간/)).toHaveValue('120');
   await page.getByRole('button', { name: '모두 빼기' }).click();
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.getByText('참석한 사람을 한 명 이상')).toBeVisible();
   for (const name of [FIELD, OFFICE]) await page.getByRole('checkbox', { name }).check();
   await expect(page.getByLabel(`${FIELD} 받은 시간(분)`)).toHaveValue('120');
   await expect(page.getByLabel(`${OFFICE} 받은 시간(분)`)).toHaveValue('60');
+  // 전체 시간을 바꾸면 참석자 시간도 함께 바뀐다.
+  await page.getByLabel(`${FIELD} 받은 시간(분)`).fill('30');
+  await page.getByLabel('끝', { exact: true }).fill('20:00');
+  await expect(page.getByLabel(`${FIELD} 받은 시간(분)`)).toHaveValue('240');
+  await page.getByLabel(/^사무직 시간/).fill('90');
+  await expect(page.getByLabel(`${OFFICE} 받은 시간(분)`)).toHaveValue('90');
   await page.getByLabel('교육 내용').fill('리프트 안전 점검, 보호구 착용');
   await page.getByLabel('교육 방법').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/screens/t3.png' });
@@ -139,6 +146,35 @@ test('연간 일정표를 보고 교육계획서를 만든다', async ({ page })
   await page.goto('/training/plan?y=2027');
   const december = page.getByRole('region', { name: '12월', exact: true });
   await expect(december.getByRole('link', { name: new RegExp(NAME) })).toContainText('12월 2일까지');
+  // 일정에서 정한 내용이 교육 기록과 교육일지에 그대로 들어간다.
+  await page.getByRole('region', { name: '11월', exact: true }).getByRole('link', { name: /안전보건교육/ }).click();
+  await page.getByLabel('교육할 날').fill('2027-11-12');
+  await page.getByLabel('시작').fill('13:00');
+  await page.getByLabel('끝', { exact: true }).fill('17:00');
+  await page.getByLabel('장소', { exact: true }).fill('가상 회의실');
+  await page.getByLabel('강사(성명·직위)').fill('가상강사 과장');
+  await page.getByLabel('교육 내용').fill('가상 화재 예방');
+  await page.getByLabel(/12월까지 남은 달에도/).check();
+  await page.screenshot({ path: 'test-results/screens/s1.png', fullPage: true });
+  await page.getByRole('button', { name: '일정 저장' }).click();
+  await expect(page.getByText('11월부터 12월까지 저장했습니다')).toBeVisible();
+  await expect(page.getByRole('region', { name: '11월', exact: true })).toContainText('현장직 4시간, 사무직 2시간');
+  await expect(december).toContainText('현장직 4시간, 사무직 2시간');
+  await page.goto('/documents/new?template=training_log');
+  await expect(page.getByRole('heading', { name: '어떤 교육의 일지를 만들까요?' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/s2.png', fullPage: true });
+  await page.goto('/training/plan?y=2027');
+  await page.getByRole('region', { name: '11월', exact: true }).getByRole('link', { name: /안전보건교육/ }).click();
+  await page.getByRole('link', { name: '교육 기록·서명부 만들기' }).click();
+  for (const [name, value] of [['교육한 날', '2027-11-12'], ['시작', '13:00'], ['장소', '가상 회의실'], ['강사(성명·직위)', '가상강사 과장'], ['교육 내용', '가상 화재 예방']]) await expect(page.getByLabel(name, { exact: name === '장소' }).filter({ visible: true })).toHaveValue(value);
+  await expect(page.getByLabel(`${NAME} 받은 시간(분)`)).toHaveValue('120');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('link', { name: '교육일지·서명부 만들기' }).click();
+  await expect(page.locator('iframe:visible').contentFrame().getByText('가상 화재 예방')).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: '삭제' }).click();
+  await expect(page).toHaveURL(/\/training\/sessions$/);
+  await page.goto('/training/plan?y=2027');
   await expect(page.getByRole('region', { name: '6월', exact: true })).toContainText('성희롱 예방교육');
   await page.screenshot({ path: 'test-results/screens/p2.png', fullPage: true });
   await page.getByRole('link', { name: '연간 교육계획서 만들기' }).click();
@@ -150,4 +186,35 @@ test('연간 일정표를 보고 교육계획서를 만든다', async ({ page })
   await page.goto('/training/plan?y=2027');
   await expect(december).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test('무재해 감면은 확인서가 있어야 켤 수 있고, 관리감독자 교육의 수칙이 보인다', async ({ page }) => {
+  await login(page, 'admin@example.test');
+  await page.goto('/training/settings');
+  const year = new Date(Date.now() + 9 * 3_600_000).getUTCFullYear() + 1;
+  await page.getByText(`${year}년 교육`, { exact: true }).click();
+  const none = page.getByLabel(new RegExp(`${year - 1}년 1월부터 12월까지 산재가`));
+  const form = page.locator('form').filter({ has: none });
+  const save = form.getByRole('button', { name: '저장' });
+  await none.check();
+  await save.click();
+  await expect(page.getByText('확인서를 받은 뒤에 켤 수 있습니다')).toBeVisible();
+  await form.getByLabel('산업재해율 확인서를 받아 보관했습니다').check();
+  await save.click();
+  await expect(page.getByText(`${year}년 정기 안전보건교육 시간을 절반으로 줄였습니다`)).toBeVisible();
+  await page.goto(`/training?y=${year}&id=supervisor`);
+  await expect(page.getByText('해마다 8시간 (전년도 무재해로 절반)')).toBeVisible();
+  await expect(page.getByText('전부 온라인으로 들을 수 없습니다')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/r1.png', fullPage: true });
+  await page.goto('/training/settings');
+  await page.getByText(`${year}년 교육`, { exact: true }).click();
+  await none.uncheck();
+  await save.click();
+  await expect(page.getByText(`${year}년은 원래 시간대로 셉니다`)).toBeVisible();
+  for (const [path, text] of [['/hr/employees', '지켜야 할 점 6가지'], ['/hr/leave?y=2027&m=1', '지켜야 할 점 5가지'], ['/corp/profile', '지켜야 할 점 4가지']]) {
+    await page.goto(path);
+    await page.getByText(text).click();
+    await expect(page.getByText('확인. 법은 바뀔 수 있으니')).toBeVisible();
+  }
+  await page.screenshot({ path: 'test-results/screens/r2.png' });
 });

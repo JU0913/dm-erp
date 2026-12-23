@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { checkSession, countedIn, defaultMinutes, isTarget, keySession, logInput, periodOf, progressOf, trainingCode, trainingRoutines, planInput, renewal, yearGroups, yearPlan, type Course, type Person, type Session, type Target } from '@/lib/training';
+import { TRAINING_RULES } from '@/config/rules';
+import { checkPlan, checkSession, countedIn, halfTotals, isTarget, officeMinutes, sessionMinutes, keySession, logInput, periodOf, progressOf, trainingCode, trainingRoutines, planInput, renewal, yearGroups, yearPlan, type Course, type Person, type Plan, type Session, type Target } from '@/lib/training';
 
 const course = (c: Partial<Course>): Course => ({
   id: c.code ?? 'safety', code: 'safety', name: '정기교육', section: '정기교육', cycle: 'half', audience: 'worker', field_minutes: 720, office_minutes: 360,
-  allow_handout: false, monthly: true, plan_month: null, risk: '높음', law: '', guide: '안내.', is_active: true, ...c,
+  allow_handout: false, monthly: true, plan_month: null, risk: '높음', law: '', guide: '안내.', is_active: true, online_percent: 100, ...c,
 });
 const safety = course({});
 const yearly = course({ code: 'disability', id: 'disability', name: '장애인 교육', cycle: 'year', audience: 'all', field_minutes: 60, office_minutes: 60, allow_handout: true, monthly: false, plan_month: 6 });
@@ -43,6 +44,20 @@ describe('이수', () => {
     const sessions = [...[1, 2, 3].map((m) => session(`2027-0${m}-05`, 120, ['현', '사'])), session('2027-07-02', 120, ['현', '사']), session('2027-04-05', 120, ['현'], { status: 'planned' })];
     expect(progressOf(safety, field, h1, sessions)).toMatchObject({ minutes: 360, done: false });
     expect(progressOf(safety, office, h1, sessions)).toMatchObject({ minutes: 360, done: true });
+  });
+  it('전년도 무재해면 그해만 절반이고, 녹화 강의는 한도까지만 센다', () => {
+    const limited = { ...supervisor, online_percent: 50, halved: [2027] };
+    const at = (day: string) => periodOf(limited, boss, day)!;
+    const take = (day: string, method: Session['method']) => session(day, 480, ['감'], { course_id: 'supervisor', method });
+    expect(progressOf(limited, boss, at('2027-05-01'), [])).toMatchObject({ required: 480 });
+    expect(progressOf(limited, boss, at('2028-05-01'), [])).toMatchObject({ required: 960 });
+    const online = [take('2028-05-01', '온라인'), take('2028-05-02', '온라인')];
+    expect(progressOf(limited, boss, at('2028-05-01'), online)).toMatchObject({ minutes: 480, over: 480, done: false });
+    expect(progressOf(limited, boss, at('2028-05-01'), [online[0], take('2028-05-03', '실시간 화상')])).toMatchObject({ minutes: 960, done: true });
+    const half = { ...safety, halved: [2027] };
+    expect(progressOf(half, field, periodOf(half, null, '2027-01-01')!, [])).toMatchObject({ required: 360 });
+    expect(yearPlan({ courses: [half], people: [field, office], sessions: [], year: 2027, today: '2026-12-23' })[0].detail).toBe('현장직 1시간, 사무직 30분');
+    expect(yearPlan({ courses: [limited], people: [boss], sessions: [], year: 2027, today: '2026-12-23' })[0].detail).toBe('가상감, 16시간'); // 2026년에 시작한 기간
   });
   it('한 날이 들어 있는 해와 반기로 센다', () => {
     expect([countedIn(safety, '2026-12-23'), countedIn(safety, '2027-01-08'), countedIn(yearly, '2027-01-08'), countedIn(hire, '2027-01-08')]).toEqual(['2026년 하반기', '2027년 상반기', '2027년', '2027년']);
@@ -115,8 +130,10 @@ describe('기록 확인', () => {
     expect(check({ method: '자료 배포', starts_at: null, ends_at: null, minutes: 0 }, yearly)).toBeUndefined();
   });
   it('매달 하는 교육은 사무직 1시간, 현장직 2시간으로 채운다', () => {
-    expect([field, office].map((p) => defaultMinutes(safety, p, 120))).toEqual([120, 60]);
-    expect(defaultMinutes(yearly, office, 60)).toBe(60);
+    expect(sessionMinutes(safety)).toEqual({ field: 120, office: 60 });
+    expect(sessionMinutes(yearly)).toEqual({ field: 60, office: 60 });
+    expect(sessionMinutes(supervisor).field).toBe(480); // 16시간은 하루에 못 하므로 하루치
+    expect([officeMinutes(safety, 240), officeMinutes(yearly, 90)]).toEqual([120, 90]);
   });
   it('교육일지에 미참석자를 적고, 예정이면 비워 둔다', () => {
     const people = [field, office];
@@ -151,4 +168,40 @@ describe('환경기술인과 연간 일정', () => {
     expect(later.slice(0, 4).map((i) => i.state)).toEqual(['실시', '늦음', '예정', '계획']);
     expect(planInput(2027, before)).toMatchObject({ year: '2027년', plan: expect.arrayContaining([expect.objectContaining({ month: '6월', course: '장애인 교육', done: null })]) });
   });
+});
+
+describe('일정에서 미리 정한 내용', () => {
+  const plan = (p: Partial<Plan>): Plan => ({
+    course_id: 'safety', slot: '2027-01', held_on: null, starts_at: null, ends_at: null, field_minutes: null, office_minutes: null, method: null, place: '', instructor: '', content: '', materials: '', skipped: false, ...p,
+  });
+  const data = (plans: Plan[]) => ({ courses: [safety], people: [field, office], sessions: [], plans, today: '2026-12-23' });
+  it('정한 시간과 날이 일정표, 반기 합계, 할 일에 들어간다', () => {
+    const plans = [plan({ held_on: '2027-01-15', starts_at: '14:00:00', ends_at: '18:00:00', field_minutes: 240, office_minutes: 120 }), plan({ slot: '2027-02', skipped: true })];
+    const items = yearPlan({ ...data(plans), year: 2027 });
+    expect(items.slice(0, 3).map((i) => [i.detail, i.when, i.state])).toEqual([
+      ['현장직 4시간, 사무직 2시간', '2027년 1월 15일(금) 14:00~18:00', '계획'], ['현장직 2시간, 사무직 1시간', '이 달은 하지 않음', '안 함'], ['현장직 2시간, 사무직 1시간', '3월 중', '계획'],
+    ]);
+    expect(halfTotals(safety, items, [field, office])).toEqual([{ label: '상반기', field: 720, office: 360, short: false }, { label: '하반기', field: 720, office: 360, short: false }]);
+    expect(halfTotals(safety, yearPlan({ ...data([plan({ slot: '2027-02', skipped: true })]), year: 2027 }), [field, office])[0]).toMatchObject({ field: 600, short: true });
+    const tasks = trainingRoutines({ ...data(plans), holidays: new Set() });
+    expect(tasks.map((t) => [t.key, t.by])).toEqual([['training:safety:2027-H1', '2027-06-30'], ['training:safety:2027-01', '2027-01-15']]);
+    expect(tasks[1].href).toBe('/training/sessions?new&course=safety&slot=2027-01');
+  });
+  it('현장직 시간만 정하면 사무직은 비율대로 채운다', () => {
+    expect(sessionMinutes(safety, plan({ field_minutes: 180 }))).toEqual({ field: 180, office: 90 });
+  });
+  it('다른 달, 기한 뒤, 시각보다 긴 시간을 막는다', () => {
+    expect(checkPlan(plan({}), safety)).toBeUndefined();
+    expect(checkPlan(plan({ held_on: '2027-02-01' }), safety)).toContain('1월 일정');
+    expect(checkPlan(plan({ slot: '2027', held_on: '2028-01-01' }), yearly)).toContain('2027년 안');
+    expect(checkPlan(plan({ slot: '2027-03-01:x', held_on: '2027-03-02' }), supervisor)).toContain('기한');
+    expect(checkPlan(plan({ starts_at: '16:00' }), safety)).toContain('함께');
+    expect(checkPlan(plan({ starts_at: '16:00', ends_at: '18:00', field_minutes: 121 }), safety)).toContain('깁니다');
+    expect(checkPlan(plan({ method: '자료 배포' }), safety)).toContain('인정되지 않습니다');
+  });
+});
+
+it('지켜야 할 점은 실제 교육에만 붙고 비어 있지 않다', () => {
+  const codes = ['safety', 'supervisor', 'harassment', 'disability', 'pension', 'privacy', 'bullying', 'env', 'hire', 'task_change', 'special', 'msds'];
+  for (const [code, rules] of Object.entries(TRAINING_RULES)) { expect(codes).toContain(code); expect(rules.length).toBeGreaterThan(0); }
 });

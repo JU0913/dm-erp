@@ -9,14 +9,15 @@ import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { createClient } from '@/lib/supabase/server';
-import { checkSession, HANDOUT, METHODS, WORK_KINDS, type SessionInput } from '@/lib/training';
-import { readCourses, readPeople, readSession } from '@/lib/training-data';
+import { checkPlan, checkSession, HANDOUT, isSlot, planOf, TRAINING_START, type Plan, METHODS, WORK_KINDS, type SessionInput } from '@/lib/training';
+import { readCourses, readPeople, readPlans, readSession } from '@/lib/training-data';
 
 const PATH = '/training/sessions';
+const PLAN_PATH = '/training/plan';
 const TEXTS = { place: 100, instructor: 100, content: 2000, materials: 500, note: 500 } as const;
 const TEXT_LABEL: Record<keyof typeof TEXTS, string> = { place: '장소', instructor: '강사', content: '교육 내용', materials: '사용 자료', note: '메모' };
 const isAdmin = async () => (await requireUser()).role === 'admin';
-const refresh = () => { for (const path of ['/training', '/training/plan', PATH, '/training/settings', '/tasks', '/']) revalidatePath(path); };
+const refresh = () => { for (const path of ['/training', PLAN_PATH, PATH, '/training/settings', '/tasks', '/']) revalidatePath(path); };
 const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 export async function saveSession(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -65,6 +66,51 @@ export async function saveSession(_prev: ActionState, form: FormData): Promise<A
   redirect(`${PATH}?id=${data[0].id}`);
 }
 
+/** 연간 일정의 날짜·시간·장소 등을 정한다. rest를 고르면 그 해의 남은 달에도 시간과 장소, 강사를 함께 넣는다. */
+export async function savePlan(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await isAdmin())) return fail(NO_PERMISSION);
+  const text = (key: string) => String(form.get(key) ?? '').trim();
+  const supabase = await createClient();
+  const [courses, plans] = await Promise.all([readCourses(supabase), readPlans(supabase)]);
+  const course = courses.find((c) => c.id === text('course_id'));
+  const slot = text('slot');
+  if (!course || !isSlot(slot) || slot < TRAINING_START.slice(0, 4)) return fail(SAVE_FAILED);
+  const method = METHODS.find((m) => m === text('method')) ?? null;
+  const handout = method === HANDOUT;
+  const held_on = text('held_on') || null;
+  if (held_on && !isDate(held_on)) return fail('교육할 날을 확인해 주세요.');
+  const minutes: Record<string, number | null> = {};
+  for (const key of ['field_minutes', 'office_minutes']) {
+    const n = Number(text(key));
+    minutes[key] = handout || !text(key) ? null : n;
+    if (minutes[key] !== null && (!Number.isInteger(n) || n < 1 || n > 600)) return fail('교육 시간은 1분부터 600분(10시간)까지 적을 수 있습니다. 더 길면 여러 날로 나눠 주세요.');
+  }
+  for (const key of ['place', 'instructor', 'content', 'materials'] as const) {
+    if (text(key).length > TEXTS[key]) return fail(`${TEXT_LABEL[key]}은(는) ${TEXTS[key]}자까지 쓸 수 있습니다.`);
+    if (hasResidentNo(text(key))) return fail(`${TEXT_LABEL[key]}: ${RESIDENT_NO_ERROR}`);
+  }
+  for (const key of ['starts_at', 'ends_at']) if (text(key) && !isTime(text(key))) return fail('시각을 확인해 주세요.');
+  const common = {
+    starts_at: handout ? null : text('starts_at') || null, ends_at: handout ? null : text('ends_at') || null, field_minutes: minutes.field_minutes, office_minutes: minutes.office_minutes,
+    method, place: text('place'), instructor: text('instructor'),
+  };
+  const plan: Plan = { course_id: course.id, slot, held_on, ...common, content: text('content'), materials: text('materials'), skipped: course.monthly && form.get('skipped') === 'on' };
+  const error = checkPlan(plan, course);
+  if (error) return fail(error);
+  const rows = [plan];
+  if (course.monthly && !plan.skipped && form.get('rest') === 'on') {
+    for (let m = Number(slot.slice(5)) + 1; m <= 12; m += 1) {
+      const next = `${slot.slice(0, 4)}-${String(m).padStart(2, '0')}`;
+      const old = planOf(plans, course.id, next);
+      rows.push({ course_id: course.id, slot: next, held_on: old?.held_on ?? null, ...common, content: old?.content ?? '', materials: old?.materials ?? '', skipped: old?.skipped ?? false });
+    }
+  }
+  const { error: failed } = await supabase.rpc('save_training_plans', { rows });
+  if (failed) return fail(SAVE_FAILED);
+  refresh();
+  return { ok: true, message: rows.length > 1 ? `${Number(slot.slice(5))}월부터 12월까지 저장했습니다.` : '저장했습니다.' };
+}
+
 export async function deleteSession(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
   const supabase = await createClient();
@@ -105,6 +151,21 @@ export async function saveTargets(_prev: ActionState, form: FormData): Promise<A
   if (results.some((r) => r.error || !r.data.length)) return fail(SAVE_FAILED);
   refresh();
   return { ok: true, message: changes.length ? `${changes.length}명의 구분을 저장했습니다.` : '바뀐 내용이 없습니다.' };
+}
+
+/** 전년도에 산재가 없었던 해를 고른다. 그해의 정기 안전보건교육 시간이 절반이 된다. */
+export async function saveCleanYear(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await isAdmin())) return fail(NO_PERMISSION);
+  const year = Number(form.get('year'));
+  if (!Number.isInteger(year) || year < 2026 || year > 2100) return fail(SAVE_FAILED);
+  const no_accident = form.get('no_accident') === 'on';
+  if (no_accident && form.get('certificate') !== 'on') return fail('산업재해율 확인서를 받은 뒤에 켤 수 있습니다. 확인서가 있으면 두 칸을 모두 체크해 주세요.');
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('training_years').update({ no_accident }).eq('year', year).select('id');
+  if (error) return fail(SAVE_FAILED);
+  if (!data.length && (await supabase.from('training_years').insert({ year, no_accident })).error) return fail(SAVE_FAILED);
+  refresh();
+  return { ok: true, message: no_accident ? `${year}년 정기 안전보건교육 시간을 절반으로 줄였습니다.` : `${year}년은 원래 시간대로 셉니다.` };
 }
 
 export async function saveCourse(_prev: ActionState, form: FormData): Promise<ActionState> {

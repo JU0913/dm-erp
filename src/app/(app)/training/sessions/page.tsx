@@ -8,21 +8,21 @@ import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { readSourceDocument } from '@/lib/task-data';
-import { countedIn, HANDOUT, heldText, hours, sessionKey, type Course, type Session } from '@/lib/training';
+import { countedIn, HANDOUT, heldText, hours, isSlot, METHOD_LABEL, planOf, sessionKey, type Course, type Session } from '@/lib/training';
 import { readTraining } from '@/lib/training-data';
 import { deleteSession } from '../actions';
 import { SessionForm } from './session-form';
 
 export const metadata: Metadata = { title: '교육 기록 | 디엠 ERP' };
 const PATH = '/training/sessions';
-type Params = Promise<{ id?: string; new?: string; edit?: string; course?: string }>;
+type Params = Promise<{ id?: string; new?: string; edit?: string; course?: string; slot?: string }>;
 
 async function Detail({ session, course, today }: { session: Session; course: Course; today: string }) {
   const doc = await readSourceDocument(await createClient(), sessionKey(session.id));
   const planned = session.status === 'planned';
   const handout = session.method === HANDOUT;
   const facts = [
-    ['일시', heldText(session)], ['방법', session.method], ['장소', session.place], ['강사', session.instructor], ['교육 내용', session.content], ['사용 자료', session.materials], ['메모', session.note],
+    ['일시', heldText(session)], ['방법', METHOD_LABEL[session.method]], ['장소', session.place], ['강사', session.instructor], ['교육 내용', session.content], ['사용 자료', session.materials], ['메모', session.note],
   ].filter(([, value]) => value);
   return (
     <div className="space-y-5">
@@ -63,12 +63,14 @@ async function Sessions({ searchParams }: { searchParams: Params }) {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
   const params = await searchParams;
   const today = todayInSeoul();
-  const { courses, people, sessions } = await readTraining(await createClient());
+  const { courses, people, sessions, plans } = await readTraining(await createClient());
   const byId = new Map(courses.map((c) => [c.id, c]));
   const selected = sessions.find((s) => s.id === params.id);
   const choices = courses.filter((c) => c.is_active || c.id === selected?.course_id);
+  const wanted = courses.find((c) => c.code === params.course);
+  const slot = wanted && params.slot && isSlot(params.slot) ? params.slot : undefined;
   const detail = params.new !== undefined ? (
-    <><h2 className="mb-4 text-lg font-bold">교육 기록하기</h2><SessionForm key={`new-${params.course}`} courses={choices} people={people} today={today} courseId={courses.find((c) => c.code === params.course)?.id} /></>
+    <><h2 className="mb-4 text-lg font-bold">교육 기록하기</h2><SessionForm key={`new-${params.course}-${slot}`} courses={choices} people={people} today={today} courseId={wanted?.id} slot={slot} plan={slot ? planOf(plans, wanted!.id, slot) : undefined} /></>
   ) : selected && params.edit !== undefined ? (
     <><h2 className="mb-4 text-lg font-bold">교육 기록 수정</h2><SessionForm key={selected.id} courses={choices} people={people} today={today} session={selected} /></>
   ) : selected && <Detail key={selected.id} session={selected} course={byId.get(selected.course_id)!} today={today} />;

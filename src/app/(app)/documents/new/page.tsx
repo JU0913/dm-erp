@@ -14,19 +14,22 @@ import { readNoticeInput } from '@/lib/task-data';
 import { sessionKey } from '@/lib/training';
 import { readTrainingLog, readTrainingPlan } from '@/lib/training-data';
 import { DocumentEditor } from '../editor';
+import { TrainingChoice } from './training-choice';
 
 export const metadata: Metadata = { title: '문서 작성 | 디엠 ERP' };
-type Params = Promise<{ template?: string; task?: string; leave?: string; training?: string; plan?: string }>;
+type Params = Promise<{ template?: string; task?: string; leave?: string; training?: string; plan?: string; blank?: string }>;
 
 async function NewDocument({ searchParams }: { searchParams: Params }) {
   const user = await requireUser();
-  const { template, task, leave, training, plan } = await searchParams;
+  const { template, task, leave, training, plan, blank } = await searchParams;
   const supabase = await createClient();
   const notice = user.role === 'admin' && task ? parseNoticeKey(task) : undefined;
   const form = user.role === 'admin' && leave ? parseLeaveForm(leave) : undefined;
   const log = user.role === 'admin' && training && /^[0-9a-f-]{36}$/.test(training) ? await readTrainingLog(supabase, training) : undefined;
   if (training && !log) notFound();
-  const planYear = user.role === 'admin' && plan && /^20[2-9]\d$/.test(plan) && plan >= '2027' ? Number(plan) : undefined;
+  const planYear = user.role === 'admin' && plan && /^20[2-9]\d$/.test(plan) && plan >= '2027' ? Number(plan)
+    : user.role === 'admin' && template === 'training_plan' ? Math.max(2027, Number(todayInSeoul().slice(0, 4))) : undefined;
+  if (user.role === 'admin' && template === 'training_log' && blank === undefined) return <TrainingChoice />;
   const key = log ? 'training_log' : planYear ? 'training_plan' : notice ? noticeTemplate(notice) : form ? form.template : template;
 
   if (!key) {

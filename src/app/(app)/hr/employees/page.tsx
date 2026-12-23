@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Details, EffectiveDateField, Fields } from '@/components/ui/fields';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
+import { Rules } from '@/components/ui/rules';
 import { Badge, listBox, ListLink, Loading, SplitView } from '@/components/ui/split-view';
 import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
+import { PAGE_RULES } from '@/config/rules';
 import { requireUser } from '@/lib/auth';
 import { pickEffective, todayInSeoul, versionState } from '@/lib/effective';
 import {
@@ -93,6 +95,7 @@ async function Payroll({ employee, mode }: { employee: Employee; mode?: string }
   }
   return (
     <div className="space-y-6">
+      <Rules rules={PAGE_RULES.payroll} />
       <section>
         <h3 className="mb-2 font-semibold">급여</h3>
         {rows.length === 0 && <p className="text-sm text-stone-500">등록한 급여가 없습니다.</p>}
@@ -199,6 +202,7 @@ async function Employees({ searchParams }: { searchParams: Params }) {
       detail={detail}
       list={
         <>
+          {isAdmin && <Rules rules={PAGE_RULES.employees} />}
           {isAdmin && (
             <form className="grid grid-cols-[1fr_auto_auto] gap-2" key={keep.toString()}>
               <input name="q" defaultValue={q} aria-label="검색" placeholder="이름, 부서 검색" className={input} />
