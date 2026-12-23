@@ -7,7 +7,7 @@ export type Employee = {
 };
 export type EmployeePrivate = { birth: string | null; address: string; phone: string; note: string };
 export type EmployeePayroll = {
-  bank_name: string; account_no: string; account_holder: string; severance_status: string; severance_settled_on: string | null;
+  bank_name: string; account_no: string; account_holder: string; severance_status: string; severance_settled_on: string | null; interim_settled_on: string | null; interim_note: string;
 };
 export type EmployeePay = { id: string; effective_from: string; base_pay: number; fixed_overtime_pay: number; other_allowance: number; note: string };
 
@@ -29,8 +29,10 @@ export const PAYROLL_FIELDS: FieldDef[] = [
   { key: 'bank_name', label: '은행', max: 50 },
   { key: 'account_no', label: '계좌번호', max: 30, hint: '숫자와 - 만' },
   { key: 'account_holder', label: '예금주', max: 50 },
-  { key: 'severance_status', label: '퇴직금 정산', type: 'select', options: ['해당 없음', '정산 전', '정산 완료'], required: true },
-  { key: 'severance_settled_on', label: '퇴직금 정산일', type: 'date' },
+  { key: 'interim_settled_on', label: '퇴직금 중간정산한 날(있을 때만)', type: 'date' },
+  { key: 'interim_note', label: '중간정산 사유·서류 보관 위치', max: 200, hint: '예: 주택 구입, 인사 서류철' },
+  { key: 'severance_status', label: '퇴직할 때의 퇴직금 정산', type: 'select', options: ['해당 없음', '정산 전', '정산 완료'], required: true },
+  { key: 'severance_settled_on', label: '퇴직할 때의 정산일', type: 'date' },
 ];
 export const PAY_FIELDS: FieldDef[] = [
   { key: 'base_pay', label: '기본급(원)', type: 'number', required: true },

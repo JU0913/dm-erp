@@ -88,6 +88,7 @@ async function Payroll({ employee, mode }: { employee: Employee; mode?: string }
         <h3 className="mb-3 font-semibold">계좌·퇴직금 정산</h3>
         <SaveForm action={savePayroll} submitLabel="저장">
           <input type="hidden" name="id" value={employee.id} />
+          <p className="rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700">재직 중이면 <strong>정산 전</strong>, 퇴직해서 퇴직금을 다 줬으면 <strong>정산 완료</strong>를 고릅니다. 재직 중에 중간정산을 했으면 중간정산한 날만 적고 정산 전으로 둡니다.</p>
           <Fields fields={PAYROLL_FIELDS} values={payroll ?? { account_holder: employee.name, severance_status: '해당 없음' }} />
         </SaveForm>
       </>
