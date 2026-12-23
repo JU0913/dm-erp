@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { isEvent, type CalendarDay } from '@/lib/calendar';
 import { addMonths } from '@/lib/dates';
+import { itemHref } from '@/lib/tasks';
 
 const PATH = '/tasks';
 const SHOWN = 3;
@@ -35,7 +36,7 @@ export function Calendar({ month, today, days, selected }: { month: string; toda
             <ul className="mt-0.5 flex flex-wrap gap-0.5 sm:block sm:space-y-0.5">
               {items.map((item, n) => (
                 <li key={item.ref} className={n >= SHOWN ? 'sm:hidden' : ''}>
-                  <Link href={`${PATH}?id=${encodeURIComponent(item.ref)}&m=${month}`} scroll={false} title={item.title} aria-current={item.ref === selected ? 'true' : undefined}
+                  <Link href={item.href ?? `${itemHref(item)}&m=${month}`} scroll={false} title={item.title} aria-current={item.ref === selected ? 'true' : undefined}
                     className={`block size-2.5 overflow-hidden rounded-sm sm:size-auto sm:truncate sm:px-1.5 sm:py-0.5 ${isEvent(item) ? 'bg-sky-600 sm:bg-sky-100 sm:text-sky-900' : 'bg-orange-500 sm:bg-orange-100 sm:text-orange-900'} ${item.ref === selected ? 'ring-2 ring-orange-600' : ''}`}>
                     <span className="sr-only sm:not-sr-only">{isEvent(item) && item.task!.at_time && item.from === day ? `${item.task!.at_time.slice(0, 5)} ` : ''}{item.title}</span>
                   </Link>
@@ -46,7 +47,7 @@ export function Calendar({ month, today, days, selected }: { month: string; toda
               <details className="hidden sm:block">
                 <summary className="cursor-pointer px-1.5 py-0.5 text-stone-600">+{items.length - SHOWN}건</summary>
                 <ul className="space-y-1 px-1.5 pb-1">
-                  {items.slice(SHOWN).map((item) => <li key={item.ref}><Link href={`${PATH}?id=${encodeURIComponent(item.ref)}&m=${month}`} scroll={false} className="block break-words hover:underline">{item.title}</Link></li>)}
+                  {items.slice(SHOWN).map((item) => <li key={item.ref}><Link href={item.href ?? `${itemHref(item)}&m=${month}`} scroll={false} className="block break-words hover:underline">{item.title}</Link></li>)}
                 </ul>
               </details>
             )}

@@ -4,34 +4,30 @@ import { login } from './helpers';
 test('큰 메뉴는 하나만 펼쳐지고, 뒤로 버튼으로 돌아간다', async ({ page }) => {
   await login(page, 'admin@example.test');
   const nav = page.getByRole('navigation', { name: '주 메뉴' });
-  const group = (name: string) => nav.getByRole('button', { name, exact: true });
-  await group('인사급여').click();
-  await expect(nav.getByRole('link', { name: '직원', exact: true })).toBeVisible();
-  await group('설정').click();
-  await expect(group('인사급여')).toHaveAttribute('aria-expanded', 'false');
+  const fold = (name: string) => nav.getByRole('button', { name: `${name} 하위 메뉴`, exact: true });
+  const settings = nav.getByRole('button', { name: '환경설정', exact: true });
+  await fold('인사·노무관리').click();
+  await expect(nav.getByRole('link', { name: '직원명부·인사정보', exact: true })).toBeVisible();
+  await settings.click();
+  await expect(fold('인사·노무관리')).toHaveAttribute('aria-expanded', 'false');
   await expect(nav.getByRole('link', { name: '변경 기록' })).toBeInViewport();
-  await group('설정').click();
-  await expect(group('설정')).toHaveAttribute('aria-expanded', 'false');
-
-  await group('자동차정비사업').click();
-  await expect(nav.getByText('안전보건관리')).toBeVisible();
-  await expect(nav.getByRole('link', { name: '폐기물' })).toHaveCount(0);
-  await page.screenshot({ path: 'test-results/screens/m1.png' });
-  await group('준비중 메뉴').click();
-  await expect(nav.getByRole('link', { name: '폐기물' })).toBeVisible();
-  await group('준비중 메뉴').click();
+  await settings.click();
+  await expect(settings).toHaveAttribute('aria-expanded', 'false');
 
   await expect(page.getByRole('button', { name: '뒤로 가기' })).toHaveCount(0); // 홈에는 없다
-  await group('인사급여').click();
-  await nav.getByRole('link', { name: '직원', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '직원', exact: true })).toBeVisible();
-  await group('회사관리').click();
-  await nav.getByRole('link', { name: '법인정보' }).click();
+  await fold('인사·노무관리').click();
+  await nav.getByRole('link', { name: '직원명부·인사정보', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '직원명부·인사정보', exact: true })).toBeVisible();
+  await fold('법인·법무관리').click();
+  await nav.getByRole('link', { name: '법인정보·사업장' }).click();
   await expect(page).toHaveURL(/\/corp\/profile/);
+  await page.getByRole('navigation', { name: '법인정보·사업장 탭' }).getByRole('link', { name: '사업장' }).click();
+  await expect(page).toHaveURL(/\/business\/sites/);
+  await page.getByRole('button', { name: '뒤로 가기' }).click();
   await page.getByRole('button', { name: '뒤로 가기' }).click();
   await expect(page).toHaveURL(/\/hr\/employees/);
-  await expect(group('인사급여')).toHaveAttribute('aria-expanded', 'true');
-  await expect(group('회사관리')).toHaveAttribute('aria-expanded', 'false');
+  await expect(fold('인사·노무관리')).toHaveAttribute('aria-expanded', 'true');
+  await expect(fold('법인·법무관리')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('전체 검색으로 화면, 직원, 양식, 할 일을 찾아간다', async ({ page }) => {

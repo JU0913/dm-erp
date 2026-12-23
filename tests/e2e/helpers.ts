@@ -17,6 +17,6 @@ export async function login(page: Page, email: string) {
   await expect.poll(latest).not.toBe(before);
   const mail = await (await page.request.get(`${MAIL}/api/v1/message/${await latest()}`)).json();
   await page.goto(mail.HTML.match(/href="([^"]+)"/)[1].replaceAll('&amp;', '&'));
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: / 님, / })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/');
 }

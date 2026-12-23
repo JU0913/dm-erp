@@ -58,7 +58,7 @@ test('조기퇴근을 배정하고, 칸을 바꾸면 남은 연차가 달라진�
   await page.setViewportSize({ width: 360, height: 800 });
   for (const path of ['/hr/leave?y=2098&m=1', '/hr/leave/balance?y=2098', '/hr/leave/settings?y=2098']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: '연차·근태', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '근태·연차·휴가', exact: true })).toBeVisible();
     await expect(page.getByText('불러오는 중')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.screenshot({ path: `test-results/screens/leave-m-${path.split(/[/?]/)[3] ?? 'month'}.png` });

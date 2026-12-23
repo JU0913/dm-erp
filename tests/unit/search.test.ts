@@ -7,10 +7,13 @@ const find = (query: string, role: 'admin' | 'staff' = 'admin') => matchHits(scr
 
 describe('화면 찾기', () => {
   it('이름이 같은 화면을 먼저, 관련 낱말로도 찾는다', () => {
-    expect(find('연차')[0]).toBe('연차·근태');
-    expect(find('월차')).toEqual(expect.arrayContaining(['연차·근태', '남은 연차']));
-    expect(find('사업자번호')).toEqual(['법인정보']);
-    expect(find('직 원')).toContain('직원');
+    expect(find('연차')[0]).toBe('근태·연차·휴가');
+    expect(find('연차')).toContain('남은 연차');
+    expect(find('월차')).toEqual(expect.arrayContaining(['근태·연차·휴가', '남은 연차']));
+    expect(find('사업자번호')).toContain('법인정보');
+    expect(find('직 원 명부')).toContain('직원명부·인사정보');
+    expect(find('누유')).toEqual([]);
+    expect(find('활성탄')).toContain('필터·활성탄 교체');
     expect(find('없는낱말')).toEqual([]);
     expect(find('  ')).toEqual([]);
   });

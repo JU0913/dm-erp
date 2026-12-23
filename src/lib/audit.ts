@@ -1,3 +1,4 @@
+import { findRegister } from '@/config/registers';
 import { BANK_FIELDS, COMPANY_FIELDS, SITE_FIELDS } from '@/lib/company';
 import { CONTRACT_FIELDS, RESIGN_FIELDS } from '@/lib/papers';
 import { BASIC_FIELDS, PAY_FIELDS, PAYROLL_FIELDS, PRIVATE_FIELDS } from '@/lib/employees';
@@ -33,6 +34,8 @@ export const TABLE_LABEL: Record<string, string> = {
   accidents: '산업재해',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
+  work_records: '관리대장',
+  work_files: '관리대장 첨부',
 };
 export const ACTION_LABEL: Record<string, string> = {
   insert: '등록', update: '수정', delete: '삭제', issue: '발행', print: '인쇄',
@@ -46,23 +49,25 @@ const FIELD_LABEL: Record<string, string> = {
   risk: '위험도', reply: '사용 계획서', start_on: '시작일', due_on: '기한', done_on: '처리한 날',
   code: '코드', section: '구분', cycle: '주기', audience: '대상', field_minutes: '현장직 시간(분)', office_minutes: '사무직 시간(분)', plan_month: '하기로 한 달', is_active: '사용',
   work_kind: '근무 구분', supervisor_on: '관리감독자 지정일', env_on: '환경기술인 임명일', privacy: '개인정보 취급', pension: '퇴직연금 가입', exempt: '교육 대상에서 뺌',
-  no_accident: '전년도 산재 없음', checked_on: '산재 현황 조회한 날', evidence: '증빙 보관 위치', online_percent: '온라인 인정(%)',
+  no_accident: '전년도 산재 없음', checked_on: '산재 현황 조회한 날', evidence: '증빙·확인 근거', online_percent: '온라인 인정(%)',
   victim: '다친 사람', occurred_on: '사고가 난 날', occurred_time: '시각', injury: '다친 곳과 정도', description: '사고 내용', cause: '원인', prevention: '재발방지 대책',
   absence: '필요한 휴업', rest_days: '실제로 쉰 날수', claim: '산재 신청 결과', applied_on: '산재 신청한 날', decided_on: '승인·불승인된 날', reported_on: '조사표 낸 날',
   dated_on: '시행·발급일', kind: '구분', at_time: '시각', end_on: '끝나는 날(퇴직일)',
   slot: '일정', skipped: '하지 않음',
   held_on: '교육한 날', starts_at: '시작 시각', ends_at: '끝난 시각', minutes: '교육 시간(분)', method: '교육 방법', place: '장소', instructor: '강사',
   content: '교육 내용', materials: '사용 자료', attendees: '참석자',
+  menu: '메뉴', owner_id: '담당', paper: '종이 서류', paper_place: '서류 보관 위치', evidence_note: '확인한 내용', data: '내용',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
-  'revision_of_id', 'revision_no', 'pdf_file_id', 'file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id']);
+  'revision_of_id', 'revision_no', 'pdf_file_id', 'file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id', 'owner_id', 'equipment_id', 'source_id', 'record_id']);
 
 const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음', planned: '예정' };
 const KIND: Record<string, string> = { task: '할 일', event: '일정', contract: '근로계약서', resign: '퇴사', articles: '정관', business: '사업자등록증', registry: '법인등기부등본', repair: '자동차정비업 등록증' };
 
 function show(key: string, value: unknown) {
+  if (key === 'menu') return findRegister(String(value))?.label ?? String(value);
   if (key === 'deleted_at') return value ? '예' : '아니요';
   if (typeof value === 'boolean') return value ? '예' : '아니요';
   if (key === 'attendees') return (value as { name: string; minutes: number }[]).map((a) => `${a.name}${a.minutes ? ` ${a.minutes}분` : ''}`).join(', ') || '없음';
@@ -75,7 +80,7 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on' }[table];
+  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 
@@ -88,6 +93,11 @@ export function describeChange(before: Row | null, after: Row | null): string[] 
     const changes = after.changes as LeaveChange[];
     const lines = changes.slice(0, LEAVE_LINES).map((c) => `${c.name} ${c.work_date}: ${c.from ?? '출근'} → ${c.to ?? '출근'}`);
     return changes.length > LEAVE_LINES ? [...lines, `외 ${changes.length - LEAVE_LINES}건`] : lines;
+  }
+  const fields = findRegister(String((after ?? before)?.menu ?? ''))?.fields;
+  if (fields) { // 관리대장의 칸은 메뉴마다 달라서 풀어서 견준다.
+    const open = (row: Row | null) => { if (!row) return null; const { data, ...rest } = row; return { ...rest, ...Object.fromEntries(fields.map((f) => [f.label, (data as Row | null)?.[f.key] ?? ''])) }; };
+    [before, after] = [open(before), open(after)];
   }
   return Object.keys({ ...before, ...after })
     .filter((key) => !HIDDEN.has(key) && JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]))

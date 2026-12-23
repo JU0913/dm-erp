@@ -19,7 +19,7 @@ export async function TrainingChoice() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">어떤 교육의 일지를 만들까요?</h1>
+        <h1 className="text-xl font-bold">어떤 교육의 일지를 만들까요?</h1>
         <p className="mt-1 text-sm text-stone-600">고르면 정해 둔 날짜, 시간, 장소, 강사, 참석자가 채워집니다.</p>
       </div>
       {data.sessions.length > 0 && (

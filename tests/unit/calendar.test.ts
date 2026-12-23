@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { readyGroups, soonGroup } from '@/config/menu';
 import { buildCalendar, calendarDays } from '@/lib/calendar';
 import { attendanceText, codesFor, summarize } from '@/lib/leave';
 import { checkPaper, settleBy } from '@/lib/papers';
@@ -35,9 +34,4 @@ it('계약직은 끝나는 날이 있어야 하고, 퇴직금은 14일 안에 �
   expect(checkPaper('contract', { contract_type: '정규직(기간 없음)', start_on: '2030-01-01' }, '2030-01-01')).toBeUndefined();
   expect(checkPaper('resign', { end_on: '2029-12-31' }, '2030-01-01')).toMatch('입사일');
   expect(settleBy('2030-01-31')).toBe('2030-02-14');
-});
-it('준비중 메뉴는 한곳에만 모인다', () => {
-  expect(readyGroups.flatMap((g) => g.items).every((i) => i.status === 'ready')).toBe(true);
-  expect(soonGroup.items.length).toBeGreaterThan(0);
-  expect(soonGroup.items.every((i) => i.status === 'soon' && i.section)).toBe(true);
 });

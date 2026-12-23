@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allMenuItems, settingsGroup, visibleItems } from '@/config/menu';
+import { allMenuItems, settingsGroup, visibleNodes } from '@/config/menu';
 import { describeChange } from '@/lib/audit';
 
 describe('describeChange', () => {
@@ -26,7 +26,7 @@ describe('메뉴', () => {
     expect(new Set(allMenuItems.map((m) => m.href)).size).toBe(allMenuItems.length);
   });
   it('설정은 관리자에게만 보인다', () => {
-    expect(visibleItems(settingsGroup.items, 'admin')).toHaveLength(2);
-    expect(visibleItems(settingsGroup.items, 'staff')).toHaveLength(0);
+    expect(visibleNodes(settingsGroup.nodes, 'admin')).toHaveLength(2);
+    expect(visibleNodes(settingsGroup.nodes, 'staff')).toHaveLength(0);
   });
 });

@@ -28,7 +28,7 @@ async function Papers({ searchParams }: { searchParams: Params }) {
   const label = 'block space-y-1.5 text-sm font-medium';
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-bold">정관·법인서류</h1>
+      <h1 className="text-xl font-bold">정관·법인서류</h1>
       <p className="mt-1 text-sm text-stone-600">최신 서류가 바로 보입니다. 새로 바뀌면 다시 올리세요. 예전 서류도 남습니다.</p>
       <nav aria-label="서류 종류" className="mb-6 mt-4 flex gap-1 overflow-x-auto border-b border-stone-200">
         {CORP_PAPERS.map((k) => (

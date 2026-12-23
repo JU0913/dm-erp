@@ -13,7 +13,7 @@ test('초대되지 않은 이메일은 막힌다', async ({ page }) => {
 
 test('직원은 관리자 화면을 볼 수 없고, 로그아웃할 수 있다', async ({ page }) => {
   await login(page, 'staff@example.test');
-  await expect(page.getByRole('button', { name: '설정' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '환경설정' })).toHaveCount(0);
   for (const path of ['/settings/users', '/settings/audit']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: '접근 권한이 없습니다' })).toBeVisible();
@@ -66,20 +66,21 @@ for (const width of [360, 390, 1280]) {
     await fits('home');
     if (width < 1024) {
       await page.getByRole('button', { name: '메뉴 열기' }).click();
-      await page.getByRole('button', { name: '준비중 메뉴' }).click();
+      await page.getByRole('button', { name: '인사·노무관리 하위 메뉴' }).click();
       await fits('menu');
-      await page.getByRole('link', { name: '위험성평가·TBM' }).click();
+      await page.getByRole('link', { name: '4대보험' }).click();
     } else {
       await page.getByRole('button', { name: '사이드바 접기' }).click();
       await fits('collapsed');
-      await page.getByRole('button', { name: '준비중 메뉴' }).click();
-      await page.getByRole('link', { name: '위험성평가·TBM' }).click();
+      await page.getByRole('link', { name: '인사·노무관리', exact: true }).click();
+      await page.getByRole('button', { name: '사이드바 펼치기' }).click();
+      await page.getByRole('link', { name: '4대보험' }).click();
     }
-    await expect(page.getByRole('heading', { name: '위험성평가·TBM' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '4대보험' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const [path, title] of [
       ['/settings/users', '사용자·권한'], ['/settings/audit', '변경 기록'], ['/corp/profile', '법인정보'],
-      ['/corp/brand', '로고·브랜드'], ['/corp/bank-accounts', '계좌'], ['/business/sites', '사업장'], ['/documents', '문서함'], ['/hr/employees', '직원'],
+      ['/corp/brand', '로고·브랜드'], ['/corp/bank-accounts', '계좌'], ['/business/sites', '사업장'], ['/documents', '문서보관함'], ['/hr/employees', '직원명부·인사정보'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();

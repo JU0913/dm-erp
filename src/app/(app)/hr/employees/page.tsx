@@ -16,7 +16,7 @@ import { formatDay } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { addPay, cancelPay, deleteEmployee, deletePaper, importEmployees, saveEmployee, savePaper, savePayroll } from './actions';
 
-export const metadata: Metadata = { title: '직원 | 디엠 ERP' };
+export const metadata: Metadata = { title: '직원명부·인사정보 | 디엠 ERP' };
 const PATH = '/hr/employees';
 type Params = Promise<{ id?: string; q?: string; left?: string; mode?: string; tab?: string; paper?: string }>;
 const TABS = [['', '기본정보'], ['papers', '입퇴사'], ['pay', '급여'], ['severance', '퇴직금']] as const;
@@ -296,7 +296,7 @@ async function Employees({ searchParams }: { searchParams: Params }) {
 
   return (
     <SplitView
-      title="직원"
+      title="직원명부·인사정보"
       description={isAdmin ? '직원을 고르면 입퇴사, 급여, 퇴직금까지 한곳에서 봅니다.' : '본인 정보만 보입니다.'}
       actions={isAdmin && (
         <div className="flex gap-2">

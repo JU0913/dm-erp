@@ -56,10 +56,10 @@ export function GlobalSearch({ role }: { role: Role }) {
   const go = (hit: SearchHit) => { setOpen(false); setQuery(''); field.current?.blur(); router.push(hit.href); };
 
   return (
-    <div ref={box} role="search" className="relative min-w-0 flex-1 sm:max-w-md">
+    <div ref={box} role="search" className="relative min-w-0 flex-1 sm:max-w-sm">
       <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
       <input
-        ref={field} type="text" value={query} maxLength={MAX_QUERY} placeholder="전체 검색" autoComplete="off"
+        ref={field} type="text" value={query} maxLength={MAX_QUERY} placeholder="업무, 일정, 문서, 직원 검색" autoComplete="off"
         role="combobox" aria-label="전체 검색" aria-expanded={show} aria-controls={listId} aria-autocomplete="list"
         aria-activedescendant={show && hits.length ? `${listId}-${current}` : undefined}
         onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); }}

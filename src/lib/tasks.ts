@@ -115,7 +115,10 @@ export type Task = {
 export type Item = {
   /** 주소에 쓰는 값. 저장된 일은 id, 계산한 기한은 key. */
   ref: string; title: string; risk: Risk; from: string | null; by: string; due: string; guide?: string; task?: Task; notice?: Notice; routine?: Routine;
+  /** 관리대장의 일은 그 기록으로 바로 간다. */
+  href?: string; menu?: string;
 };
+export const itemHref = (item: Item) => item.href ?? `/tasks?id=${encodeURIComponent(item.ref)}`;
 export type Board = { overdue: Item[]; now: Item[]; soon: Item[]; later: Item[]; closed: Item[]; /** 지나간 일정. 달력에만 보인다. */ past: Item[] };
 
 const SOON_DAYS = 30;
@@ -144,12 +147,13 @@ export function urgency({ task, from, by, due }: Item, today: string): string {
  * 저장된 일과 계산한 기한을 합쳐 우선순위로 나눈다.
  * 시작한 일은 3일 안에 마감인 것 → 위험도 높은 것 → 마감이 가까운 것 순서. 아직인 일은 시작이 가까운 순서.
  */
-export function buildBoard(tasks: Task[], notices: Notice[], today: string, routines: Routine[] = []): Board {
+export function buildBoard(tasks: Task[], notices: Notice[], today: string, routines: Routine[] = [], extra: Item[] = []): Board {
   const handled = new Set(tasks.map((t) => t.source_key));
   const items: Item[] = [
     ...tasks.map((task): Item => ({ ref: task.id, title: task.title, risk: task.risk, from: task.start_on, by: task.due_on, due: task.due_on, task })),
     ...notices.filter((n) => !handled.has(n.key)).map((notice): Item => ({ ref: notice.key, title: notice.title, risk: notice.risk, from: notice.from, by: notice.by, due: notice.due, guide: notice.guide, notice })),
-    ...routines.filter((r) => !handled.has(r.key)).map((routine): Item => ({ ...routine, ref: routine.key, routine })),
+    ...routines.filter((r) => !handled.has(r.key)).map((routine): Item => ({ ...routine, ref: routine.key, href: undefined, routine })),
+    ...extra,
   ];
   const board: Board = { overdue: [], now: [], soon: [], later: [], closed: [], past: [] };
   for (const item of items) {

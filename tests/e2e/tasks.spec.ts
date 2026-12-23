@@ -91,7 +91,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await expect(own).toHaveCount(0);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /지금 할 일 \d+건/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^오늘의 주요 업무/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/home-tasks.png', fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/tasks');

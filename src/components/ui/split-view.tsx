@@ -8,18 +8,18 @@ export function SplitView({ title, description, actions, top, list, detail, back
   title?: string; description?: string; actions?: ReactNode; /** 목록 위에 놓는 것. 상세를 열기 전에는 전체 너비를 쓴다. */ top?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
 }) {
   return (
-    <div className={`mx-auto ${top ? 'max-w-7xl' : 'max-w-6xl'}`}>
+    <div className={`mx-auto max-w-[90rem]`}>
       {title && (
-        <div className={`mb-6 flex-wrap items-start justify-between gap-4 ${detail ? 'hidden lg:flex' : 'flex'}`}>
+        <div className={`mb-4 flex-wrap items-start justify-between gap-4 ${detail ? 'hidden lg:flex' : 'flex'}`}>
           <div>
-            <h1 className="text-2xl font-bold">{title}</h1>
+            <h1 className="text-xl font-bold">{title}</h1>
             {description && <p className="mt-1 text-sm text-stone-600">{description}</p>}
           </div>
           {actions}
         </div>
       )}
-      {top && !detail && <div className="mb-6">{top}</div>}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      {top && !detail && <div className="mb-5">{top}</div>}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_30rem]">
         <div className={`min-w-0 space-y-6 ${detail ? 'hidden lg:block' : ''}`}>{detail && top}{list}</div>
         {detail ? (
           <section aria-label="상세" className={card}>
@@ -38,7 +38,8 @@ export function SplitView({ title, description, actions, top, list, detail, back
 
 const BADGE: Record<string, string> = {
   현재: 'bg-green-100 text-green-800', 운영: 'bg-green-100 text-green-800',
-  발행: 'bg-green-100 text-green-800',
+  발행: 'bg-green-100 text-green-800', 완료: 'bg-green-100 text-green-800', '사용 중': 'bg-green-100 text-green-800',
+  '진행 중': 'bg-sky-100 text-sky-800', '받을 예정': 'bg-amber-100 text-amber-900', '조치 필요': 'bg-red-100 text-red-800',
   예정: 'bg-orange-100 text-orange-800', '작성 중': 'bg-orange-100 text-orange-800',
   폐기: 'bg-red-100 text-red-800',
   '확정 전': 'bg-orange-100 text-orange-800', '입력 필요': 'bg-orange-100 text-orange-800', '기한 지남': 'bg-red-600 text-white', '오늘 마감': 'bg-red-100 text-red-800',

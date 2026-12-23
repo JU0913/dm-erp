@@ -58,7 +58,7 @@ async function Accidents({ searchParams }: { searchParams: Params }) {
   if (!allowed) {
     return (
       <div className={`mx-auto max-w-xl space-y-4 ${card}`}>
-        <h1 className="text-2xl font-bold">산업재해</h1>
+        <h1 className="text-xl font-bold">산업재해</h1>
         <p className="text-sm text-stone-600">다친 내용은 민감한 정보라 관리자도 따로 지정해야 볼 수 있습니다. 사용자·권한의 &lsquo;산업재해를 볼 수 있는 사람&rsquo;에서 <strong>볼 수 있게 하기</strong>를 누르세요.</p>
         <Link href="/settings/users#accident" className={primaryButton}>사용자·권한 열기</Link>
       </div>

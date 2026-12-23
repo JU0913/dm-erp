@@ -34,7 +34,7 @@ async function Users() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <h1 className="text-2xl font-bold">사용자·권한</h1>
+      <h1 className="text-xl font-bold">사용자·권한</h1>
 
       <section className={card}>
         <h2 className="mb-4 font-semibold">사용자 초대</h2>

@@ -12,7 +12,7 @@ import { clearEarlyLeave, planEarlyLeave } from './actions';
 import { LeaveHeader, Stepper } from './leave-header';
 import { MonthGrid } from './month-grid';
 
-export const metadata: Metadata = { title: '연차·근태 | 디엠 ERP' };
+export const metadata: Metadata = { title: '근태·연차·휴가 | 디엠 ERP' };
 type Params = Promise<{ y?: string; m?: string }>;
 
 async function Month({ searchParams }: { searchParams: Params }) {
