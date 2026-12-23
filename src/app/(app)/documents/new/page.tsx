@@ -73,7 +73,7 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
           {['월별 기록의 내용으로 미리 채웠습니다. 저장하기 전에 확인하세요.', ...prepared.warnings].map((text) => <li key={text}>{text}</li>)}
         </ul>
       )}
-      <DocumentEditor key={task ?? leave ?? key} sourceKey={filled && task} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
+      <DocumentEditor key={task ?? leave ?? key} sourceKey={filled ? task : form?.month ? `confirm:${leave}` : undefined} templateKey={key} version={version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, version, user.role === 'admin')}
         initial={{ issued_on: today, site_id: (sources.sites.find((s) => s.status === '운영') ?? sources.sites[0])?.id ?? '', input: { ...input, ...filled, ...prepared?.input } }} />
     </>

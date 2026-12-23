@@ -1,14 +1,15 @@
 'use client';
 
 import {
-  BadgeCheck, BriefcaseBusiness, Building2, CalendarDays, Car, ChevronDown, FolderOpen, GraduationCap, HardHat,
+  ArrowLeft, BadgeCheck, BriefcaseBusiness, Building2, CalendarDays, Car, ChevronDown, FolderOpen, GraduationCap, HardHat,
   Handshake, House, Leaf, ListTodo, LogOut, Megaphone, Menu, Package, PanelLeftClose, PanelLeftOpen, Scale,
-  Settings, Users, Wallet, Wrench, X, type LucideIcon,
+  Settings, UserRound, Users, Wallet, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut } from '@/app/login/actions';
+import { GlobalSearch } from '@/components/global-search';
 import { menuGroups, settingsGroup, topMenu, visibleItems, type MenuGroup, type MenuItem } from '@/config/menu';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
 
@@ -52,17 +53,27 @@ function ItemLink({ item, pathname, collapsed, onNavigate }: {
   );
 }
 
+/** 펼친 소메뉴가 화면 밖에 있으면 보이는 곳까지 스크롤한다. */
+const showWhole = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
 function Nav({ role, collapsed, onExpand, onNavigate }: {
   role: Role; collapsed?: boolean; onExpand?: () => void; onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const activeGroup = [...menuGroups, settingsGroup].find((g) => g.items.some((i) => isActive(pathname, i.href)))?.id ?? null;
+  // 큰 메뉴는 하나만 펼친다. 다른 화면으로 가면 그 화면이 있는 메뉴를 펼친다.
+  const [openId, setOpenId] = useState(activeGroup);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    if (activeGroup) setOpenId(activeGroup);
+  }
 
   const renderGroup = (group: MenuGroup) => {
     const items = visibleItems(group.items, role);
     if (items.length === 0) return null;
-    const hasActive = items.some((item) => isActive(pathname, item.href));
-    const isOpen = !collapsed && (open[group.id] ?? hasActive);
+    const hasActive = group.id === activeGroup;
+    const isOpen = !collapsed && openId === group.id;
     const Icon = ICONS[group.id];
     return (
       <div key={group.id}>
@@ -72,7 +83,7 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
           aria-label={collapsed ? group.label : undefined}
           aria-expanded={isOpen}
           onClick={() => {
-            setOpen((s) => ({ ...s, [group.id]: !isOpen }));
+            setOpenId(isOpen ? null : group.id);
             if (collapsed) onExpand?.();
           }}
           className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-stone-100 ${hasActive ? 'text-orange-700' : 'text-stone-700'}`}
@@ -82,7 +93,7 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
           {!collapsed && <ChevronDown aria-hidden className={`size-4 text-stone-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
         </button>
         {isOpen && (
-          <div className="ml-5 mt-0.5 space-y-0.5 border-l border-stone-200 pl-2">
+          <div ref={showWhole} className="ml-5 mt-0.5 space-y-0.5 border-l border-stone-200 pl-2">
             {items.map((item) => <ItemLink key={item.id} item={item} pathname={pathname} onNavigate={onNavigate} />)}
           </div>
         )}
@@ -91,7 +102,7 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
   };
 
   return (
-    <nav aria-label="주 메뉴" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3">
+    <nav aria-label="주 메뉴" className="thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3">
       {visibleItems(topMenu, role).map((item) => (
         <ItemLink key={item.id} item={item} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} />
       ))}
@@ -131,6 +142,23 @@ function MobileMenu({ role }: { role: Role }) {
   );
 }
 
+type AppNavigation = { canGoBack: boolean };
+
+/** 바로 전 화면으로 간다. 갈 곳이 없으면 홈으로 간다. */
+function BackButton() {
+  const router = useRouter();
+  const back = () => {
+    const navigation = (window as { navigation?: AppNavigation }).navigation;
+    if (navigation ? navigation.canGoBack : window.history.length > 1) router.back();
+    else router.push('/');
+  };
+  return (
+    <button type="button" onClick={back} aria-label="뒤로 가기" className="inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-medium text-stone-700 hover:bg-stone-100 sm:border sm:border-stone-200 sm:px-3">
+      <ArrowLeft aria-hidden className="size-4" /><span className="hidden sm:inline">뒤로</span>
+    </button>
+  );
+}
+
 function UserMenu({ user }: { user: ShellUser }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -142,9 +170,10 @@ function UserMenu({ user }: { user: ShellUser }) {
   }, []);
   return (
     <details ref={ref} className="relative">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm hover:bg-stone-100 [&::-webkit-details-marker]:hidden">
-        <span className="max-w-28 truncate font-medium sm:max-w-48">{user.name}</span>
-        <ChevronDown aria-hidden className="size-4 text-stone-400" />
+      <summary aria-label={`내 계정 ${user.name}`} className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm hover:bg-stone-100 [&::-webkit-details-marker]:hidden">
+        <UserRound aria-hidden className="size-5 text-stone-600 md:hidden" />
+        <span className="hidden max-w-48 truncate font-medium md:block">{user.name}</span>
+        <ChevronDown aria-hidden className="hidden size-4 text-stone-400 md:block" />
       </summary>
       <div className="absolute right-0 mt-1 w-60 rounded-2xl border border-stone-200 bg-white p-2 shadow-lg">
         <div className="px-3 py-2 text-sm">
@@ -186,9 +215,10 @@ export function AppShell({ user, siteName, children }: { user: ShellUser; siteNa
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-stone-200 bg-white px-2 sm:px-4">
           <MobileMenu role={user.role} />
-          <span className="font-bold text-orange-700 lg:hidden">디엠 ERP</span>
-          <span className="ml-auto hidden text-sm text-stone-500 sm:block">{siteName}</span>
-          <div className="ml-auto sm:ml-0"><UserMenu user={user} /></div>
+          {pathname !== '/' && <BackButton />}
+          <GlobalSearch role={user.role} />
+          <span className="ml-auto hidden whitespace-nowrap text-sm text-stone-500 md:block">{siteName}</span>
+          <div className="shrink-0"><UserMenu user={user} /></div>
         </header>
         <main className="flex-1 px-4 pb-24 pt-6 lg:px-8 lg:pb-10">{children}</main>
       </div>

@@ -10,9 +10,9 @@ import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { parseNoticeKey } from '@/lib/notices';
 import { createClient } from '@/lib/supabase/server';
-import { readNotices } from '@/lib/task-data';
+import { readNotices, readRoutines } from '@/lib/task-data';
 import { isTaskLink } from '@/lib/task-links';
-import { RISKS } from '@/lib/tasks';
+import { confirmMonth, RISKS } from '@/lib/tasks';
 
 const PATH = '/tasks';
 const REPLIES: Record<string, { reply: 'full' | 'partial' | 'none'; label: string }> = {
@@ -71,6 +71,11 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
       source_key: ref, employee_id: notice.employee_id, title: reply ? `${notice.title} (${reply.label})` : notice.title,
       start_on: notice.start, due_on: notice.due, status: reply ? 'done' : status, done_on, note, reply: reply?.reply ?? null, risk: notice.risk,
     });
+    if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
+  } else if (confirmMonth(ref)) {
+    const routine = (await readRoutines(supabase, today)).find((r) => r.key === ref);
+    if (!routine || reply) return fail(SAVE_FAILED);
+    const { error } = await supabase.from('tasks').insert({ source_key: ref, title: routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {
     const { data, error } = await supabase.from('tasks').update({ status, done_on, note }).eq('id', ref).eq('status', 'open').is('deleted_at', null).select('id');

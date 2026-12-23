@@ -3,7 +3,7 @@ import type { DocInput } from '@/lib/doc-engine/types';
 import { FIRST_YEAR } from '@/lib/leave';
 import { readEarlyLeaveDays, readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
 import { noticeInput, parseNoticeKey, refineNotices } from '@/lib/notices';
-import { buildBoard, leaveNotices, type Notice, type Task } from '@/lib/tasks';
+import { buildBoard, leaveNotices, monthlyConfirms, type Notice, type Task } from '@/lib/tasks';
 import type { createClient } from '@/lib/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -31,7 +31,14 @@ export const readNotices = async (supabase: Client, today: string) => computeNot
 
 export async function readBoard(supabase: Client, today: string) {
   const tasks = await readTasks(supabase);
-  return buildBoard(tasks, await computeNotices(supabase, today, tasks), today);
+  const [notices, routines] = await Promise.all([computeNotices(supabase, today, tasks), readRoutines(supabase, today)]);
+  return buildBoard(tasks, notices, today, routines);
+}
+
+export async function readRoutines(supabase: Client, today: string) {
+  const year = Number(today.slice(0, 4));
+  const holidays = await readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`);
+  return monthlyConfirms(today, new Set(holidays.map((h) => h.day)));
 }
 
 /** 할 일의 key로 통지서에 채울 값을 만든다. 직원을 찾지 못하면 undefined. */

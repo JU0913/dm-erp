@@ -13,7 +13,7 @@ import { formatDays } from '@/lib/leave';
 import { isDesignation, parseNoticeKey } from '@/lib/notices';
 import { readBoard, readSourceDocument } from '@/lib/task-data';
 import { taskLinks } from '@/lib/task-links';
-import { RISK_GUIDE, RISKS, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
+import { confirmMonth, RISK_GUIDE, RISKS, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
 import { closeTask, deleteTask, reopenTask, saveTask } from './actions';
 
 export const metadata: Metadata = { title: '할 일 | 디엠 ERP' };
@@ -59,7 +59,7 @@ async function TaskForm({ today, task }: { today: string; task?: Task }) {
 
 /** 이 일을 처리하는 화면으로 바로 가는 단추. */
 async function GoTo({ item }: { item: Item }) {
-  const { task, notice } = item;
+  const { task, notice, routine } = item;
   const sourceKey = notice?.key ?? task?.source_key;
   const key = sourceKey ? parseNoticeKey(sourceKey) : undefined;
   if (key?.reply) {
@@ -77,13 +77,25 @@ async function GoTo({ item }: { item: Item }) {
       </div>
     );
   }
+  const month = confirmMonth(routine?.key ?? task?.source_key ?? '');
+  if (month) {
+    const doc = await readSourceDocument(await createClient(), `confirm:${month}`);
+    const [y, m] = month.split('-').map(Number);
+    return (
+      <div className="flex flex-wrap gap-2">
+        {doc ? <Link href={`/documents?id=${doc.id}`} className={primaryButton}>{doc.status === 'draft' ? '작성 중인 확인서 열기' : '확인서 열기 · 인쇄'}</Link>
+          : routine && <Link href={routine.href} className={primaryButton}>확인서 만들기</Link>}
+        <Link href={`/hr/leave?y=${y}&m=${m}`} className={secondaryButton}>월별 기록 보기</Link>
+      </div>
+    );
+  }
   if (!task?.link) return null;
   const { screens, documents } = await getLinks();
   return <Link href={task.link} className={primaryButton}>{[...documents, ...screens].find((l) => l.href === task.link)?.label ?? '바로 가기'} 열기</Link>;
 }
 
 function Detail({ item, today, late }: { item: Item; today: string; late: boolean }) {
-  const { task, notice } = item;
+  const { task, notice, routine } = item;
   const closed = task && task.status !== 'open';
   const reply = notice && parseNoticeKey(notice.key)?.reply;
   const facts: [string, string][] = reply ? [['회신 기한', `${formatDay(notice.due)}까지`]] : notice
@@ -123,11 +135,11 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
               {reply ? (
                 <><option value="reply_full">계획서를 모두 냄 (2차 필요 없음)</option><option value="reply_partial">일부만 냄 (나머지는 2차)</option><option value="reply_none">안 냄 (2차 보냄)</option></>
               ) : (
-                <><option value="done">{notice ? '종이로 주고 서명을 받음' : '완료'}</option><option value="skipped">필요 없음</option></>
+                <><option value="done">{notice ? '종이로 주고 서명을 받음' : routine ? '전 직원 서명을 받음' : '완료'}</option><option value="skipped">필요 없음</option></>
               )}
             </select>
           </label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>메모</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
       )}
