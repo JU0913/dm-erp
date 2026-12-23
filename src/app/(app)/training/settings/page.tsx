@@ -15,26 +15,29 @@ import { saveCleanYear, saveCourse, saveTargets } from '../actions';
 export const metadata: Metadata = { title: '교육 대상·기준 | 디엠 ERP' };
 const FLAGS = [['privacy', '개인정보 취급'], ['pension', '퇴직연금 가입'], ['exempt', '교육에서 뺌']] as const;
 
+/** 넓은 화면에서는 직원 한 명이 한 줄인 표, 좁은 화면에서는 이름 아래에 칸을 쌓는다. */
+const COLUMNS = '@[40rem]:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_8.5rem_3.5rem_3.5rem_3.5rem] @[40rem]:gap-x-2';
+const caption = 'text-stone-600 @[40rem]:sr-only';
+const cell = `${input} @[40rem]:px-2`;
+
 function PersonRow({ person: p, today }: { person: Person; today: string }) {
   const flags = targetOf(p);
   return (
-    <fieldset className="rounded-xl border border-stone-200 px-4 py-3">
-      <legend className="px-1 text-sm font-semibold">{p.name} <span className="font-normal text-stone-500">{[p.department, p.position].filter(Boolean).join(' ')}</span></legend>
-      <div className="grid grid-cols-1 items-end gap-x-3 gap-y-1 sm:grid-cols-3">
-        <label className="block space-y-1 text-sm"><span className="text-stone-600">근무 구분</span>
-          <select name={`kind:${p.id}`} defaultValue={p.target?.work_kind ?? ''} className={input}>
-            <option value="">정하지 않음</option>{WORK_KINDS.map((k) => <option key={k}>{k}</option>)}
-          </select>
-        </label>
-        <label className="block space-y-1 text-sm"><span className="text-stone-600">관리감독자 지정일</span><input name={`supervisor:${p.id}`} type="date" max={today} defaultValue={p.target?.supervisor_on ?? ''} className={input} /></label>
-        <label className="block space-y-1 text-sm"><span className="text-stone-600">환경기술인 임명일</span><input name={`env:${p.id}`} type="date" max={today} defaultValue={p.target?.env_on ?? ''} className={input} /></label>
-        <div className="flex flex-wrap gap-x-5 sm:col-span-3">
-          {FLAGS.map(([key, name]) => (
-            <label key={key} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name={`${key}:${p.id}`} defaultChecked={flags[key]} className="size-5 accent-orange-600" />{name}</label>
-          ))}
-        </div>
+    <div role="group" aria-labelledby={`person-${p.id}`} className={`grid grid-cols-1 gap-3 py-4 text-sm @md:grid-cols-3 @[40rem]:items-center @[40rem]:py-2 ${COLUMNS}`}>
+      <p id={`person-${p.id}`} className="min-w-0 font-semibold @md:col-span-3 @[40rem]:col-span-1">{p.name} <span className="font-normal text-stone-500 @[40rem]:block @[40rem]:text-xs">{[p.department, p.position].filter(Boolean).join(' ')}</span></p>
+      <label className="block space-y-1"><span className={caption}>근무 구분</span>
+        <select name={`kind:${p.id}`} defaultValue={p.target?.work_kind ?? ''} className={cell}>
+          <option value="">정하지 않음</option>{WORK_KINDS.map((k) => <option key={k}>{k}</option>)}
+        </select>
+      </label>
+      <label className="block space-y-1"><span className={caption}>관리감독자 지정일</span><input name={`supervisor:${p.id}`} type="date" max={today} defaultValue={p.target?.supervisor_on ?? ''} className={cell} /></label>
+      <label className="block space-y-1"><span className={caption}>환경기술인 임명일</span><input name={`env:${p.id}`} type="date" max={today} defaultValue={p.target?.env_on ?? ''} className={cell} /></label>
+      <div className="flex flex-wrap gap-x-5 @md:contents">
+        {FLAGS.map(([key, name]) => (
+          <label key={key} className="flex min-h-11 items-center gap-2 @[40rem]:justify-center"><input type="checkbox" name={`${key}:${p.id}`} defaultChecked={flags[key]} className="size-5 shrink-0 accent-orange-600" /><span className="@[40rem]:sr-only">{name}</span></label>
+        ))}
       </div>
-    </fieldset>
+    </div>
   );
 }
 
@@ -83,7 +86,13 @@ async function Settings() {
           </ul>
           {people.length === 0 ? <p className="text-sm text-stone-500">등록한 직원이 없습니다.</p> : (
             <SaveForm action={saveTargets} submitLabel="직원 구분 저장" sticky>
-              <div className="space-y-3">{people.map((p) => <PersonRow key={p.id} person={p} today={today} />)}</div>
+              <div className="@container">
+                <div aria-hidden className={`sticky top-14 z-10 hidden items-end border-b border-stone-300 bg-white py-2 text-xs font-medium text-stone-600 @[40rem]:grid ${COLUMNS}`}>
+                  <span>직원</span><span>근무 구분</span><span>관리감독자 지정일</span><span>환경기술인 임명일</span>
+                  {FLAGS.map(([key, name]) => <span key={key} className="text-center">{name}</span>)}
+                </div>
+                <div className="divide-y divide-stone-200">{people.map((p) => <PersonRow key={p.id} person={p} today={today} />)}</div>
+              </div>
             </SaveForm>
           )}
         </section>
