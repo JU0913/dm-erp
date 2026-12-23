@@ -79,7 +79,10 @@ export async function savePayroll(_prev: ActionState, form: FormData): Promise<A
   const { values, error: invalid } = readFields(form, PAYROLL_FIELDS);
   if (invalid) return fail(invalid);
   if (values.account_no && !/^[0-9-]{6,30}$/.test(String(values.account_no))) return fail('계좌번호는 숫자와 - 만 써서 6자 이상 입력해 주세요.');
-  if ((values.severance_status === '정산 완료') !== Boolean(values.severance_settled_on)) return fail('퇴직금 정산일은 정산 완료일 때만, 꼭 함께 입력해 주세요.');
+  if ((values.severance_status === '정산 완료') !== Boolean(values.severance_settled_on)) return fail('퇴직할 때의 정산일은 정산 완료일 때만, 꼭 함께 입력해 주세요. 중간정산은 중간정산 칸에 적습니다.');
+  if (values.interim_note && !values.interim_settled_on) return fail('중간정산한 날을 입력해 주세요.');
+  if (hasResidentNo(String(values.interim_note ?? ''))) return fail(RESIDENT_NO_ERROR);
+  if (values.interim_settled_on && values.severance_settled_on && String(values.interim_settled_on) > String(values.severance_settled_on)) return fail('중간정산한 날은 퇴직할 때의 정산일보다 뒤일 수 없습니다.');
   const id = String(form.get('id'));
   const supabase = await createClient();
   const { data: updated, error: updateError } = await supabase.from('employee_payroll').update(values).eq('id', id).select('id');

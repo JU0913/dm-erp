@@ -91,12 +91,18 @@ test('급여와 계좌는 지정받아야 보이고, 이력이 남는다', async
   await page.getByRole('link', { name: '수정' }).last().click();
   await page.getByLabel('은행').fill('가상은행');
   await page.getByLabel('계좌번호').fill('000-000-000000');
-  await page.getByLabel('퇴직금 정산', { exact: false }).first().selectOption('정산 완료');
+  await page.getByLabel('중간정산 사유').fill('가상 사유');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('중간정산한 날을 입력해 주세요')).toBeVisible();
+  await page.getByLabel('퇴직금 중간정산한 날').fill('2024-05-31');
+  await page.screenshot({ path: 'test-results/screens/v1.png', fullPage: true });
+  await page.getByLabel('퇴직할 때의 퇴직금 정산').selectOption('정산 완료');
   await page.getByRole('button', { name: '저장' }).click();
   await expect(page.getByText('정산 완료일 때만')).toBeVisible();
-  await page.getByLabel('퇴직금 정산일').fill('2025-12-31');
+  await page.getByLabel('퇴직할 때의 정산일').fill('2025-12-31');
   await page.getByRole('button', { name: '저장' }).click();
   await expect(page.getByText('000-000-000000')).toBeVisible();
+  await expect(page.getByText('가상 사유')).toBeVisible();
 
   await page.goto('/settings/users');
   await page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 있음' }).getByRole('button', { name: '권한 거두기' }).click();
