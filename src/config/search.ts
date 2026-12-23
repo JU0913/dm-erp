@@ -8,7 +8,7 @@ export type SearchHit = { kind: SearchKind; label: string; sub?: string; href: s
 /** 메뉴 id별 관련 낱말. */
 const WORDS: Record<string, string> = {
   tasks: '업무 마감 우선순위 위험도 기한 투두',
-  documents: '증명서 양식 발행 인쇄 재직증명서 퇴직증명서 위임장 사용인감계 공문 확인서 주주명부',
+  documents: '증명서 양식 발행 인쇄 재직증명서 퇴직증명서 위임장 사용인감계 공문 확인서 주주명부 환경기술인 임명장',
   'corp-profile': '회사정보 사업자번호 법인번호 등록번호 대표자 주소 전화 상호',
   'corp-brand': '로고 도장 직인 인감 브랜드',
   'corp-bank': '계좌번호 통장 은행',
@@ -16,7 +16,8 @@ const WORDS: Record<string, string> = {
   leave: '휴가 월차 반차 조기퇴근 결근 공가 근태 월별 기록 배정',
   sites: '지점 정비소 주소',
   letters: '공문서',
-  'training-status': '법정의무교육 정기교육 신규교육 특별교육 안전보건교육 산업안전 성희롱 예방교육 장애인 인식개선 개인정보 퇴직연금 괴롭힘 관리감독자 채용 시 MSDS 이수 미이수',
+  'training-status': '법정의무교육 정기교육 신규교육 특별교육 안전보건교육 산업안전 성희롱 예방교육 장애인 인식개선 개인정보 퇴직연금 괴롭힘 관리감독자 채용 시 MSDS 이수 미이수 환경기술인',
+  'training-plan': '1년치 교육일정표 교육계획서 월별 교육 계획 연간계획 환경기술인',
   'training-sessions': '교육일지 참석자 서명부 출석 수료증 법정교육',
   'training-settings': '현장직 사무직 구분 관리감독자 지정일 교육 시간 주기',
   'settings-users': '계정 권한 관리자 로그인',

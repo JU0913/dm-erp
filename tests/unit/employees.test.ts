@@ -15,6 +15,12 @@ describe('직원 엑셀 읽기', () => {
     expect(errors[2]).toMatch(/주민등록번호/);
     expect(errors[3]).toMatch(/6번째 줄.*두 번/);
   });
+  it('근무 구분은 정해진 말만 받는다', () => {
+    const read = (kind: string) => readSheetRows([['이름', '입사일', '근무 구분'], ['가상', '2020-01-01', kind]]);
+    expect(read('현장직').rows[0].work_kind).toBe('현장직');
+    expect(read('').errors).toEqual([]);
+    expect(read('현장').errors[0]).toMatch(/현장직, 사무직, 대표/);
+  });
   it('주민등록번호·급여·계좌 열은 받지 않는다', () => {
     for (const title of ['주민등록번호', '주민 번호', '급여', '계좌번호']) expect(readSheetRows([['이름', '입사일', title], ['가상', '2020-01-01', '1']]).errors[0]).toMatch(/받지 않습니다/);
     expect(readSheetRows([['성함']]).errors[0]).toMatch(/제목이 필요/);

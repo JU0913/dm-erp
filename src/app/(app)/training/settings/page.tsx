@@ -6,27 +6,29 @@ import { card, input } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
-import { WORK_KINDS, type Course, type Person } from '@/lib/training';
-import { readCourses, readPeople } from '@/lib/training-data';
-import { saveCourse, saveTargets } from '../actions';
+import { targetOf, WORK_KINDS, type Course, type Person } from '@/lib/training';
+import { readYearChecks, readCourses, readPeople } from '@/lib/training-data';
+import { saveCleanYear, saveCourse, saveTargets } from '../actions';
 
 export const metadata: Metadata = { title: '교육 대상·기준 | 디엠 ERP' };
 const FLAGS = [['privacy', '개인정보 취급'], ['pension', '퇴직연금 가입'], ['exempt', '교육에서 뺌']] as const;
 
 function PersonRow({ person: p, today }: { person: Person; today: string }) {
+  const flags = targetOf(p);
   return (
     <fieldset className="rounded-xl border border-stone-200 px-4 py-3">
       <legend className="px-1 text-sm font-semibold">{p.name} <span className="font-normal text-stone-500">{[p.department, p.position].filter(Boolean).join(' ')}</span></legend>
-      <div className="grid grid-cols-1 items-end gap-x-3 gap-y-1 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-end gap-x-3 gap-y-1 sm:grid-cols-3">
         <label className="block space-y-1 text-sm"><span className="text-stone-600">근무 구분</span>
           <select name={`kind:${p.id}`} defaultValue={p.target?.work_kind ?? ''} className={input}>
             <option value="">정하지 않음</option>{WORK_KINDS.map((k) => <option key={k}>{k}</option>)}
           </select>
         </label>
         <label className="block space-y-1 text-sm"><span className="text-stone-600">관리감독자 지정일</span><input name={`supervisor:${p.id}`} type="date" max={today} defaultValue={p.target?.supervisor_on ?? ''} className={input} /></label>
-        <div className="flex flex-wrap gap-x-5 sm:col-span-2">
+        <label className="block space-y-1 text-sm"><span className="text-stone-600">환경기술인 임명일</span><input name={`env:${p.id}`} type="date" max={today} defaultValue={p.target?.env_on ?? ''} className={input} /></label>
+        <div className="flex flex-wrap gap-x-5 sm:col-span-3">
           {FLAGS.map(([key, name]) => (
-            <label key={key} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name={`${key}:${p.id}`} defaultChecked={p.target?.[key]} className="size-5 accent-orange-600" />{name}</label>
+            <label key={key} className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name={`${key}:${p.id}`} defaultChecked={flags[key]} className="size-5 accent-orange-600" />{name}</label>
           ))}
         </div>
       </div>
@@ -61,7 +63,8 @@ async function Settings() {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
   const supabase = await createClient();
   const today = todayInSeoul();
-  const [courses, all] = await Promise.all([readCourses(supabase), readPeople(supabase)]);
+  const [courses, all, checks] = await Promise.all([readCourses(supabase), readPeople(supabase), readYearChecks(supabase)]);
+  const thisYear = Number(today.slice(0, 4));
   const people = all.filter((p) => !p.left_on || p.left_on >= today);
   return (
     <div className="mx-auto max-w-6xl">
@@ -70,8 +73,10 @@ async function Settings() {
         <section className={card}>
           <h2 className="font-semibold">직원별 구분 {people.length}명</h2>
           <ul className="mb-4 mt-2 list-disc space-y-1 pl-5 text-sm text-stone-600">
-            <li><strong>근무 구분</strong>: 안전보건교육이 반기에 현장직 12시간, 사무직 6시간입니다. 대표는 안전보건교육 대상이 아닙니다.</li>
+            <li><strong>근무 구분</strong>: 안전보건교육이 반기에 현장직 12시간, 사무직 6시간입니다. 대표는 안전보건교육 대상이 아닙니다. 직원 화면에서 정한 것과 같은 값입니다.</li>
+            <li><strong>개인정보 취급·퇴직연금 가입</strong>: 빠뜨리지 않도록 처음에는 켜져 있습니다. 해당하지 않으면 끄세요.</li>
             <li><strong>관리감독자 지정일</strong>: 지정한 사람만 적습니다. 적으면 직원 정기교육 대신 해마다 16시간 교육을 챙깁니다.</li>
+            <li><strong>환경기술인 임명일</strong>: 임명된 사람만 적습니다. 임명일부터 1년 안에 첫 교육을, 그 뒤 3년마다 챙깁니다. 이미 받은 교육은 교육 기록에 적으세요.</li>
             <li><strong>교육에서 뺌</strong>: 장기 휴직처럼 교육할 수 없는 동안만 켜고, 돌아오면 끄세요.</li>
           </ul>
           {people.length === 0 ? <p className="text-sm text-stone-500">등록한 직원이 없습니다.</p> : (
@@ -80,10 +85,35 @@ async function Settings() {
             </SaveForm>
           )}
         </section>
+        <div className="space-y-6">
+        <section className={card}>
+          <h2 className="font-semibold">산재가 없었던 해의 시간 감면</h2>
+          <p className="mb-2 mt-1 text-sm text-stone-600">전년도에 산재가 <strong>한 건도 없었을 때만</strong> 그해의 정기 안전보건교육(근로자, 관리감독자)을 절반까지 줄일 수 있습니다. 해가 바뀐 뒤 <a href="https://portal.kosha.or.kr/" target="_blank" rel="noreferrer" className="font-medium text-orange-700 underline">산업안전포털</a>의 <strong>사업장 산업재해 현황 조회</strong>에서 전년도 결과를 확인하고, 화면을 저장하거나 인쇄해 보관하세요.</p>
+          <p className="mb-2 text-sm text-stone-500">산업재해율 확인서(조회결과) 발급은 2026년 12월 18일에 끝났습니다. 아직 승인되지 않은 산재는 조회에 안 나올 수 있으니 회사의 사고 기록과도 맞춰 보세요.</p>
+          <div className="divide-y divide-stone-100">
+            {[thisYear, thisYear + 1].map((year) => {
+              const check = checks.find((c) => c.year === year);
+              return (
+                <details key={year} className="py-1">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm"><span className="font-medium">{year}년 교육</span><span className="text-stone-500">{check?.no_accident ? '절반으로 줄임' : '원래 시간'}</span></summary>
+                  <div className="pb-3">
+                    <SaveForm action={saveCleanYear} submitLabel="저장">
+                      <input type="hidden" name="year" value={year} />
+                      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="no_accident" defaultChecked={check?.no_accident} className="size-5 shrink-0 accent-orange-600" />{year - 1}년 1월부터 12월까지 산재가 한 건도 없었습니다</label>
+                      <label className="block space-y-1.5 text-sm font-medium"><span>산재 현황을 조회한 날</span><input name="checked_on" type="date" max={today} defaultValue={check?.checked_on ?? ''} className={input} /></label>
+                      <label className="block space-y-1.5 text-sm font-medium"><span>증빙 보관 위치</span><input name="evidence" maxLength={200} defaultValue={check?.evidence} placeholder="예: 07_산업안전보건 폴더, 교육 기록철" className={input} /></label>
+                    </SaveForm>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
         <section className={card}>
           <h2 className="mb-2 font-semibold">교육 종류 {courses.length}개</h2>
           <div className="divide-y divide-stone-100">{courses.map((c) => <CourseRow key={c.id} course={c} />)}</div>
         </section>
+        </div>
       </div>
     </div>
   );

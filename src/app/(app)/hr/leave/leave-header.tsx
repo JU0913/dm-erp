@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Rules } from '@/components/ui/rules';
+import { PAGE_RULES } from '@/config/rules';
 
 const TABS = [['', '월별 기록'], ['/balance', '남은 연차'], ['/settings', '공휴일·기준']] as const;
 
@@ -18,6 +20,7 @@ export function LeaveHeader({ active, year, isAdmin, children }: { active: (type
           </Link>
         ))}
       </nav>
+      {isAdmin && <Rules rules={PAGE_RULES.leave} />}
     </div>
   );
 }

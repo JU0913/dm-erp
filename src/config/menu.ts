@@ -46,6 +46,7 @@ export const menuGroups: MenuGroup[] = [
   group('safety', '안전보건관리', ['위험성평가', 'TBM', '산업재해', '건강진단', '안전점검']),
   group('training', '교육관리', [
     ready('training-status', '교육 현황', '/training', ['admin']),
+    ready('training-plan', '연간 일정표', '/training/plan', ['admin']),
     ready('training-sessions', '교육 기록', '/training/sessions', ['admin']),
     ready('training-settings', '교육 대상·기준', '/training/settings', ['admin']),
   ]),
