@@ -8,6 +8,7 @@ import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
+import { accidentId, accidentPath } from '@/lib/accidents';
 import { createClient } from '@/lib/supabase/server';
 import { formatDays } from '@/lib/leave';
 import { isDesignation, parseNoticeKey } from '@/lib/notices';
@@ -93,6 +94,8 @@ async function GoTo({ item }: { item: Item }) {
   if (routine) return <Link href={routine.href} className={primaryButton}>{routine.label}</Link>;
   const code = trainingCode(task?.source_key ?? '');
   if (code) return <Link href={`/training?id=${code}`} className={secondaryButton}>교육 현황 보기</Link>;
+  const accident = accidentId(task?.source_key ?? '');
+  if (accident) return <Link href={accidentPath(accident)} className={secondaryButton}>산업재해 기록 보기</Link>;
   if (!task?.link) return null;
   const { screens, documents } = await getLinks();
   return <Link href={task.link} className={primaryButton}>{[...documents, ...screens].find((l) => l.href === task.link)?.label ?? '바로 가기'} 열기</Link>;
@@ -137,7 +140,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           {routine?.recorded ? (
             <>
               <input type="hidden" name="status" value="skipped" />
-              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">교육을 실시함으로 기록하면 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
+              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
             </>
           ) : (
           <label className="block space-y-1.5 text-sm font-medium"><span>처리 결과</span>
@@ -151,7 +154,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           </label>
           )}
           <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine && !routine.recorded ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? accidentId(routine.key) ? '예: 병원 소견이 3일 미만' : '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
       )}
       {task && !task.source_key && (

@@ -25,6 +25,7 @@ describe('양식 렌더러', () => {
     expect(render('{{doc.issued_on | date}}')).toBe('2026년 2월 5일');
   });
   it('입력한 글자 안의 자리표시자는 다시 해석하지 않는다', () => {
+    for (const [full, short] of [['주식회사 가상상사', '(주)가상상사'], ['가상상사 주식회사', '가상상사(주)'], ['(주)가상상사', '(주)가상상사']]) expect(render('{{input.name | corp}}', { name: full })).toBe(short);
     expect(render('{{input.name}}', { name: '{{company.legal_name}}' })).toBe('{{company.legal_name}}');
   });
   it('빈 필수 값은 표시하고, 빈 선택 값과 조건 구간은 비운다', () => {

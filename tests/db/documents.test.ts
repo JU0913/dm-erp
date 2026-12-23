@@ -43,6 +43,14 @@ describe('등록된 양식', () => {
   });
 });
 
+it('지금 쓰는 양식은 회사 이름을 줄여 쓰고 사업장 이름을 넣지 않는다', async () => {
+  const { rows } = await db.query('select distinct on (template_id) body_html from public.template_versions order by template_id, version desc');
+  for (const { body_html } of rows) {
+    expect(body_html).not.toMatch(/\{\{company\.legal_name\}\}|site\.name/);
+    expect(body_html).toContain('{{company.legal_name | corp}}');
+  }
+});
+
 describe('발행', () => {
   it('발행일에 유효한 상호가 들어가고, 이후 상호를 바꿔도 그대로다', async () => {
     const before = await draft(ids, 'letter', letter, `${YEAR}-05-31`);

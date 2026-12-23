@@ -29,6 +29,7 @@ export const TABLE_LABEL: Record<string, string> = {
   training_plans: '교육 일정',
   training_years: '교육 시간 감면',
   training_sessions: '교육 기록',
+  accidents: '산업재해',
 };
 export const ACTION_LABEL: Record<string, string> = {
   insert: '등록', update: '수정', delete: '삭제', issue: '발행', print: '인쇄',
@@ -43,6 +44,8 @@ const FIELD_LABEL: Record<string, string> = {
   code: '코드', section: '구분', cycle: '주기', audience: '대상', field_minutes: '현장직 시간(분)', office_minutes: '사무직 시간(분)', plan_month: '하기로 한 달', is_active: '사용',
   work_kind: '근무 구분', supervisor_on: '관리감독자 지정일', env_on: '환경기술인 임명일', privacy: '개인정보 취급', pension: '퇴직연금 가입', exempt: '교육 대상에서 뺌',
   no_accident: '전년도 산재 없음', checked_on: '산재 현황 조회한 날', evidence: '증빙 보관 위치', online_percent: '온라인 인정(%)',
+  victim: '다친 사람', occurred_on: '사고가 난 날', occurred_time: '시각', injury: '다친 곳과 정도', description: '사고 내용', cause: '원인', prevention: '재발방지 대책',
+  absence: '필요한 휴업', rest_days: '실제로 쉰 날수', claim: '산재 신청 결과', applied_on: '산재 신청한 날', decided_on: '승인·불승인된 날', reported_on: '조사표 낸 날',
   slot: '일정', skipped: '하지 않음',
   held_on: '교육한 날', starts_at: '시작 시각', ends_at: '끝난 시각', minutes: '교육 시간(분)', method: '교육 방법', place: '장소', instructor: '강사',
   content: '교육 내용', materials: '사용 자료', attendees: '참석자',
@@ -66,7 +69,7 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot' }[table];
+  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 

@@ -72,8 +72,8 @@ test('급여와 계좌는 지정받아야 보이고, 이력이 남는다', async
   await expect(page.getByText('따로 지정받은 사람만')).toBeVisible();
 
   await page.goto('/settings/users');
-  await page.getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 없음' }).getByRole('button', { name: '볼 수 있게 하기' }).click();
-  await expect(page.getByText('admin@example.test · 볼 수 있음')).toBeVisible();
+  await page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 없음' }).getByRole('button', { name: '볼 수 있게 하기' }).click();
+  await expect(page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByText('admin@example.test · 볼 수 있음')).toBeVisible();
 
   await page.goto(url);
   for (const [date, amount] of [['2021-01-01', '3000000'], ['2099-01-01', '3500000']]) {
@@ -99,8 +99,8 @@ test('급여와 계좌는 지정받아야 보이고, 이력이 남는다', async
   await expect(page.getByText('000-000-000000')).toBeVisible();
 
   await page.goto('/settings/users');
-  await page.getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 있음' }).getByRole('button', { name: '권한 거두기' }).click();
-  await expect(page.getByText('admin@example.test · 볼 수 없음')).toBeVisible();
+  await page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 있음' }).getByRole('button', { name: '권한 거두기' }).click();
+  await expect(page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByText('admin@example.test · 볼 수 없음')).toBeVisible();
   await page.goto('/settings/audit');
   await expect(page.getByRole('heading', { name: '변경 기록' })).toBeVisible();
   await expect(page.getByText('직원 급여')).toHaveCount(0);

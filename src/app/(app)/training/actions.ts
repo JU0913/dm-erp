@@ -8,6 +8,7 @@ import { isDate } from '@/lib/company';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
+import { readAccidentYears } from '@/lib/accident-data';
 import { createClient } from '@/lib/supabase/server';
 import { checkPlan, checkSession, HANDOUT, isSlot, planOf, TRAINING_START, type Plan, METHODS, WORK_KINDS, type SessionInput } from '@/lib/training';
 import { readCourses, readPeople, readPlans, readSession } from '@/lib/training-data';
@@ -167,6 +168,7 @@ export async function saveCleanYear(_prev: ActionState, form: FormData): Promise
   if (no_accident && (!checked_on || !evidence)) return fail('산재 현황을 조회한 날과 증빙 보관 위치를 적은 뒤에 켤 수 있습니다.');
   if (no_accident && checked_on! < `${year}-01-01`) return fail(`${year - 1}년이 끝나기 전의 조회 결과로는 확인할 수 없습니다. ${year}년 1월 1일 이후에 조회해 주세요.`);
   const supabase = await createClient();
+  if (no_accident && (await readAccidentYears(supabase)).get(year - 1)) return fail(`산업재해에 ${year - 1}년 기록이 있어 켤 수 없습니다.`);
   const { data, error } = await supabase.from('training_years').update({ no_accident, checked_on, evidence }).eq('year', year).select('id');
   if (error) return fail(SAVE_FAILED);
   if (!data.length && (await supabase.from('training_years').insert({ year, no_accident, checked_on, evidence })).error) return fail(SAVE_FAILED);
