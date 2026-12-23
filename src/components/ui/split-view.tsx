@@ -4,11 +4,11 @@ import { Suspense, type ReactNode } from 'react';
 import { card } from './styles';
 
 /** 목록 + 오른쪽 상세 패널. 1024px 미만에서는 상세를 열면 목록 대신 전체 화면으로 보여준다. */
-export function SplitView({ title, description, actions, list, detail, backHref }: {
-  title?: string; description?: string; actions?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
+export function SplitView({ title, description, actions, top, list, detail, backHref }: {
+  title?: string; description?: string; actions?: ReactNode; /** 목록 위에 놓는 것. 상세를 열기 전에는 전체 너비를 쓴다. */ top?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
 }) {
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className={`mx-auto ${top ? 'max-w-7xl' : 'max-w-6xl'}`}>
       {title && (
         <div className={`mb-6 flex-wrap items-start justify-between gap-4 ${detail ? 'hidden lg:flex' : 'flex'}`}>
           <div>
@@ -18,8 +18,9 @@ export function SplitView({ title, description, actions, list, detail, backHref 
           {actions}
         </div>
       )}
+      {top && !detail && <div className="mb-6">{top}</div>}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
-        <div className={`min-w-0 space-y-6 ${detail ? 'hidden lg:block' : ''}`}>{list}</div>
+        <div className={`min-w-0 space-y-6 ${detail ? 'hidden lg:block' : ''}`}>{detail && top}{list}</div>
         {detail ? (
           <section aria-label="상세" className={card}>
             <Link href={backHref} className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900 lg:hidden">

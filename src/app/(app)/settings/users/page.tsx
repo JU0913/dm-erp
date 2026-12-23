@@ -14,6 +14,7 @@ const card = 'rounded-2xl border border-stone-200 bg-white p-5';
 
 const AREAS = [
   { area: 'payroll', title: '급여·계좌를 볼 수 있는 사람', short: '급여·계좌', what: '전 직원의 급여와 계좌를' },
+  { area: 'labor_contract', title: '근로계약서·사직서를 볼 수 있는 사람', short: '근로계약', what: '전 직원의 근로계약서와 사직서 기록을' },
   { area: 'accident', title: '산업재해를 볼 수 있는 사람', short: '산업재해', what: '산업재해 기록을' },
 ] as const;
 

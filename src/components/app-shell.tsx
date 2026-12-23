@@ -1,23 +1,20 @@
 'use client';
 
 import {
-  ArrowLeft, BadgeCheck, BriefcaseBusiness, Building2, CalendarDays, Car, ChevronDown, FolderOpen, GraduationCap, HardHat,
-  Handshake, House, Leaf, ListTodo, LogOut, Megaphone, Menu, Package, PanelLeftClose, PanelLeftOpen, Scale,
-  Settings, UserRound, Users, Wallet, Wrench, X, type LucideIcon,
+  ArrowLeft, Building2, CalendarCheck, Car, ChevronDown, FolderOpen, Handshake, Hourglass, House, LogOut, Menu, Package,
+  PanelLeftClose, PanelLeftOpen, Settings, UserRound, Users, Wallet, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { signOut } from '@/app/login/actions';
 import { GlobalSearch } from '@/components/global-search';
-import { allMenuItems, menuGroups, settingsGroup, topMenu, visibleItems, type MenuGroup, type MenuItem } from '@/config/menu';
+import { allMenuItems, readyGroups, settingsGroup, soonGroup, topMenu, visibleItems, type MenuGroup, type MenuItem } from '@/config/menu';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
 
 const ICONS: Record<string, LucideIcon> = {
-  home: House, tasks: ListTodo, calendar: CalendarDays, documents: FolderOpen,
-  management: BriefcaseBusiness, corp: Building2, accounting: Wallet, hr: Users, legal: Scale,
-  business: BadgeCheck, 'auto-repair': Car, safety: HardHat, training: GraduationCap, environment: Leaf,
-  facility: Wrench, vendor: Handshake, customer: Users, general: Package, pr: Megaphone, settings: Settings,
+  home: House, tasks: CalendarCheck, documents: FolderOpen, hr: Users, 'auto-repair': Car, company: Building2,
+  accounting: Wallet, partner: Handshake, general: Package, settings: Settings, soon: Hourglass,
 };
 
 type ShellUser = { name: string; email: string; role: Role };
@@ -46,11 +43,6 @@ function ItemLink({ item, pathname, collapsed, onNavigate }: {
     >
       {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
       {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-      {!collapsed && item.status === 'soon' && (
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${active ? 'bg-white/20' : 'bg-stone-100 text-stone-500'}`}>
-          준비중
-        </span>
-      )}
     </Link>
   );
 }
@@ -62,7 +54,7 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
   role: Role; collapsed?: boolean; onExpand?: () => void; onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const activeGroup = [...menuGroups, settingsGroup].find((g) => g.items.some((i) => isActive(pathname, i.href)))?.id ?? null;
+  const activeGroup = [...readyGroups, settingsGroup, soonGroup].find((g) => g.items.some((i) => isActive(pathname, i.href)))?.id ?? null;
   // 큰 메뉴는 하나만 펼친다. 다른 화면으로 가면 그 화면이 있는 메뉴를 펼친다.
   const [openId, setOpenId] = useState(activeGroup);
   const [seenPath, setSeenPath] = useState(pathname);
@@ -96,7 +88,12 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
         </button>
         {isOpen && (
           <div ref={showWhole} className="ml-5 mt-0.5 space-y-0.5 border-l border-stone-200 pl-2">
-            {items.map((item) => <ItemLink key={item.id} item={item} pathname={pathname} onNavigate={onNavigate} />)}
+            {items.map((item, i) => (
+              <Fragment key={item.id}>
+                {item.section && item.section !== items[i - 1]?.section && <p className="px-3 pb-0.5 pt-2 text-xs font-medium text-stone-500">{item.section}</p>}
+                <ItemLink item={item} pathname={pathname} onNavigate={onNavigate} />
+              </Fragment>
+            ))}
           </div>
         )}
       </div>
@@ -109,9 +106,10 @@ function Nav({ role, collapsed, onExpand, onNavigate }: {
         <ItemLink key={item.id} item={item} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} />
       ))}
       <div className="my-2 shrink-0 border-t border-stone-200" />
-      {menuGroups.map(renderGroup)}
+      {readyGroups.map(renderGroup)}
       <div className="my-2 shrink-0 border-t border-stone-200" />
       {renderGroup(settingsGroup)}
+      {renderGroup(soonGroup)}
     </nav>
   );
 }

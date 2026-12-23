@@ -40,7 +40,7 @@ describe('촉구 기한은 회사 기한표와 같다', () => {
 
 it('급한 순서로 나누고, 처리한 기한은 다시 나오지 않는다', () => {
   const notices = [...leaveNotices(person('2026-03-16'), TODAY, HOLIDAYS), ...leaveNotices(person('2026-02-10', { id: 'b' }), TODAY, HOLIDAYS)];
-  const task = (extra: Partial<Task>): Task => ({ id: 't', source_key: null, employee_id: null, title: '가상 일', start_on: null, due_on: '2026-12-30', status: 'open', done_on: null, note: '', link: null, reply: null, risk: '보통', ...extra });
+  const task = (extra: Partial<Task>): Task => ({ id: 't', source_key: null, employee_id: null, title: '가상 일', start_on: null, due_on: '2026-12-30', status: 'open', done_on: null, note: '', link: null, reply: null, risk: '보통', kind: 'task' as const, at_time: null, ...extra });
   const board = buildBoard([task({}), task({ id: 'd', source_key: 'leave:monthly-1:a', status: 'done', done_on: TODAY })], notices, TODAY);
   expect(board.overdue.map((i) => i.ref)).toEqual(['leave:monthly-1:b']);
   expect(board.now.map((i) => i.ref)).toEqual(['leave:monthly-2:b', 't']); // 위험도가 높은 통지서가 먼저
@@ -56,7 +56,7 @@ it('부여 내역과 입사일 기준 일수를 보여준다', () => {
 });
 
 it('마감이 가까운 일이 먼저 나오고, 남은 날을 알려준다', () => {
-  const task = (id: string, start_on: string, due_on: string, risk: Risk = '보통'): Task => ({ id, source_key: null, employee_id: null, title: id, start_on, due_on, status: 'open', done_on: null, note: '', link: null, reply: null, risk });
+  const task = (id: string, start_on: string, due_on: string, risk: Risk = '보통'): Task => ({ id, source_key: null, employee_id: null, title: id, start_on, due_on, status: 'open', done_on: null, note: '', link: null, reply: null, risk, kind: 'task', at_time: null });
   const board = buildBoard([task('늦은 마감', '2026-12-01', '2027-01-20'), task('빠른 마감', '2026-12-20', '2026-12-24'), task('아직', '2026-12-28', '2026-12-29')], [], TODAY);
   expect(board.now.map((i) => i.title)).toEqual(['빠른 마감', '늦은 마감']);
   expect(board.soon.map((i) => i.title)).toEqual(['아직']);
@@ -66,7 +66,7 @@ it('마감이 가까운 일이 먼저 나오고, 남은 날을 알려준다', ()
 });
 
 it('3일 안에 마감인 일, 위험도, 마감일 순서로 매긴다', () => {
-  const task = (id: string, due_on: string, risk: Risk): Task => ({ id, source_key: null, employee_id: null, title: id, start_on: '2026-12-01', due_on, status: 'open', done_on: null, note: '', link: null, reply: null, risk });
+  const task = (id: string, due_on: string, risk: Risk): Task => ({ id, source_key: null, employee_id: null, title: id, start_on: '2026-12-01', due_on, status: 'open', done_on: null, note: '', link: null, reply: null, risk, kind: 'task', at_time: null });
   const { now } = buildBoard([task('보통 1월', '2027-01-05', '보통'), task('높음 2월', '2027-02-01', '높음'), task('낮음 내일', '2026-12-23', '낮음'), task('높음 모레', '2026-12-24', '높음'), task('높음 1월', '2027-01-10', '높음')], [], TODAY);
   expect(now.map((i) => i.title)).toEqual(['높음 모레', '낮음 내일', '높음 1월', '높음 2월', '보통 1월']);
 });
@@ -82,7 +82,7 @@ describe('월별 확인서 서명', () => {
     expect(list.find(([key]) => key === 'confirm:2027-05')?.[2]).toBe('2027-06-04'); // 6월 5일은 토요일
   });
   it('처리한 달은 다시 나오지 않고, 놓친 달은 기한 지남으로 남는다', () => {
-    const done: Task = { id: 'd', source_key: 'confirm:2027-01', employee_id: null, title: 'x', start_on: null, due_on: '2027-02-05', status: 'done', done_on: '2027-02-03', note: '', link: null, reply: null, risk: '보통' };
+    const done: Task = { id: 'd', source_key: 'confirm:2027-01', employee_id: null, title: 'x', start_on: null, due_on: '2027-02-05', status: 'done', done_on: '2027-02-03', note: '', link: null, reply: null, risk: '보통', kind: 'task' as const, at_time: null };
     const board = buildBoard([done], [], '2027-03-10', monthlyConfirms('2027-03-10', new Set()));
     expect(board.overdue.map((i) => i.ref)).toEqual(['confirm:2027-02']);
     expect(board.soon.map((i) => i.ref)).toEqual(['confirm:2027-03']);

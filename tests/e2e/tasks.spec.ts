@@ -19,7 +19,8 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
 
   await page.goto('/tasks');
-  const link = page.getByRole('link', { name: `월차 1차 촉구서 · ${NAME}` });
+  const list = page.getByRole('region', { name: '할 일 목록' });
+  const link = list.getByRole('link', { name: `월차 1차 촉구서 · ${NAME}` });
   await expect(link).toContainText('D-');
   await link.click();
   await expect(page.getByText('종이로 직접 주고')).toBeVisible();
@@ -45,7 +46,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await page.getByText(/처리한 일 \d+건 보기/).click();
   await expect(link).toContainText('완료');
   // 촉구서를 준 직원은 사용 계획서 확인이 나오고, 회신 기한 전에는 '안 냄'으로 적을 수 없다.
-  const plan = page.getByRole('link', { name: `사용 계획서 확인 · ${NAME}` }).first();
+  const plan = list.getByRole('link', { name: `사용 계획서 확인 · ${NAME}` }).first();
   await plan.click();
   await page.getByLabel('처리 결과').selectOption('reply_none');
   await page.getByRole('button', { name: '처리 기록' }).click();
@@ -55,8 +56,8 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await page.getByRole('button', { name: '처리 기록' }).click();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.getByText(/그 뒤의 할 일 \d+건 보기/).click();
-  await expect(page.getByRole('link', { name: `월차 추가 촉구서 · ${NAME}` })).toBeVisible();
-  await expect(page.getByRole('link', { name: `월차 2차 지정 통보서 · ${NAME}` })).toHaveCount(0);
+  await expect(list.getByRole('link', { name: `월차 추가 촉구서 · ${NAME}` })).toBeVisible();
+  await expect(list.getByRole('link', { name: `월차 2차 지정 통보서 · ${NAME}` })).toHaveCount(0);
   await page.getByText(/처리한 일 \d+건 보기/).click();
   await expect(page.getByRole('link', { name: `사용 계획서 확인 · ${NAME} (모두 냄)` })).toBeVisible();
   await link.click();
@@ -65,7 +66,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await expect(link).toContainText('D-');
 
   await page.goto('/tasks?new');
-  await page.getByLabel('할 일', { exact: false }).first().fill(`${NAME} 확인`);
+  await page.getByRole('textbox', { name: '할 일 (필수)' }).fill(`${NAME} 확인`);
   await page.getByLabel('시작일').fill('2099-01-02');
   await page.getByLabel('마감일').fill('2099-01-01');
   await page.getByRole('button', { name: '추가', exact: true }).click();
@@ -75,7 +76,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await page.getByLabel('마감일').fill(day);
   await page.getByLabel('바로 갈 화면').selectOption('/documents/new?template=seal_registration');
   await page.getByRole('button', { name: '추가', exact: true }).click();
-  const own = page.getByRole('link', { name: `${NAME} 확인` });
+  const own = list.getByRole('link', { name: `${NAME} 확인` });
   await expect(own).toContainText('오늘 마감');
   await own.click();
   await page.getByRole('link', { name: '수정', exact: true }).click();
@@ -101,7 +102,48 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
 
 test('직원에게는 할 일 메뉴가 없다', async ({ page }) => {
   await login(page, 'staff@example.test');
-  await expect(page.getByRole('link', { name: '할 일' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '할 일·일정' })).toHaveCount(0);
   await page.goto('/tasks');
   await expect(page.getByRole('link', { name: '할 일 추가' })).toHaveCount(0);
+});
+
+test('일정을 추가하면 달력에 나오고, 할 일 마감도 같은 달력에 보인다', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await login(page, 'admin@example.test');
+  const calendar = page.getByRole('region', { name: '달력' });
+  await page.goto('/tasks?m=2098-05');
+  await expect(calendar.getByRole('heading', { name: '2098년 5월' })).toBeVisible();
+  await calendar.getByRole('link', { name: '2098-05-14 일정 추가' }).click();
+  await expect(page.getByLabel('날짜')).toHaveValue('2098-05-14');
+  await page.getByRole('textbox', { name: '일정 (필수)' }).fill(`${NAME} 방문`);
+  await page.getByLabel('시각').fill('14:30');
+  await page.getByLabel('끝나는 날').fill('2098-05-13');
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(page.getByText('시작하는 날보다 빠를 수 없습니다')).toBeVisible();
+  await page.getByLabel('끝나는 날').fill('2098-05-15');
+  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `${NAME} 방문` })).toBeVisible();
+  await expect(calendar.getByRole('link', { name: `${NAME} 방문` })).toHaveCount(2);
+  await expect(calendar.getByRole('link', { name: `14:30 ${NAME} 방문` })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '처리 기록' })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/screens/k1.png', fullPage: true });
+  await calendar.getByRole('link', { name: '다음 달' }).click();
+  await expect(calendar.getByRole('heading', { name: '2098년 6월' })).toBeVisible();
+  await calendar.getByRole('link', { name: '이번 달' }).click();
+  await page.waitForLoadState('networkidle');
+  await page.screenshot({ path: 'test-results/screens/k2.png', fullPage: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: 'test-results/screens/k3.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/tasks?m=2027-01');
+  await calendar.getByRole('link', { name: /안전보건교육/ }).first().click();
+  await expect(page.getByLabel('상세').getByRole('heading', { name: /안전보건교육/ })).toBeInViewport();
+  await page.screenshot({ path: 'test-results/screens/k4.png' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/tasks?m=2098-05');
+  await calendar.getByRole('link', { name: `14:30 ${NAME} 방문` }).click();
+  await page.getByRole('button', { name: '삭제' }).click();
+  await page.goto('/tasks?m=2098-05');
+  await expect(calendar.getByRole('link', { name: `${NAME} 방문` })).toHaveCount(0);
 });

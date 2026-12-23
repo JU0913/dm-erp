@@ -32,11 +32,14 @@ test('조기퇴근을 배정하고, 칸을 바꾸면 남은 연차가 달라진�
   const cell = (day: string) => page.getByRole('combobox', { name: `${NAME} ${day}`, exact: true });
   await expect(cell('2098-01-10')).toHaveValue('조'); // 1주차 금요일
   await expect(cell('2098-01-31')).toHaveValue(''); // 4주차 금요일은 정시퇴근
-  await expect(cell('2098-01-01')).toHaveCount(0); // 공휴일
+  await expect(cell('2098-01-01').locator('option')).toHaveText(['·', '휴']); // 공휴일과 주말에는 휴일근무만
+  await cell('2098-01-04').selectOption('휴'); // 토요일
+  await cell('2098-01-16').selectOption('지');
   await cell('2098-01-14').selectOption('연');
   await cell('2098-01-15').selectOption('반');
   const row = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: NAME, exact: true }) });
   await expect(row.getByRole('cell').last()).toHaveText('1.5');
+  await expect(row).toContainText('지1 휴1');
   await page.reload();
   await expect(cell('2098-01-14')).toHaveValue('연');
   await page.screenshot({ path: 'test-results/screens/leave-month.png', fullPage: true });
@@ -55,7 +58,7 @@ test('조기퇴근을 배정하고, 칸을 바꾸면 남은 연차가 달라진�
   await page.setViewportSize({ width: 360, height: 800 });
   for (const path of ['/hr/leave?y=2098&m=1', '/hr/leave/balance?y=2098', '/hr/leave/settings?y=2098']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: '연차', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '연차·근태', exact: true })).toBeVisible();
     await expect(page.getByText('불러오는 중')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.screenshot({ path: `test-results/screens/leave-m-${path.split(/[/?]/)[3] ?? 'month'}.png` });
@@ -93,7 +96,7 @@ test('2026년 입사자는 쓴 월차를 적어야 촉구 대상이 정해진다
   await page.screenshot({ path: 'test-results/screens/c1.png', fullPage: true });
 
   await page.goto('/tasks');
-  const task = page.getByRole('link', { name: `월차 1차 촉구서 · ${WHO}` });
+  const task = page.getByRole('region', { name: '할 일 목록' }).getByRole('link', { name: `월차 1차 촉구서 · ${WHO}` });
   await expect(task).toContainText('2026년 4월~12월에 생긴 월차 9일 (쓴 일수 입력 필요)');
   await task.click();
   await page.getByRole('link', { name: '쓴 일수 입력하기' }).waitFor();

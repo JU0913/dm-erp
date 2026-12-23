@@ -9,7 +9,7 @@ export function LeaveHeader({ active, year, isAdmin, children }: { active: (type
   return (
     <div className="mb-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">연차</h1>
+        <h1 className="text-2xl font-bold">연차·근태</h1>
         {children}
       </div>
       <nav aria-label="연차 메뉴" className="flex gap-1 border-b border-stone-200">

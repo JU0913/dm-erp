@@ -54,9 +54,9 @@ export async function cancelInvite(_prev: ActionState, form: FormData): Promise<
 }
 
 /** 민감 영역 열람 권한을 주거나 거둔다. 변경 기록에 남는다. */
-export async function toggleGrant(area: 'payroll' | 'accident', _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function toggleGrant(area: 'payroll' | 'labor_contract' | 'accident', _prev: ActionState, form: FormData): Promise<ActionState> {
   if ((await requireUser()).role !== 'admin') return fail('권한이 없습니다.');
-  if (area !== 'payroll' && area !== 'accident') return fail('권한이 없습니다.');
+  if (!['payroll', 'labor_contract', 'accident'].includes(area)) return fail('권한이 없습니다.');
   const user_id = String(form.get('id'));
   const supabase = await createClient();
   const { data: revoked, error } = await supabase.from('sensitive_grants').update({ deleted_at: new Date().toISOString() })

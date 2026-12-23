@@ -66,16 +66,16 @@ for (const width of [360, 390, 1280]) {
     await fits('home');
     if (width < 1024) {
       await page.getByRole('button', { name: '메뉴 열기' }).click();
-      await page.getByRole('button', { name: '안전보건관리' }).click();
+      await page.getByRole('button', { name: '준비중 메뉴' }).click();
       await fits('menu');
-      await page.getByRole('link', { name: 'TBM' }).click();
+      await page.getByRole('link', { name: '위험성평가·TBM' }).click();
     } else {
       await page.getByRole('button', { name: '사이드바 접기' }).click();
       await fits('collapsed');
-      await page.getByRole('button', { name: '안전보건관리' }).click();
-      await page.getByRole('link', { name: 'TBM' }).click();
+      await page.getByRole('button', { name: '준비중 메뉴' }).click();
+      await page.getByRole('link', { name: '위험성평가·TBM' }).click();
     }
-    await expect(page.getByRole('heading', { name: 'TBM' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '위험성평가·TBM' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const [path, title] of [
       ['/settings/users', '사용자·권한'], ['/settings/audit', '변경 기록'], ['/corp/profile', '법인정보'],

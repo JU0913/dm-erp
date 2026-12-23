@@ -7,8 +7,8 @@ const find = (query: string, role: 'admin' | 'staff' = 'admin') => matchHits(scr
 
 describe('화면 찾기', () => {
   it('이름이 같은 화면을 먼저, 관련 낱말로도 찾는다', () => {
-    expect(find('연차')[0]).toBe('연차');
-    expect(find('월차')).toEqual(expect.arrayContaining(['연차', '남은 연차']));
+    expect(find('연차')[0]).toBe('연차·근태');
+    expect(find('월차')).toEqual(expect.arrayContaining(['연차·근태', '남은 연차']));
     expect(find('사업자번호')).toEqual(['법인정보']);
     expect(find('직 원')).toContain('직원');
     expect(find('없는낱말')).toEqual([]);

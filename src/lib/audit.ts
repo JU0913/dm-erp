@@ -1,4 +1,5 @@
 import { BANK_FIELDS, COMPANY_FIELDS, SITE_FIELDS } from '@/lib/company';
+import { CONTRACT_FIELDS, RESIGN_FIELDS } from '@/lib/papers';
 import { BASIC_FIELDS, PAY_FIELDS, PAYROLL_FIELDS, PRIVATE_FIELDS } from '@/lib/employees';
 import { isRole, ROLE_LABEL } from '@/lib/roles';
 
@@ -30,12 +31,14 @@ export const TABLE_LABEL: Record<string, string> = {
   training_years: '교육 시간 감면',
   training_sessions: '교육 기록',
   accidents: '산업재해',
+  corp_papers: '법인서류',
+  employee_papers: '근로계약·퇴사',
 };
 export const ACTION_LABEL: Record<string, string> = {
   insert: '등록', update: '수정', delete: '삭제', issue: '발행', print: '인쇄',
 };
 const FIELD_LABEL: Record<string, string> = {
-  ...Object.fromEntries([...COMPANY_FIELDS, ...BANK_FIELDS, ...SITE_FIELDS, ...BASIC_FIELDS, ...PRIVATE_FIELDS, ...PAYROLL_FIELDS, ...PAY_FIELDS].map((f) => [f.key, f.label])),
+  ...Object.fromEntries([...RESIGN_FIELDS, ...CONTRACT_FIELDS, ...COMPANY_FIELDS, ...BANK_FIELDS, ...SITE_FIELDS, ...BASIC_FIELDS, ...PRIVATE_FIELDS, ...PAYROLL_FIELDS, ...PAY_FIELDS].map((f) => [f.key, f.label])),
   name: '이름', role: '역할', display_name: '이름', deleted_at: '사용 중지·취소', area: '영역',
   effective_from: '시행일', ended_on: '사용 종료일', primary_color: '대표 색', storage_path: '파일', mime: '형식',
   leave_exempt: '연차 대상에서 뺌', day: '날짜', year: '연도', early_leave_days: '조기퇴근 1회 차감(일)',
@@ -46,6 +49,7 @@ const FIELD_LABEL: Record<string, string> = {
   no_accident: '전년도 산재 없음', checked_on: '산재 현황 조회한 날', evidence: '증빙 보관 위치', online_percent: '온라인 인정(%)',
   victim: '다친 사람', occurred_on: '사고가 난 날', occurred_time: '시각', injury: '다친 곳과 정도', description: '사고 내용', cause: '원인', prevention: '재발방지 대책',
   absence: '필요한 휴업', rest_days: '실제로 쉰 날수', claim: '산재 신청 결과', applied_on: '산재 신청한 날', decided_on: '승인·불승인된 날', reported_on: '조사표 낸 날',
+  dated_on: '시행·발급일', kind: '구분', at_time: '시각', end_on: '끝나는 날(퇴직일)',
   slot: '일정', skipped: '하지 않음',
   held_on: '교육한 날', starts_at: '시작 시각', ends_at: '끝난 시각', minutes: '교육 시간(분)', method: '교육 방법', place: '장소', instructor: '강사',
   content: '교육 내용', materials: '사용 자료', attendees: '참석자',
@@ -53,9 +57,10 @@ const FIELD_LABEL: Record<string, string> = {
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
-  'revision_of_id', 'revision_no', 'pdf_file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id']);
+  'revision_of_id', 'revision_no', 'pdf_file_id', 'file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id']);
 
 const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음', planned: '예정' };
+const KIND: Record<string, string> = { task: '할 일', event: '일정', contract: '근로계약서', resign: '퇴사', articles: '정관', business: '사업자등록증', registry: '법인등기부등본', repair: '자동차정비업 등록증' };
 
 function show(key: string, value: unknown) {
   if (key === 'deleted_at') return value ? '예' : '아니요';
@@ -63,6 +68,7 @@ function show(key: string, value: unknown) {
   if (key === 'attendees') return (value as { name: string; minutes: number }[]).map((a) => `${a.name}${a.minutes ? ` ${a.minutes}분` : ''}`).join(', ') || '없음';
   if (key === 'input') return value ? '있음' : '없음';
   if (key === 'status') return DOC_STATUS[String(value)] ?? String(value);
+  if (key === 'kind') return KIND[String(value)] ?? String(value);
   if (key === 'role' && isRole(value)) return ROLE_LABEL[value];
   return value === null || value === undefined || value === '' ? '없음' : String(value);
 }

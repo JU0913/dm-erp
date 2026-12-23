@@ -13,7 +13,7 @@ import { readTraining, readYearChecks } from '@/lib/training-data';
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 async function readTasks(supabase: Client): Promise<Task[]> {
-  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply, risk').is('deleted_at', null)
+  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply, risk, kind, at_time').is('deleted_at', null)
     .order('due_on', { ascending: false }).limit(1000);
   if (error) throw new Error('할 일을 읽지 못했습니다.');
   return data as Task[];
