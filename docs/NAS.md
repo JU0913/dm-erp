@@ -42,6 +42,8 @@ DS220+ · DSM 7.0.1 · Docker 20.10.3 · docker-compose 1.28.5에 맞췄다. 회
 6. **접속** — `https://NAS주소:3443`. 첫 비밀번호는 `report/first-login.txt`에 있고, 로그인하면 본인 비밀번호로 바꾼다.
    브라우저 경고를 없애려면 `for-pc/install-certificate.bat`을 접속할 PC에서 한 번 실행한다. 이 인증서는 이 주소에만 쓸 수 있다.
 
+설치가 중간에 멈추면 `report/2-install.txt`의 끝부분에 무엇이 켜지지 않았는지 적힌다. 고친 뒤 `2-install.sh`를 다시 실행하면 끝나지 않은 설치는 `unfinished` 폴더로 옮기고 처음부터 만든다. 설치가 끝난 뒤에는 `unfinished`를 지워도 된다.
+
 공유 폴더의 위치가 `볼륨 1`이 아니면 `/volume1`의 숫자를 바꾼다.
 
 테스트하는 동안 **원본은 PC의 ERP**다. NAS에 적은 내용은 PC로 돌아오지 않는다.

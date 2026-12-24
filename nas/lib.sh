@@ -20,6 +20,9 @@ guard() {
     *) stop "이 프로그램은 이름이 dm-erp 또는 dm-erp-test인 공유 폴더에서만 실행됩니다. 지금 위치: $DIR" ;;
   esac
   [ "$(printf '%s' "$DIR" | tr -cd '/' | wc -c)" = 2 ] || stop "공유 폴더 바로 아래에 두어야 합니다. 지금 위치: $DIR"
+}
+
+docker_ready() {
   command -v docker >/dev/null || stop "Docker를 찾지 못했습니다. 패키지 센터에서 Docker가 실행 중인지 확인하세요."
   docker info >/dev/null 2>&1 || stop "Docker가 꺼져 있습니다. 패키지 센터에서 Docker를 실행하세요."
   command -v docker-compose >/dev/null || stop "docker-compose를 찾지 못했습니다."
@@ -44,6 +47,18 @@ compose() {
 }
 tool() { compose run --rm -T jobs node /tools/tools.mjs "$@"; }
 
+# 문제가 생겼을 때 무엇이 켜지지 않았는지 보내 줄 수 있게 상태와 기록을 적고 멈춘다. 비밀번호는 가린다.
+fail() {
+  local name id
+  for name in db auth rest storage web app; do
+    id="$(compose ps -q "$name" 2>/dev/null)"
+    [ -n "$id" ] || { say "-- $name: 없음"; continue; }
+    say "-- $name: $(docker inspect --format '{{.State.Status}}, 다시 켜진 횟수 {{.RestartCount}}' "$id")"
+    docker logs --tail 12 "$id" 2>&1 | cut -c1-300 | sed -E 's#(postgres(ql)?://[^:]+:)[^@]+@#\1***@#g'
+  done
+  stop "$*"
+}
+
 # 이름과 분: 컨테이너가 정상(healthy)이 될 때까지 기다린다.
 healthy() {
   local id state i
@@ -53,6 +68,5 @@ healthy() {
     [ "$state" = healthy ] && return 0
     sleep 5
   done
-  say "$1 기록:"; compose logs --tail 30 "$1" 2>&1 | sed -E 's#(postgres(ql)?://[^:]+:)[^@]+@#\1***@#g'
   return 1
 }

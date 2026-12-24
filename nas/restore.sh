@@ -4,6 +4,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/app/lib.sh"
 guard
 begin restore
+docker_ready
 name="${1:-}"
 [ -f "$DIR/config/ready" ] || stop "아직 설치되지 않았습니다."
 if ! printf '%s' "$name" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}$' || [ ! -f "$DIR/backups/$name/data.json" ]; then
