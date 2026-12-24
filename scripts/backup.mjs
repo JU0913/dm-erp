@@ -3,7 +3,7 @@
 //   npm run restore -- backups/날짜-시각 --overwrite   → 지금 데이터를 모두 지우고 백업 시점으로 되돌림
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
@@ -31,7 +31,16 @@ async function listTables(db) {
 const migrations = async (db) => (await db.query('select version from supabase_migrations.schema_migrations order by 1')).rows.map((r) => r.version);
 const sqlName = (table) => table.split('.').map(quote).join('.');
 
+/** 바로 전에 끝난 백업 폴더. 올린 파일은 바뀌지 않으므로 그 백업의 것을 다시 쓴다. */
+async function lastBackup() {
+  const names = existsSync('backups') ? (await readdir('backups')).sort().reverse() : [];
+  return names.map((n) => path.join('backups', n)).find((d) => existsSync(path.join(d, 'data.json')));
+}
+/** 전에 받아 둔 파일이면 디스크를 더 쓰지 않게 같은 파일로 잇는다. 이을 수 없으면 false. */
+const reuse = async (from, to) => { try { await link(from, to); return true; } catch { return false; } };
+
 async function backup(db, storage) {
+  const before = await lastBackup();
   const now = new Date();
   const stamp = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium' }).format(now).replace(' ', '-').replaceAll(':', '');
   const dir = path.join('backups', stamp);
@@ -46,10 +55,11 @@ async function backup(db, storage) {
   await db.query('commit');
 
   for (const file of tables['public.files']) {
-    const { data: blob, error } = await storage.from(file.storage_bucket).download(file.storage_path);
-    if (error) throw new Error(`파일을 받지 못했습니다: ${file.storage_path} (${error.message})`);
     const target = path.join(dir, 'files', file.storage_bucket, file.storage_path);
     await mkdir(path.dirname(target), { recursive: true });
+    if (before && await reuse(path.join(before, 'files', file.storage_bucket, file.storage_path), target)) continue;
+    const { data: blob, error } = await storage.from(file.storage_bucket).download(file.storage_path);
+    if (error) throw new Error(`파일을 받지 못했습니다: ${file.storage_path} (${error.message})`);
     await writeFile(target, Buffer.from(await blob.arrayBuffer()));
   }
   // 파일까지 모두 받은 뒤에 쓴다. data.json이 있으면 완전한 백업이다.
@@ -66,9 +76,11 @@ async function restore(db, storage, dir) {
   if (missing.length) throw new Error(`DB가 백업보다 오래된 버전입니다. 최신 코드에서 npx supabase migration up을 먼저 실행하세요. (${missing.join(', ')})`);
 
   // 파일을 먼저 확인하고 올려서, 빠진 파일이 있으면 DB를 건드리지 않고 멈춘다.
-  const files = await Promise.all(data.tables['public.files'].map(async (f) => ({ ...f, body: await readFile(path.join(dir, 'files', f.storage_bucket, f.storage_path)) })));
+  // 교육자료가 크므로 한꺼번에 읽지 않고 하나씩 올린다.
+  const files = data.tables['public.files'].map((f) => ({ ...f, from: path.join(dir, 'files', f.storage_bucket, f.storage_path) }));
+  await Promise.all(files.map((f) => access(f.from)));
   for (const file of files) {
-    const { error } = await storage.from(file.storage_bucket).upload(file.storage_path, file.body, { contentType: file.mime, upsert: true });
+    const { error } = await storage.from(file.storage_bucket).upload(file.storage_path, await readFile(file.from), { contentType: file.mime, upsert: true });
     if (error) throw new Error(`파일을 올리지 못했습니다: ${file.storage_path} (${error.message})`);
   }
 

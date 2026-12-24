@@ -11,7 +11,7 @@ export type MenuItem = {
   /** 다른 자리에 있는 화면을 한 번 더 보여주는 바로가기. */
   alias?: boolean;
 };
-export type MenuNode = MenuItem | { id: string; label: string; nodes: MenuNode[] };
+export type MenuNode = MenuItem | { id: string; label: string; /** 폴더 이름을 누르면 열리는 메인화면. */ href?: string; nodes: MenuNode[] };
 export type MenuGroup = { id: string; label: string; nodes: MenuNode[] };
 
 const ADMIN = ['admin'] as const;
@@ -20,6 +20,9 @@ const ready = (id: string, label: string, href: string, roles?: readonly Role[])
 const reg = (key: RegisterKey, label: string = REGISTERS[key].label): MenuItem => ready(key, label, registerPath(key), ADMIN);
 const tabs = (label: string, ...list: MenuItem[]): MenuItem => ({ ...list[0], id: `${list[0].id}-menu`, label, tabs: list });
 const folder = (id: string, label: string, ...nodes: MenuNode[]): MenuNode => ({ id, label, nodes });
+export const areaPath = (id: string) => `/area/${id}`;
+/** 메인화면이 있는 폴더. */
+const area = (id: string, label: string, ...nodes: MenuNode[]): MenuNode => ({ id, label, href: areaPath(id), nodes });
 
 export const topMenu: MenuItem[] = [ready('home', '홈', '/'), ready('tasks', '할 일·일정', '/tasks', ADMIN)];
 export const bottomMenu: MenuItem[] = [ready('documents', '문서보관함', '/documents'), { ...ready('ai', 'AI 비서', '/ai', ADMIN), status: 'soon' }];
@@ -47,19 +50,21 @@ export const menuGroups: MenuGroup[] = [
     reg('taxes'), reg('director-money'), reg('closing'),
   ] },
   { id: 'repair', label: '자동차정비사업', nodes: [
-    folder('safety', '안전보건관리',
+    ready('check-board', '검사·점검 통합현황', '/checks', ADMIN),
+    area('safety', '안전보건관리',
       reg('safety-policy'),
       folder('risk', '위험성평가', reg('risk-rules', '실시규정'), reg('risk-training'), reg('risk-meetings'), reg('risk-assessments'), reg('risk-actions')),
       folder('checks', '안전점검', reg('tbm'), reg('patrol'), reg('equipment-checks')),
       tabs('재해관리·아차사고·재발방지', ready('accidents', '산업재해', '/safety/accidents', ADMIN), reg('near-miss')),
       reg('safety-budget'), reg('safety-review'),
-      folder('training', '교육관리',
+      { ...folder('training', '교육관리',
         tabs('교육현황·교육기록', ready('training-status', '교육 현황', '/training', ADMIN), ready('training-sessions', '교육 기록', '/training/sessions', ADMIN)),
-        ready('training-plan', '연간 교육일정표', '/training/plan', ADMIN), ready('training-settings', '교육대상·기준', '/training/settings', ADMIN), reg('training-files')),
+        ready('training-plan', '연간 교육일정표', '/training/plan', ADMIN), ready('training-settings', '교육대상·기준', '/training/settings', ADMIN),
+        tabs('교육자료·증빙', ready('training-proofs', '교육자료·증빙', '/training/files', ADMIN), reg('training-files'))), href: '/training' },
       folder('health', '근로자 건강관리', reg('work-environment'), reg('health-checks'), reg('msds', 'MSDS·유해물질 관리'))),
-    folder('environment', '환경관리', reg('env-manager', '환경기술인·법정교육'), reg('air-facility'), reg('air-log'), reg('air-measure'), reg('greenlink'), reg('filters'), reg('waste')),
-    folder('facility', '시설·설비·법정검사', reg('equipment'), reg('inspections'), reg('maintenance'), reg('fire-electric')),
-    folder('license', '정비업 인허가', reg('repair-changes'), reg('technicians')),
+    area('environment', '환경관리', reg('env-manager', '환경기술인·법정교육'), reg('air-facility'), reg('air-log'), reg('air-measure'), reg('greenlink'), reg('filters'), reg('waste')),
+    area('facility', '시설·설비·법정검사', reg('equipment'), reg('inspections'), reg('maintenance'), reg('fire-electric')),
+    area('license', '정비업 인허가', reg('repair-changes'), reg('technicians')),
   ] },
   { id: 'partner', label: '거래처·고객관리', nodes: [reg('partners'), reg('insurers'), reg('customers'), reg('leads', '영업·고객유입 현황')] },
   { id: 'general', label: '총무·홍보관리', nodes: [
@@ -74,6 +79,7 @@ export const settingsGroup: MenuGroup = {
 };
 
 export const deptPath = (id: string) => `/dept/${id}`;
+export const AREAS = ['safety', 'environment', 'facility', 'license'] as const;
 export const isFolder = (node: MenuNode): node is Extract<MenuNode, { nodes: MenuNode[] }> => 'nodes' in node;
 export const canSee = (item: MenuItem, role: Role) => !item.roles || item.roles.includes(role);
 /** 볼 수 있는 메뉴만 남긴다. 빈 폴더는 없앤다. */
@@ -87,7 +93,7 @@ export const visibleNodes = (nodes: MenuNode[], role: Role): MenuNode[] => nodes
 /** 메뉴에 있는 화면 하나와, 그 화면까지 가는 길. */
 export type Screen = MenuItem & { group: MenuGroup | null; trail: { id: string; label: string; href?: string }[]; menu: MenuItem };
 const walk = (group: MenuGroup, nodes: MenuNode[], trail: Screen['trail']): Screen[] => nodes.flatMap((node): Screen[] => {
-  if (isFolder(node)) return walk(group, node.nodes, [...trail, { id: node.id, label: node.label }]);
+  if (isFolder(node)) return walk(group, node.nodes, [...trail, { id: node.id, label: node.label, href: node.href }]);
   if (node.alias) return [];
   return (node.tabs ?? [node]).map((tab) => ({ ...tab, group, menu: node, trail: node.tabs ? [...trail, { id: node.id, label: node.label, href: node.href }] : trail }));
 });
@@ -103,3 +109,10 @@ export const findScreen = (pathname: string): Screen | undefined => allMenuItems
 export const registerScreen = (key: string) => allMenuItems.find((s) => s.href === registerPath(key));
 /** 큰 메뉴에 들어 있는 관리대장. */
 export const registersOf = (groupId: string): RegisterKey[] => allMenuItems.filter((s) => s.group?.id === groupId && s.id in REGISTERS).map((s) => s.id as RegisterKey);
+/** 메인화면이 있는 폴더에 들어 있는 화면들. */
+export const screensOf = (areaId: string) => allMenuItems.filter((s) => s.trail.some((t) => t.id === areaId));
+/** 폴더를 찾아 그 위의 폴더까지 알려준다. */
+export function findArea(id: string): { group: MenuGroup; node: Extract<MenuNode, { nodes: MenuNode[] }> } | undefined {
+  for (const group of menuGroups) for (const node of group.nodes) if (isFolder(node) && node.id === id && node.href === areaPath(id)) return { group, node };
+  return undefined;
+}

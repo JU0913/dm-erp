@@ -1,5 +1,6 @@
 // 메뉴마다 쓰는 관리대장의 칸. 화면과 저장 구조는 모두 같고 여기서 칸만 다르다.
 // 법정 주기나 기한은 여기에 적지 않는다. 확인되지 않은 규칙을 지어내지 않고, 기한은 사용자가 적는다.
+import { PAGE_RULES, type Rule } from '@/config/rules';
 import type { FieldDef } from '@/lib/company';
 
 export type Register = {
@@ -24,6 +25,9 @@ export type Register = {
   /** 지정받은 사람만 보는 민감 영역. DB의 work_area()와 같아야 한다. */
   area?: 'payroll' | 'health_check' | 'litigation';
   hint?: { text: string; links?: { href: string; label: string }[] };
+  /** 담당 칸을 맨 위로 올려 그 기록의 주인공(직원)을 고르게 한다. */
+  person?: string;
+  rules?: Rule[];
 };
 
 const text = (key: string, label: string, hint?: string, max = 200): FieldDef => ({ key, label, hint, max });
@@ -44,7 +48,7 @@ export const REGISTERS = {
   meetings: task('주주총회·이사회', '안건', '회의하는 날', [pick('type', '회의 구분', '정기주주총회', '임시주주총회', '이사회'), text('attendees', '참석자'), long('decision', '결정한 내용')], { column: 'type' }),
   contracts: ledger('계약', '계약 이름', [pick('type', '구분', '임대차', '공급·구매', '용역', '금융·리스', '기타'), text('partner', '상대방'), date('start_on', '시작일'), won('amount', '금액')], { due: '계약 끝나는 날', column: 'partner' }),
   disputes: task('법률분쟁', '사건·분쟁 이름', '다음 기일·기한', [text('partner', '상대방'), pick('stage', '단계', '내용증명', '협의', '조정', '소송', '종결'), text('agency', '법원·기관'), long('progress', '진행 내용')], { area: 'litigation', column: 'stage' }),
-  permits: ledger('인허가·증명서', '인허가·증명서 이름', [text('agency', '관할 기관', '예: 서초구청'), text('number', '번호'), date('issued_on', '발급받은 날')], { due: '갱신·만료일', column: 'agency', hint: { text: '사업자등록증과 등기부등본 파일은 정관·법인서류에 있습니다.', links: [{ href: '/corp/papers', label: '법인서류 보기' }] } }),
+  permits: ledger('인허가·증명서', '인허가·증명서 이름', [pick('type', '종류', '정비업 등록', '대기배출시설', '건물·토지', '소방·위험물', '영업·세무', '기타'), text('agency', '관할 기관', '예: 서초구청'), text('number', '번호'), date('issued_on', '발급받은 날')], { due: '갱신·만료일', column: 'agency', hint: { text: '등록한 뒤 파일을 올리면 바로 보고 인쇄할 수 있습니다. 사업자등록증, 등기부등본, 정비업 등록증은 법인서류에 있습니다.', links: [{ href: '/corp/papers', label: '법인서류 보기' }] } }),
   // 02 인사·노무
   insurance: task('4대보험', '신고 내용', '신고 기한', [pick('type', '구분', '취득', '상실', '보수 변경', '기타'), text('person', '대상 직원'), text('agency', '신고한 곳')], { legal: true, column: 'type' }),
   // 03 재무·회계
@@ -69,25 +73,25 @@ export const REGISTERS = {
   'near-miss': task('아차사고·재발방지', '어떤 일이 있었나', '조치 기한', [must(date('on', '일어난 날')), text('place', '장소'), must(long('hazard', '위험요인·원인')), long('action', '재발방지 대책')], { equipment: 'optional', hazard: 'hazard', column: 'place', hint: { text: '사람이 다친 사고는 산업재해에 적습니다.', links: [{ href: '/safety/accidents', label: '산업재해' }] } }),
   'safety-budget': ledger('안전보건 예산 편성·집행', '예산 항목', [text('year', '연도', '예: 2027년', 20), pick('type', '구분', '보호구', '시설 개선', '교육', '점검·진단', '기타'), won('budget', '편성한 금액'), won('spent', '쓴 금액')], { column: 'type' }),
   'safety-review': task('업무수행 평가·이행점검', '평가·점검 내용', '점검하는 날', [text('period', '대상 기간', '예: 2027년 상반기'), text('person', '대상자'), long('content', '결과')], { column: 'period' }),
-  'training-files': ledger('교육자료·일지·서명부', '자료 이름', [text('course', '교육 종류'), date('on', '만든 날')], { column: 'course', hint: { text: '교육일지와 서명부는 교육 기록에서 바로 만듭니다. 여기에는 강의 자료와 서명받은 종이의 보관 위치를 적습니다.', links: [{ href: '/training/sessions', label: '교육 기록' }] } }),
+  'training-files': ledger('종이 서류 보관', '자료 이름', [text('course', '교육 종류'), date('on', '만든 날')], { column: 'course', hint: { text: '서명받은 종이의 보관 위치를 적습니다. 파일은 교육자료·증빙에 올립니다.', links: [{ href: '/training/files', label: '교육자료·증빙' }] } }),
   'work-environment': task('작업환경측정', '측정할 작업', '측정 기한', [text('agency', '측정 기관'), date('on', '측정한 날'), pick('result', '결과', '기준 안', '기준 넘음', '확인 중')], { legal: true, column: 'agency' }),
-  'health-checks': task('일반·특수건강진단', '대상 직원·내용', '검진 기한', [pick('type', '구분', '일반', '특수', '배치 전'), text('agency', '검진 기관'), date('on', '검진받은 날')], { legal: true, area: 'health_check', column: 'type', hint: { text: '받았는지만 적습니다. 병명이나 검사 결과는 적지 마세요.' } }),
-  msds: ledger('MSDS·유해물질', '제품 이름', [text('maker', '제조사'), text('place', '쓰는 곳'), pick('posted', 'MSDS 게시', '게시함', '아직'), date('revised_on', 'MSDS 개정일')], { due: '다음 확인일', column: 'posted' }),
+  'health-checks': task('일반·특수건강진단', '대상 직원·내용', '검진 기한', [pick('type', '구분', '일반', '특수', '배치 전'), text('agency', '검진 기관'), date('on', '검진받은 날')], { legal: true, area: 'health_check', column: 'agency', lead: 30, hint: { text: '글로는 받았는지만 적고, 결과표는 파일로 올립니다. 병명이나 개인별 결과는 적지 마세요.' } }),
+  msds: ledger('MSDS·유해물질', '제품 이름', [text('place', '쓰는 곳', '예: 도장·샌딩'), text('use', '쓰임', '예: 도료'), text('amount_text', '한 달 사용량', '예: 5 L'), text('maker', '제조사'), long('hazard', '유해성분'), pick('posted', 'MSDS 게시', '게시함', '아직'), date('revised_on', 'MSDS 개정일')], { due: '다음 확인일', column: 'use' }),
   // 04 환경
   'env-manager': ledger('환경기술인 선임', '환경기술인 이름', [pick('type', '분야', '대기', '수질', '기타'), date('on', '임명한 날'), date('reported_on', '신고한 날'), text('agency', '신고한 곳')], { column: 'type', hint: { text: '법정교육 기한은 교육 현황에서 자동으로 계산합니다.', links: [{ href: '/training', label: '교육 현황' }, { href: '/documents/new?template=env_appointment', label: '임명장 만들기' }] } }),
   'air-facility': task('대기배출시설 신고·변경', '신고·변경 내용', '신고 기한', [text('agency', '관할 기관'), text('number', '접수·증명 번호'), date('on', '접수한 날')], { legal: true, equipment: 'optional', column: 'agency' }),
   'air-log': task('방지시설 운영일지', '운영 내용', '작성하는 날', [text('hours', '가동 시간', '예: 09:00~17:00', 50), long('content', '점검·특이사항')], { equipment: 'required', lead: 1, column: 'hours' }),
   'air-measure': task('대기 자가측정', '측정할 배출구', '측정 기한', [text('agency', '측정 대행업체'), date('on', '측정한 날'), pick('result', '결과', '기준 안', '기준 넘음', '확인 중')], { legal: true, equipment: 'optional', column: 'agency' }),
   greenlink: task('IoT·그린링크', '점검·조치 내용', '확인하는 날', [text('partner', '관리 업체'), long('content', '확인한 내용')], { equipment: 'optional', column: 'partner' }),
-  filters: task('필터·활성탄 교체', '교체 내용', '교체 예정일', [pick('type', '종류', '필터', '활성탄', '기타'), text('amount_text', '수량', '예: 4장'), text('partner', '교체 업체'), date('on', '교체한 날')], { equipment: 'required', column: 'type' }),
+  filters: task('필터·활성탄 교체', '교체 내용', '교체 예정일', [pick('type', '종류', '필터', '활성탄', '기타'), text('amount_text', '수량', '예: 4장'), text('partner', '교체 업체'), date('on', '교체한 날')], { equipment: 'optional', column: 'type' }),
   waste: task('폐기물·해당 환경업무', '폐기물·업무 내용', '처리 기한', [text('partner', '처리 업체'), text('amount_text', '배출량', '예: 200kg'), date('on', '넘긴 날')], { legal: true, column: 'partner' }),
   // 04 시설·인허가
   equipment: ledger('설비대장', '설비 이름', [pick('type', '종류', '리프트', '도장부스', '압축기·압력용기', '지게차', '검사·측정기기', '방지시설', '소방', '전기', '기타'), text('model', '제조사·모델'), text('number', '관리번호'), text('place', '설치한 곳'), date('on', '설치한 날')], { column: 'type', hint: { text: '여기에 한 번 등록하면 점검, 검사, 수리, 운영일지에서 골라 쓰고 이력이 모두 모입니다.' } }),
-  inspections: task('검사 일정·정도검사', '검사 이름', '검사 기한', [text('agency', '검사 기관'), date('on', '검사받은 날'), pick('result', '결과', '합격', '불합격', '확인 중')], { legal: true, equipment: 'optional', lead: 30, column: 'agency' }),
+  inspections: task('장비검사·정기점검', '검사 이름', '검사 기한', [text('agency', '검사 기관'), date('on', '검사받은 날'), pick('result', '결과', '합격', '불합격', '확인 중')], { legal: true, equipment: 'optional', lead: 30, column: 'agency' }),
   maintenance: task('유지보수·수리이력', '고장·수리 내용', '수리 예정일', [text('partner', '수리 업체'), won('cost', '비용'), date('on', '수리한 날')], { equipment: 'required', column: 'partner' }),
   'fire-electric': task('소방·전기관리', '점검 내용', '점검 기한', [pick('type', '구분', '소방', '전기'), text('partner', '점검 업체'), date('on', '점검한 날')], { legal: true, equipment: 'optional', column: 'type' }),
   'repair-changes': task('정비업 등록·변경', '등록·변경 내용', '신고 기한', [text('agency', '관할 기관'), date('occurred_on', '바뀐 날'), date('on', '접수한 날')], { legal: true, column: 'agency', hint: { text: '등록증은 법인서류에서 바로 보고 인쇄합니다.', links: [{ href: '/corp/papers?kind=repair', label: '정비업 등록증 보기' }] } }),
-  technicians: ledger('정비책임자·자격인력', '이름', [pick('type', '구분', '정비책임자', '정비 자격인력', '검사원'), text('license', '자격증'), date('on', '선임·취득한 날')], { due: '교육·갱신 기한', column: 'type' }),
+  technicians: ledger('정비책임자·자격인력', '이름', [must(pick('type', '구분', '정비책임자', '정비요원', '검사원')), must(pick('license', '자격증', '자동차정비기능사', '자동차정비산업기사', '자동차정비기사', '자동차차체수리기능사', '자동차보수도장기능사', '자동차검사기능사', '자동차검사산업기사', '기타')), text('number', '자격증 번호', undefined, 50), date('acquired_on', '자격 취득한 날'), date('on', '선임한 날(정비책임자)'), date('reported_on', '선임 신고한 날'), date('ended_on', '해임한 날·퇴사일'), date('closed_on', '해임 신고한 날'), date('trained_on', '정비기술교육 받은 날')], { due: '다음 정비기술교육 기한', column: 'type', person: '직원', rules: PAGE_RULES.technicians }),
   // 05 거래처·고객
   partners: ledger('거래처·담당자·명함', '거래처 이름', [text('person', '담당자'), text('phone', '전화', undefined, 50), text('email', '이메일', undefined, 100), text('biz_no', '사업자등록번호', undefined, 20), text('address', '주소')], { column: 'person' }),
   insurers: ledger('보험사·협력업체', '회사 이름', [pick('type', '구분', '보험사', '협력업체'), text('person', '담당자'), text('phone', '전화', undefined, 50), text('fax', '팩스', undefined, 50)], { due: '계약 끝나는 날', column: 'type' }),

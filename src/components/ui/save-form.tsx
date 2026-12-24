@@ -52,7 +52,7 @@ export function SaveForm({ action, submitLabel, sticky = false, clear = false, c
         </p>
       )}
       {children}
-      <div className={sticky ? 'sticky bottom-14 z-10 -mx-5 -mb-5 space-y-3 rounded-b-2xl border-t border-stone-200 bg-white px-5 py-3 lg:bottom-0' : compact ? 'contents' : 'space-y-4'}>
+      <div className={sticky ? 'sticky bottom-14 z-10 -mx-5 -mb-5 space-y-3 rounded-b-2xl border-t border-stone-200 bg-white px-5 py-3 lg:bottom-0 fit:-bottom-5 fit:py-2.5' : compact ? 'contents' : 'space-y-4'}>
         {state && <p role={state.ok ? 'status' : 'alert'} className={`col-span-full whitespace-pre-line text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
         {state?.confirmReplace && (
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">

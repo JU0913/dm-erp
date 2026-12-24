@@ -31,6 +31,8 @@ export const TABLE_LABEL: Record<string, string> = {
   training_plans: '교육 일정',
   training_years: '교육 시간 감면',
   training_sessions: '교육 기록',
+  training_files: '교육 파일',
+  app_settings: '설정',
   accidents: '산업재해',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { NoAccess } from '@/components/no-access';
 import { ConfirmButton } from '@/components/ui/save-form';
 import { requireUser } from '@/lib/auth';
-import { ROLE_LABEL, type Role } from '@/lib/roles';
+import { GRANT_AREAS, ROLE_LABEL, type Role } from '@/lib/roles';
 import { createClient } from '@/lib/supabase/server';
 import { toggleGrant } from './actions';
 import { CancelInviteForm, InviteForm, UserForm } from './forms';
@@ -11,12 +11,6 @@ import { CancelInviteForm, InviteForm, UserForm } from './forms';
 export const metadata: Metadata = { title: '사용자·권한 | 디엠 ERP' };
 
 const card = 'rounded-2xl border border-stone-200 bg-white p-5';
-
-const AREAS = [
-  { area: 'payroll', title: '급여·계좌를 볼 수 있는 사람', short: '급여·계좌', what: '전 직원의 급여와 계좌를' },
-  { area: 'labor_contract', title: '근로계약서·사직서를 볼 수 있는 사람', short: '근로계약', what: '전 직원의 근로계약서와 사직서 기록을' },
-  { area: 'accident', title: '산업재해를 볼 수 있는 사람', short: '산업재해', what: '산업재해 기록을' },
-] as const;
 
 async function Users() {
   const me = await requireUser();
@@ -59,7 +53,7 @@ async function Users() {
         </ul>
       </section>
 
-      {AREAS.map(({ area, title, short, what }) => (
+      {GRANT_AREAS.map(({ area, title, short, what }) => (
       <section key={area} id={area} aria-label={title} className={card}>
         <h2 className="font-semibold">{title}</h2>
         <p className="mt-1 text-sm text-stone-600">관리자도 여기서 지정해야 볼 수 있습니다. {area === 'payroll' && '부서담당과 직원은 직원 명단 자체가 보이지 않아 '}관리자만 지정할 수 있습니다.</p>

@@ -9,6 +9,8 @@ import { MaskFileInput } from '@/components/ui/mask-file';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Badge, Loading, SplitView } from '@/components/ui/split-view';
 import { card, input, primaryButton, secondaryButton } from '@/components/ui/styles';
+import { Rules } from '@/components/ui/rules';
+import { checkDef, checksOf, type CheckKey } from '@/config/checks';
 import { registerScreen } from '@/config/menu';
 import { findRegister, registerPath, statusesOf, type Register, type RegisterKey } from '@/config/registers';
 import { requireUser } from '@/lib/auth';
@@ -17,12 +19,16 @@ import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
 import { RISK_GUIDE, RISKS } from '@/lib/tasks';
 import {
-  byUrgency, canRepeat, dayOf, EVIDENCES, inPeriod, inState, isClosed, isPeriod, isRegisterKey, isState, matchesText, needsAction, PAPERS, PERIODS, showValue, STATES, workHref, workState, type WorkRecord,
+  byUrgency, canRepeat, carryOver, checkOf, dayOf, EVIDENCES, fieldsOf, inPeriod, inState, isClosed, isPeriod, isRegisterKey, isState, matchesText, needsAction, PAPERS, PERIODS, showValue, STATES, workHref, workState, type WorkRecord,
 } from '@/lib/work';
-import { canSeeWork, readWork, readWorkFiles } from '@/lib/work-data';
+import { newCheckHref } from '@/lib/checks';
+import { canSeeWork, readFileNames, readWork, readWorkFiles } from '@/lib/work-data';
+import { toggleGrant } from '../../settings/users/actions';
+import { CheckForm } from '../check-form';
+import { MsdsUpload } from '../msds-upload';
 import { addWorkFile, deleteWork, deleteWorkFile, finishWork, reopenWork, saveWork } from '../actions';
 
-type Query = { id?: string; q?: string; state?: string; period?: string; new?: string; edit?: string; done?: string; from?: string; due?: string };
+type Query = { id?: string; q?: string; state?: string; period?: string; new?: string; edit?: string; done?: string; from?: string; due?: string; check?: string };
 type Props = { params: Promise<{ menu: string }>; searchParams: Promise<Query> };
 type Person = { id: string; name: string; left_on: string | null };
 
@@ -51,7 +57,9 @@ async function WorkForm({ menu, register, record, source, due, equipment, people
         {record && <input type="hidden" name="id" value={record.id} />}
         {source && <input type="hidden" name="source_id" value={source.id} />}
         <h3 className={sectionTitle}>기본정보</h3>
-        <label className={label}><span>{register.title}<Need /></span><input name="title" required maxLength={200} defaultValue={record?.title ?? ''} className={input} /></label>
+        {register.person ? (
+          <label className={label}><span>{register.person}<Need /></span><select name="owner_id" required defaultValue={record?.owner_id ?? ''} className={input}><option value="">직원명부에서 고르기</option>{people.filter((p) => !p.left_on || p.id === record?.owner_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        ) : <label className={label}><span>{register.title}<Need /></span><input name="title" required maxLength={200} defaultValue={record?.title ?? ''} className={input} /></label>}
         <div className={pair}>
           {register.due && <label className={label}><span>{register.due}{register.kind === 'task' && <Need />}</span><input name="due_on" type="date" required={register.kind === 'task'} defaultValue={record?.due_on ?? due ?? ''} className={input} /></label>}
           <label className={label}><span>상태</span><select name="status" defaultValue={record?.status ?? statuses[0]} className={input}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -71,7 +79,7 @@ async function WorkForm({ menu, register, record, source, due, equipment, people
         )}
         <h3 className={sectionTitle}>담당·서류</h3>
         <div className={pair}>
-          <label className={label}><span>담당</span><select name="owner_id" defaultValue={record?.owner_id ?? ''} className={input}><option value="">정하지 않음</option>{people.filter((p) => !p.left_on || p.id === record?.owner_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          {!register.person && <label className={label}><span>담당</span><select name="owner_id" defaultValue={record?.owner_id ?? ''} className={input}><option value="">정하지 않음</option>{people.filter((p) => !p.left_on || p.id === record?.owner_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           <label className={label}><span>위험도 (늦었을 때의 피해)</span><select name="risk" defaultValue={record?.risk ?? '보통'} className={input}>{RISKS.map((r) => <option key={r} value={r}>{r}: {RISK_GUIDE[r]}</option>)}</select></label>
           <label className={label}><span>종이 서류</span><select name="paper" defaultValue={record?.paper ?? '필요 없음'} className={input}>{PAPERS.map((p) => <option key={p}>{p}</option>)}</select></label>
           <label className={label}><span>보관 위치</span><input name="paper_place" maxLength={200} defaultValue={record?.paper_place} placeholder="받았으면 적기. 예: 안전 서류철 3번" className={input} /></label>
@@ -121,18 +129,22 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
   const actions = all.filter((r) => r.source_id === record.id);
   const history = record.menu === 'equipment' ? all.filter((r) => r.equipment_id === record.id).sort((a, b) => dayOf(b).localeCompare(dayOf(a))) : [];
   const owner = people.find((p) => p.id === record.owner_id);
-  const filled = register.fields.filter((f) => showValue(f, record.data[f.key]) !== '');
-  const blank = register.fields.filter((f) => !filled.includes(f));
+  const check = checkOf(record);
+  const fields = fieldsOf(record.menu, check);
+  const filled = fields.filter((f) => showValue(f, record.data[f.key]) !== '');
+  const blank = fields.filter((f) => !filled.includes(f));
+  const main = files.at(-1);
   const none = <span className="text-stone-400">없음</span>;
   const linked = (r: WorkRecord) => <Link href={workHref(r)} className="text-orange-700 underline">{r.title}</Link>;
   return (
     <div className="space-y-5">
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <div><h2 className="text-lg font-bold">{record.title}</h2><p className="text-sm text-stone-600">{register.label}</p></div>
+          <div><h2 className="text-lg font-bold">{record.title}</h2><p className="text-sm text-stone-600">{check ? checkDef(check).label : register.label}</p></div>
           <Badge>{workState(record, today)}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
+          {check && !isClosed(record) && <Link href={`${workHref(record)}&done`} className={primaryButton}>마친 검사 기록</Link>}
           {record.status !== '완료' && <Link href={`${workHref(record)}&edit`} className={secondaryButton}>수정</Link>}
           <a href={`/print/work/${record.menu}?id=${record.id}`} target="_blank" className={secondaryButton}><Printer aria-hidden className="size-4" />미리보기 · 출력</a>
           <ConfirmButton action={deleteWork} id={record.id} label="삭제" question={`'${record.title}'을(를) 삭제할까요?`} />
@@ -145,12 +157,21 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
           {register.due && <Row name={register.due}>{record.due_on ? formatDay(record.due_on) : none}</Row>}
           {register.equipment && <Row name="설비">{equipment ? linked(equipment) : none}</Row>}
           {filled.map((f) => <Row key={f.key} name={f.label}>{showValue(f, record.data[f.key])}</Row>)}
-          <Row name="담당">{owner?.name ?? none}</Row>
+          <Row name={register.person ?? '담당'}>{owner ? `${owner.name}${owner.left_on ? ` (${owner.left_on} 퇴사)` : ''}` : none}</Row>
           <Row name="위험도">{record.risk}</Row>
           {source && <Row name="이어진 기록">{linked(source)} ({findRegister(source.menu)?.label})</Row>}
         </dl>
         {blank.length > 0 && <p className="mt-2 text-xs text-stone-500">비어 있는 칸: {blank.map((f) => f.label).join(', ')}</p>}
       </section>
+      {main?.files && (
+        <section>
+          <div className="mb-2 flex items-center justify-between gap-2"><h3 className={`${sectionTitle} !mb-0 truncate`}>{main.name}</h3><a href={`/api/work-files/${main.id}`} target="_blank" className={`${secondaryButton} shrink-0`}><Printer aria-hidden className="size-4" />크게 열기 · 인쇄</a></div>
+          {main.files.mime === 'application/pdf' ? <iframe src={`/api/work-files/${main.id}#toolbar=0`} title={`${main.name} 보기`} loading="lazy" className="h-96 w-full rounded-xl border border-stone-200" />
+            // 로그인한 사람만 볼 수 있는 주소라 next/image로 다시 만들 수 없다.
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img src={`/api/work-files/${main.id}`} alt={main.name} className="w-full rounded-xl border border-stone-200" />}
+        </section>
+      )}
       <section>
         <h3 className={sectionTitle}>서류·첨부</h3>
         <p className="text-sm">종이 서류: {record.paper}{record.paper_place && ` · ${record.paper_place}`}</p>
@@ -169,7 +190,7 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
           <summary className="min-h-10 cursor-pointer py-2 font-medium text-orange-700">파일 올리기 (필요할 때만)</summary>
           <SaveForm key={files.length} action={addWorkFile} submitLabel="올리기">
             <input type="hidden" name="id" value={record.id} />
-            <MaskFileInput label="PDF나 사진 (20MB까지)" />
+            {record.menu === 'msds' ? <label className={label}><span>MSDS 파일 (PDF, 20MB까지)</span><input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp" className="block w-full text-sm font-normal" /></label> : <MaskFileInput label="PDF나 사진 (20MB까지)" />}
           </SaveForm>
         </details>
       </section>
@@ -188,7 +209,8 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
           <ul className="divide-y divide-stone-100 text-sm">{history.map((h) => <li key={h.id} className="flex items-center justify-between gap-3 py-2"><span>{linked(h)}<span className="block text-xs text-stone-500">{findRegister(h.menu)?.label} · {dayOf(h)}</span></span><Badge>{workState(h, today)}</Badge></li>)}</ul>
         </section>
       )}
-      {register.kind === 'task' && (
+      <Rules rules={check ? checkDef(check).rules : register.rules} />
+      {register.kind === 'task' && (!check || record.status === '완료') && (
         <section className="border-t border-stone-200 pt-4">
           {record.status === '완료' ? (
             <div className="space-y-3 text-sm">
@@ -206,18 +228,21 @@ async function Work({ params, searchParams }: Props) {
   const { menu } = await params;
   const register = findRegister(menu);
   if (!register || !isRegisterKey(menu)) notFound();
-  if ((await requireUser()).role !== 'admin') return <NoAccess />;
+  const user = await requireUser();
+  if (user.role !== 'admin') return <NoAccess />;
   const query = await searchParams;
   const supabase = await createClient();
   const title = registerScreen(menu)?.label ?? register.label;
   if (!(await canSeeWork(supabase, menu))) {
     return (
       <div className="mx-auto max-w-xl space-y-3 text-sm"><h1 className="text-xl font-bold">{title}</h1>
-        <p className={card}>개인정보가 많은 메뉴라 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p></div>
+        <div className={`${card} space-y-3`}><p>개인정보가 많은 메뉴라 관리자도 따로 지정해야 볼 수 있습니다. 아래 단추를 누르면 지금 로그인한 계정({user.name || user.email})이 볼 수 있게 됩니다. 누가 언제 켰는지 변경 기록에 남습니다.</p>
+          <ConfirmButton tone="primary" action={toggleGrant.bind(null, register.area!)} id={user.id} label="내가 볼 수 있게 하기" />
+          <p className="text-stone-500">거두거나 다른 관리자에게 주려면 <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 바꿉니다.</p></div></div>
     );
   }
   const today = todayInSeoul();
-  const [all, staff] = await Promise.all([readWork(supabase), supabase.from('employees').select('id, name, left_on').is('deleted_at', null).order('name')]);
+  const [all, attached, staff] = await Promise.all([readWork(supabase), checksOf(menu).length || menu === 'msds' || menu === 'permits' || menu === 'technicians' ? readFileNames(supabase) : [], supabase.from('employees').select('id, name, left_on').is('deleted_at', null).order('name')]);
   const people: Person[] = staff.data ?? [];
   const records = all.filter((r) => r.menu === menu).sort(byUrgency);
   const q = (query.q ?? '').trim().slice(0, 100);
@@ -229,9 +254,31 @@ async function Work({ params, searchParams }: Props) {
   const selected = records.find((r) => r.id === query.id);
   const equipment = all.filter((r) => r.menu === 'equipment' && (r.status !== '종료' || r.id === selected?.equipment_id));
   const column = register.fields.find((f) => f.key === register.column);
+  const withFile = new Set(attached.map((f) => f.record_id));
   const source = query.from ? all.find((r) => r.id === query.from) : undefined;
   const form = { menu, register, equipment, people };
-  const detail = query.new !== undefined ? <WorkForm key={`new-${source?.id}-${query.due}`} {...form} source={source} due={query.due} />
+  const checks = checksOf(menu);
+  const wanted = checks.find((c) => c === query.check);
+  const active = selected && checkOf(selected);
+  /** 새로 넣을 때는 지난번 같은 항목의 내용을 이어받아, 매번 같은 것을 다시 적지 않게 한다. */
+  const checkForm = (check: CheckKey, record?: WorkRecord) => {
+    const def = checkDef(check);
+    const past = record ? [] : records.filter((r) => checkOf(r) === check).sort((a, b) => dayOf(b).localeCompare(dayOf(a)));
+    const same = past[0] && past.every((r) => r.title === past[0].title && r.equipment_id === past[0].equipment_id);
+    const values = record?.data ?? (past[0] ? { ...carryOver(def, past[0].data, true), owner_id: past[0].owner_id, ...(same && { title: past[0].title, equipment_id: past[0].equipment_id }) } : def.defaults ?? {});
+    return (
+      <div key={`${check}-${record?.id ?? 'new'}-${query.done}`} className="space-y-4">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{def.label}</h2>
+          <span className="flex shrink-0 items-center gap-4 text-sm"><a href={`/print/work/${menu}?check=${check}`} target="_blank" className="inline-flex min-h-10 items-center gap-1 text-orange-700 hover:underline"><Printer aria-hidden className="size-4" />빈 양식 인쇄</a><Link href={record ? workHref(record) : registerPath(menu)} className="inline-flex min-h-10 items-center text-stone-600 hover:underline">닫기</Link></span></div>
+        <Rules rules={def.rules} />
+        <CheckForm check={check} record={record} values={values} mode={query.done !== undefined ? 'did' : 'plan'} today={today} files={record ? attached.filter((f) => f.record_id === record.id).length : 0}
+          equipment={equipment.map((e) => ({ id: e.id, name: [e.title, e.data.number, e.data.place].filter(Boolean).join(' · ') }))} people={people.filter((p) => !p.left_on || p.id === record?.owner_id)} />
+      </div>
+    );
+  };
+  const detail = query.new !== undefined && checks.length ? checkForm(wanted ?? checks[0])
+    : active && selected && !isClosed(selected) && (query.done !== undefined || query.edit !== undefined) ? checkForm(active, selected)
+    : query.new !== undefined ? <WorkForm key={`new-${source?.id}-${query.due}`} {...form} source={source} due={query.due} />
     : !selected ? undefined
       : query.edit !== undefined && selected.status !== '완료' ? <WorkForm key={`edit-${selected.id}`} {...form} record={selected} />
         : query.done !== undefined && register.kind === 'task' && !isClosed(selected) ? <FinishForm key={`done-${selected.id}`} record={selected} register={register} today={today} files={(await readWorkFiles(supabase, selected.id)).length} />
@@ -260,6 +307,9 @@ async function Work({ params, searchParams }: Props) {
               );
             })}
           </ul>
+          {menu === 'msds' && <MsdsUpload products={records.filter((r) => !isClosed(r)).map((r) => ({ id: r.id, title: r.title, has: withFile.has(r.id) }))} />}
+          {checks.length > 1 && <p className="flex flex-wrap gap-1.5">{checks.map((c) => <Link key={c} href={newCheckHref(c)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-stone-300 bg-white px-3 text-sm hover:bg-orange-50"><Plus aria-hidden className="size-3.5" />{checkDef(c).label}</Link>)}</p>}
+          <Rules rules={register.rules} />
           {register.hint && (
             <p className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm text-stone-800">{register.hint.text}
               {register.hint.links?.map((l) => <Link key={l.href} href={l.href} className="ml-2 inline-flex items-center gap-1 font-medium text-orange-700 underline">{l.label}<ExternalLink aria-hidden className="size-3" /></Link>)}</p>
@@ -276,12 +326,12 @@ async function Work({ params, searchParams }: Props) {
               <p className="px-4 py-10 text-center text-sm text-stone-600">{records.length ? '조건에 맞는 기록이 없습니다.' : '아직 등록한 기록이 없습니다. 오른쪽 위 등록을 누르세요.'}</p>
             ) : (
               <table className="w-full table-fixed text-sm">
-                <thead className="bg-stone-50"><tr><th className={th}>{register.title}</th>{column && <th className={`${th} hidden w-[22%] sm:table-cell`}>{column.label}</th>}{register.due && <th className={`${th} hidden w-28 sm:table-cell`}>기한</th>}<th className={`${th} w-24`}>상태</th></tr></thead>
+                <thead className="bg-stone-50"><tr><th className={th}>{register.title}</th>{column && <th className={`${th} hidden w-[24%] sm:table-cell`}>{checks.length ? '항목' : column.label}</th>}{register.due && <th className={`${th} hidden w-28 sm:table-cell`}>기한</th>}<th className={`${th} w-24`}>상태</th></tr></thead>
                 <tbody className="divide-y divide-stone-100">
                   {shown.map((r) => (
                     <tr key={r.id} className={r.id === selected?.id ? 'bg-orange-50' : 'hover:bg-stone-50'}>
-                      <td className="align-middle"><Link href={href({ id: r.id })} scroll={false} aria-current={r.id === selected?.id ? 'true' : undefined} className="block px-3 py-2.5 font-medium"><span className="block truncate">{r.title}</span>{r.due_on && <span className="block text-xs font-normal tabular-nums text-stone-500 sm:hidden">{r.due_on}까지</span>}</Link></td>
-                      {column && <td className={`${td} hidden truncate text-stone-600 sm:table-cell`}>{showValue(column, r.data[column.key])}</td>}
+                      <td className="align-middle"><Link href={href({ id: r.id })} scroll={false} aria-current={r.id === selected?.id ? 'true' : undefined} className="block px-3 py-2.5 font-medium"><span className="flex items-center gap-1.5"><span className="truncate">{r.title}</span>{withFile.has(r.id) && <Paperclip aria-label="파일 있음" className="size-3.5 shrink-0 text-stone-400" />}</span>{r.due_on && <span className="block text-xs font-normal tabular-nums text-stone-500 sm:hidden">{r.due_on}까지</span>}</Link></td>
+                      {column && <td className={`${td} hidden truncate text-stone-600 sm:table-cell`}>{((c) => (c ? checkDef(c).label : showValue(column, r.data[column.key])))(checkOf(r))}</td>}
                       {register.due && <td className={`${td} hidden whitespace-nowrap tabular-nums text-stone-600 sm:table-cell`}>{r.due_on ?? '-'}</td>}
                       <td className={td}><Badge>{needsAction(r, all) ? '조치 필요' : workState(r, today)}</Badge></td>
                     </tr>

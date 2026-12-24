@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
 import { signOut } from '@/app/login/actions';
 import { GlobalSearch } from '@/components/global-search';
 import { clearDrafts } from '@/components/ui/use-draft';
-import { bottomMenu, deptPath, findScreen, isFolder, menuGroups, settingsGroup, topMenu, visibleItems, visibleNodes, type MenuGroup, type MenuItem, type MenuNode } from '@/config/menu';
+import { bottomMenu, deptPath, findArea, findScreen, isFolder, menuGroups, settingsGroup, topMenu, visibleItems, visibleNodes, type MenuGroup, type MenuItem, type MenuNode } from '@/config/menu';
 import { formatDay } from '@/lib/dates';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
 
@@ -23,6 +23,8 @@ type ShellUser = { name: string; email: string; role: Role };
 /** 지금 화면이 속한 메뉴와 거기까지의 폴더. */
 function here(pathname: string) {
   const dept = pathname.match(/^\/dept\/([a-z]+)$/)?.[1];
+  const area = pathname.match(/^\/area\/([a-z]+)$/)?.[1];
+  if (area) return { screen: undefined, dept: undefined, group: findArea(area)?.group.id ?? null, menu: area, folders: [area] };
   const screen = dept ? undefined : findScreen(pathname);
   return { screen, dept, group: dept ?? screen?.group?.id ?? null, menu: screen?.menu.id, folders: screen?.trail.map((t) => t.id) ?? [] };
 }
@@ -69,10 +71,18 @@ function Nav({ role, collapsed, onExpand, onNavigate }: { role: Role; collapsed?
     const open = folders.includes(node.id);
     return (
       <div key={node.id}>
-        <button type="button" aria-expanded={open} onClick={() => setFolders((f) => (open ? f.filter((x) => x !== node.id) : [...f.filter((x) => !siblings.includes(x)), node.id]))}
-          className={`flex min-h-9 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm hover:bg-stone-100 ${at.folders.includes(node.id) ? 'font-semibold text-orange-800' : 'text-stone-700'}`}>
-          <span className="flex-1">{node.label}</span><ChevronRight aria-hidden className={`size-3.5 shrink-0 text-stone-400 transition-transform ${open ? 'rotate-90' : ''}`} />
-        </button>
+        {(() => {
+          const toggle = () => setFolders((f) => (open ? f.filter((x) => x !== node.id) : [...f.filter((x) => !siblings.includes(x)), node.id]));
+          const tone = node.id === at.menu ? 'bg-orange-100 font-semibold text-orange-800' : at.folders.includes(node.id) ? 'font-semibold text-orange-800 hover:bg-stone-100' : 'text-stone-700 hover:bg-stone-100';
+          const arrow = <ChevronRight aria-hidden className={`size-3.5 shrink-0 text-stone-400 transition-transform ${open ? 'rotate-90' : ''}`} />;
+          // 메인화면이 있는 폴더는 이름을 누르면 그 화면이 열리고, 화살표로 펼친다.
+          return node.href ? (
+            <div className="flex items-center gap-0.5">
+              <Link href={node.href} onClick={() => { if (!open) toggle(); onNavigate?.(); }} aria-current={node.id === at.menu ? 'page' : undefined} className={`flex min-h-9 min-w-0 flex-1 items-center rounded-xl px-3 py-1.5 text-sm ${tone}`}>{node.label}</Link>
+              <button type="button" aria-label={`${node.label} 하위 메뉴`} aria-expanded={open} onClick={toggle} className="grid size-9 shrink-0 place-items-center rounded-xl hover:bg-stone-100">{arrow}</button>
+            </div>
+          ) : <button type="button" aria-expanded={open} onClick={toggle} className={`flex min-h-9 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm ${tone}`}><span className="flex-1">{node.label}</span>{arrow}</button>;
+        })()}
         {open && <div className="ml-3 border-l border-stone-200 pl-1.5">{renderNodes(node.nodes, node.nodes.filter(isFolder).map((n) => n.id))}</div>}
       </div>
     );

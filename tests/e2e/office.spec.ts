@@ -45,7 +45,7 @@ test('모든 메뉴가 열리고, 로고를 누르면 홈으로 간다', async (
     };
     await open();
     if (name === '자동차정비사업') {
-      for (const folder of ['안전보건관리', '위험성평가', '안전점검', '교육관리', '근로자 건강관리', '환경관리', '시설·설비·법정검사', '정비업 인허가']) { await nav.getByRole('button', { name: folder, exact: true }).click(); await open(); }
+      for (const folder of ['안전보건관리', '위험성평가', '안전점검', '교육관리', '근로자 건강관리', '환경관리', '시설·설비·법정검사', '정비업 인허가']) { await nav.getByRole('button', { name: new RegExp(`^${folder}( 하위 메뉴)?$`) }).click(); await open(); }
     }
   }
   expect(hrefs.size).toBeGreaterThan(50);
@@ -87,7 +87,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   const check = await add(page, 'equipment-checks', async () => {
     await page.getByLabel('점검 내용').fill(`가상점검${run}`);
     await page.getByLabel('점검하는 날').fill(plus(-1));
-    await page.getByLabel('설비').selectOption({ label: lift });
+    await page.locator('select[name=equipment_id]').selectOption({ label: lift });
     await page.getByLabel('점검 결과').selectOption('조치 필요');
     await page.getByLabel('발견한 위험요인').fill('가상 유압 누유');
   });
@@ -121,7 +121,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await page.goto(check);
   await detail.getByRole('link', { name: '개선조치 만들기' }).click();
   await expect(page.getByLabel('위험요인')).toHaveValue('가상 유압 누유');
-  await expect(page.getByLabel('설비')).not.toHaveValue('');
+  await expect(page.locator('select[name=equipment_id]')).not.toHaveValue('');
   await page.getByLabel('개선할 내용').fill(`가상조치${run}`);
   await page.getByLabel('조치 기한').fill(plus(5));
   await shot(page, 'action-form');
@@ -274,7 +274,7 @@ test('빠른 업무등록과 홈 달력', async ({ page }) => {
 
 test('민감한 메뉴는 지정받아야 보이고, 카드번호와 주민등록번호는 저장되지 않는다', async ({ page }) => {
   await page.goto('/work/health-checks');
-  await expect(page.getByText('따로 지정받은 사람만')).toBeVisible();
+  await expect(page.getByText('관리자도 따로 지정해야 볼 수 있습니다')).toBeVisible();
   await page.goto('/print/work/health-checks');
   await expect(page.getByRole('heading', { name: '접근 권한이 없습니다' })).toBeVisible();
   await page.goto('/work/cards?new');

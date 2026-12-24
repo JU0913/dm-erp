@@ -13,6 +13,7 @@ export function screenOf(item: Item): Screen | undefined {
   const key = item.notice?.key ?? item.routine?.key ?? item.task?.source_key ?? '';
   if (key.startsWith('leave:') || key.startsWith('confirm:')) return screenAt('/hr/leave');
   if (key.startsWith('training')) return screenAt('/training');
+  if (key.startsWith('technician:')) return screenAt('/work/technicians');
   if (key.startsWith('accident:')) return screenAt('/safety/accidents');
   const link = item.routine?.href ?? item.task?.link;
   return link ? screenAt(link) : undefined;
