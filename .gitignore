@@ -47,3 +47,6 @@ next-env.d.ts
 
 # 회사 정보가 든 백업
 /backups/
+
+# npm install이 복사하는 PDF 표시용 파일 (scripts/copy-pdfjs.mjs)
+/public/pdfjs/

@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { NoAccess } from '@/components/no-access';
 import { sectionTitle, td, th } from '@/components/ui/board';
 import { Fields } from '@/components/ui/fields';
+import { MaskFileInput } from '@/components/ui/mask-file';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Badge, Loading, SplitView } from '@/components/ui/split-view';
 import { card, input, primaryButton, secondaryButton } from '@/components/ui/styles';
@@ -166,10 +167,9 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
         )}
         <details className="mt-2 text-sm">
           <summary className="min-h-10 cursor-pointer py-2 font-medium text-orange-700">파일 올리기 (필요할 때만)</summary>
-          <SaveForm action={addWorkFile} submitLabel="올리기">
+          <SaveForm key={files.length} action={addWorkFile} submitLabel="올리기">
             <input type="hidden" name="id" value={record.id} />
-            <label className={label}><span>PDF나 사진 (20MB까지)</span><input name="file" type="file" required accept="application/pdf,image/png,image/jpeg,image/webp" className="block w-full text-sm font-normal file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-stone-100 file:px-4 file:font-medium" /></label>
-            <label className="flex min-h-10 items-center gap-2"><input type="checkbox" name="masked" required className="size-4 accent-orange-600" />주민등록번호가 없거나 가렸습니다</label>
+            <MaskFileInput label="PDF나 사진 (20MB까지)" />
           </SaveForm>
         </details>
       </section>

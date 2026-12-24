@@ -150,7 +150,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   // 첨부
   await detail.getByText('파일 올리기').click();
   await detail.getByLabel(/PDF나 사진/).setInputFiles({ name: '가상사진.png', mimeType: 'image/png', buffer: PNG });
-  await detail.getByLabel(/주민등록번호가 없거나/).check();
+  await detail.getByLabel(/직접 확인했습니다/).check();
   await detail.getByRole('button', { name: '올리기' }).click();
   await expect(detail.getByRole('link', { name: '가상사진.png' })).toBeVisible();
   const file = await page.request.get((await detail.getByRole('link', { name: '가상사진.png' }).getAttribute('href'))!);
