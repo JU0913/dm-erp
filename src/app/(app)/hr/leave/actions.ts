@@ -9,7 +9,7 @@ import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import {
-  CODES, FIRST_YEAR, isEmployed, isExempt, isWorkday, LAST_YEAR, monthRange, planMonths, priorAccruals, readGrant, suggestGrant, type Code,
+  CODES, codesFor, FIRST_YEAR, isEmployed, isExempt, LAST_YEAR, monthRange, OFF_CODES, planMonths, priorAccruals, readGrant, suggestGrant, type Code,
 } from '@/lib/leave';
 import { readEmployees, readEntries, readGrants, readHolidays } from '@/lib/leave-data';
 import { createClient } from '@/lib/supabase/server';
@@ -22,11 +22,11 @@ const isYear = (year: number) => Number.isInteger(year) && year >= FIRST_YEAR &&
 /** 한 칸을 바꾼다. code가 null이면 출근(기록 지움). */
 export async function setEntry(employeeId: string, day: string, code: Code | null): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
-  if (!isDate(day) || (code !== null && !CODES.includes(code))) return fail(SAVE_FAILED);
+  if (!isDate(day) || (code !== null && ![...CODES, ...OFF_CODES].includes(code))) return fail(SAVE_FAILED);
   const supabase = await createClient();
   if (code !== null) {
     const [employees, holidays] = await Promise.all([readEmployees(supabase, day, day), readHolidays(supabase, day, day)]);
-    if (!isWorkday(day, new Set(holidays.map((h) => h.day)))) return fail('주말과 공휴일에는 적을 수 없습니다.');
+    if (!codesFor(day, new Set(holidays.map((h) => h.day))).includes(code)) return fail(code === '휴' ? '휴일근무는 주말과 공휴일에만 적습니다.' : '주말과 공휴일에는 휴일근무만 적을 수 있습니다.');
     if (!employees.some((e) => e.id === employeeId && isEmployed(e, day))) return fail('재직 기간이 아닌 날입니다.');
   }
   const { error } = await supabase.rpc('save_leave_entries', { rows: [{ employee_id: employeeId, work_date: day, code }], overwrite: true });
@@ -148,7 +148,7 @@ export async function addHoliday(_prev: ActionState, form: FormData): Promise<Ac
   const supabase = await createClient();
   const { error } = await supabase.from('holidays').insert({ day, name });
   if (error) return fail(error.message.includes('holidays_day_key') ? '이미 등록된 날입니다.' : SAVE_FAILED);
-  const stale = await readEntries(supabase, day, day);
+  const stale = (await readEntries(supabase, day, day)).filter((e) => e.code !== '휴');
   refresh();
   return {
     ok: true,

@@ -4,12 +4,49 @@
   color-scheme: light;
 }
 
+/* 색은 여기서만 정한다. 따뜻한 아이보리·웜그레이 바탕, 흰 카드, 짙은 회갈색 글씨, 테라코타 포인트. */
+/* 한 화면 맞춤. 창이 넉넉하면 페이지를 굴리지 않고 카드가 창을 채운다. 좁거나 낮은 창에서는 예전처럼 굴린다. */
+@custom-variant fit (@media screen and (min-width: 80rem) and (min-height: 38rem));
+@custom-variant unfit {
+  @media not screen, (max-width: 79.99rem), (max-height: 37.99rem) { @slot; }
+}
+
+@theme {
+  --color-stone-50: #faf8f5;
+  --color-stone-100: #f3efe9;
+  --color-stone-200: #e7e1d9;
+  --color-stone-300: #d5ccc1;
+  --color-stone-400: #a3978a;
+  --color-stone-500: #756b62;
+  --color-stone-600: #5c534b;
+  --color-stone-700: #473f39;
+  --color-stone-800: #342e2a;
+  --color-stone-900: #27221f;
+  --color-orange-50: #fcf3ec;
+  --color-orange-100: #f8e4d6;
+  --color-orange-200: #efcab2;
+  --color-orange-300: #dfa17c;
+  --color-orange-400: #d07a4c;
+  --color-orange-500: #c75f2b;
+  --color-orange-600: #b8501f;
+  --color-orange-700: #9a3f14;
+  --color-orange-800: #7c3413;
+  --color-orange-900: #5f2a12;
+  --color-red-600: #b42318;
+  --color-red-700: #a01c13;
+  --color-red-800: #861a13;
+  --radius-2xl: 0.75rem;
+  --radius-xl: 0.5rem;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.875rem;
+}
+
 @theme inline {
   --font-sans: var(--font-pretendard), "Malgun Gothic", sans-serif;
 }
 
 body {
-  background: #fafaf9;
+  background: #f5f2ed;
   color: var(--color-stone-900);
   font-family: var(--font-sans);
   word-break: keep-all;
@@ -21,6 +58,11 @@ body {
   outline-offset: 2px;
 }
 
+/* 칸 이름과 입력칸 사이를 띄운다. */
+label.block > span:first-child {
+  display: block;
+}
+
 /* 가는 스크롤 막대. 마우스를 올리거나 안에서 키보드로 움직일 때만 보인다. */
 .thin-scroll {
   scrollbar-width: thin;
@@ -30,4 +72,31 @@ body {
 .thin-scroll:hover,
 .thin-scroll:focus-within {
   scrollbar-color: var(--color-stone-300) transparent;
+}
+
+/* 한 화면 맞춤에서 카드에 다 들어가지 않는 줄은 반쯤 잘리지 않게 통째로 뺀다. 나머지는 '전체 보기'에 있다. 한 줄은 2.25rem이다. */
+@media screen and (min-width: 80rem) and (min-height: 38rem) {
+  @container (max-height: 6.89rem) { .fit-lines > :nth-child(n + 3), .fit-table tr:nth-child(n + 2) { display: none; } }
+  @container (max-height: 9.19rem) { .fit-lines > :nth-child(n + 4), .fit-table tr:nth-child(n + 3) { display: none; } }
+  @container (max-height: 11.49rem) { .fit-lines > :nth-child(n + 5), .fit-table tr:nth-child(n + 4) { display: none; } }
+  @container (max-height: 13.79rem) { .fit-lines > :nth-child(n + 6), .fit-table tr:nth-child(n + 5) { display: none; } }
+  @container (max-height: 16.09rem) { .fit-lines > :nth-child(n + 7), .fit-table tr:nth-child(n + 6) { display: none; } }
+  @container (max-height: 18.39rem) { .fit-lines > :nth-child(n + 8), .fit-table tr:nth-child(n + 7) { display: none; } }
+  @container (max-height: 20.69rem) { .fit-lines > :nth-child(n + 9), .fit-table tr:nth-child(n + 8) { display: none; } }
+  @container (max-height: 22.99rem) { .fit-lines > :nth-child(n + 10), .fit-table tr:nth-child(n + 9) { display: none; } }
+  @container (max-height: 25.29rem) { .fit-lines > :nth-child(n + 11), .fit-table tr:nth-child(n + 10) { display: none; } }
+  @container (max-height: 27.59rem) { .fit-lines > :nth-child(n + 12), .fit-table tr:nth-child(n + 11) { display: none; } }
+  @container (max-height: 29.89rem) { .fit-lines > :nth-child(n + 13), .fit-table tr:nth-child(n + 12) { display: none; } }
+  @container (max-height: 32.19rem) { .fit-lines > :nth-child(n + 14), .fit-table tr:nth-child(n + 13) { display: none; } }
+  @container (max-height: 34.49rem) { .fit-lines > :nth-child(n + 15), .fit-table tr:nth-child(n + 14) { display: none; } }
+  @container (max-height: 36.79rem) { .fit-lines > :nth-child(n + 16), .fit-table tr:nth-child(n + 15) { display: none; } }
+  @container (max-height: 39.09rem) { .fit-lines > :nth-child(n + 17), .fit-table tr:nth-child(n + 16) { display: none; } }
+  @container (max-height: 41.39rem) { .fit-lines > :nth-child(n + 18), .fit-table tr:nth-child(n + 17) { display: none; } }
+  @container (max-height: 43.69rem) { .fit-lines > :nth-child(n + 19), .fit-table tr:nth-child(n + 18) { display: none; } }
+}
+
+/* 인쇄할 때는 메뉴와 단추를 빼고 내용만 찍는다. */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
 }

@@ -1,78 +1,105 @@
-// 사이드바 메뉴 정의. 근거: docs/PLAN.md §2.2
-// status: 'ready' 구현됨 · 'soon' 준비중(회색 + "준비중" 뱃지)
-// roles: 메뉴를 볼 수 있는 역할. 없으면 전원. 화면에서 숨기는 용도이고, 실제 차단은 페이지와 RLS에서 한다.
+// 사이드바 메뉴 정의. 근거: docs/PLAN.md §2.2 (2026-12-23 사용자 개편 요청)
+// 큰 메뉴를 누르면 그 업무의 현황판(/dept/…)이 열린다. 하위 메뉴는 기존 화면이거나 공통 관리대장(/work/…)이다.
+// roles: 메뉴를 볼 수 있는 역할. 화면에서 숨기는 용도이고, 실제 차단은 페이지와 RLS에서 한다.
+import { REGISTERS, registerPath, type RegisterKey } from '@/config/registers';
 import type { Role } from '@/lib/roles';
 
 export type MenuItem = {
-  id: string;
-  label: string;
-  href: string;
-  status: 'ready' | 'soon';
-  roles?: readonly Role[];
+  id: string; label: string; href: string; status: 'ready' | 'soon'; roles?: readonly Role[];
+  /** 한 메뉴 안에서 탭으로 오가는 화면. 첫 탭이 메뉴의 주소다. */
+  tabs?: MenuItem[];
+  /** 다른 자리에 있는 화면을 한 번 더 보여주는 바로가기. */
+  alias?: boolean;
 };
+export type MenuNode = MenuItem | { id: string; label: string; nodes: MenuNode[] };
+export type MenuGroup = { id: string; label: string; nodes: MenuNode[] };
 
-export type MenuGroup = { id: string; label: string; items: MenuItem[] };
-
-const soon = (id: string, label: string): MenuItem => ({ id, label, href: `/soon/${id}`, status: 'soon' });
-
+const ADMIN = ['admin'] as const;
 const ready = (id: string, label: string, href: string, roles?: readonly Role[]): MenuItem => ({ id, label, href, status: 'ready', roles });
+/** 공통 관리대장 화면. */
+const reg = (key: RegisterKey, label: string = REGISTERS[key].label): MenuItem => ready(key, label, registerPath(key), ADMIN);
+const tabs = (label: string, ...list: MenuItem[]): MenuItem => ({ ...list[0], id: `${list[0].id}-menu`, label, tabs: list });
+const folder = (id: string, label: string, ...nodes: MenuNode[]): MenuNode => ({ id, label, nodes });
 
-const group = (id: string, label: string, items: (string | MenuItem)[]): MenuGroup => ({
-  id,
-  label,
-  items: items.map((item, i) => (typeof item === 'string' ? soon(`${id}-${i + 1}`, item) : item)),
-});
-
-export const topMenu: MenuItem[] = [
-  ready('home', '홈', '/'),
-  ready('tasks', '할 일', '/tasks', ['admin']),
-  soon('calendar', '일정'),
-  ready('documents', '문서함', '/documents'),
-];
+export const topMenu: MenuItem[] = [ready('home', '홈', '/'), ready('tasks', '할 일·일정', '/tasks', ADMIN)];
+export const bottomMenu: MenuItem[] = [ready('documents', '문서보관함', '/documents'), { ...ready('ai', 'AI 비서', '/ai', ADMIN), status: 'soon' }];
 
 export const menuGroups: MenuGroup[] = [
-  group('management', '경영관리', ['경영현황', '사업계획', '경영보고', '업무분장']),
-  group('corp', '법인관리', [
-    ready('corp-profile', '법인정보', '/corp/profile'),
-    ready('corp-brand', '로고·브랜드', '/corp/brand', ['admin']),
-    ready('corp-bank', '계좌', '/corp/bank-accounts', ['admin', 'manager']),
-    '주주', '임원', '정관', '등기', '주주총회',
-  ]),
-  group('accounting', '회계재무', ['매입', '매출', '지출', '자금', '세금', '결산', '고정비']),
-  group('hr', '인사급여', [ready('employees', '직원', '/hr/employees'), '입퇴사', '근로계약', '근태', ready('leave', '연차', '/hr/leave'), '급여', '퇴직금']),
-  group('legal', '계약법률', ['계약서', '임대차', '분쟁', '소송', '법률자문']),
-  group('business', '사업관리', ['사업자등록', '인허가', ready('sites', '사업장', '/business/sites'), '신축']),
-  group('auto-repair', '자동차정비사업', ['정비업 등록', '정비책임자', '기술인력', '정도검사']),
-  group('safety', '안전보건관리', ['위험성평가', 'TBM', ready('accidents', '산업재해', '/safety/accidents', ['admin']), '건강진단', '안전점검']),
-  group('training', '교육관리', [
-    ready('training-status', '교육 현황', '/training', ['admin']),
-    ready('training-plan', '연간 일정표', '/training/plan', ['admin']),
-    ready('training-sessions', '교육 기록', '/training/sessions', ['admin']),
-    ready('training-settings', '교육 대상·기준', '/training/settings', ['admin']),
-  ]),
-  group('environment', '환경관리', ['대기배출시설', '자가측정', '환경기술인', '폐기물']),
-  group('facility', '시설장비관리', ['리프트', '지게차', '압력용기', '도장부스', '소방', '전기']),
-  group('vendor', '거래처관리', ['거래업체', '담당자', '명함', '계약', '연락처']),
-  group('customer', '고객관리', ['고객정보', '고객문의', '민원', '재방문관리']),
-  group('general', '총무관리', ['비품', '소모품', '주차등록', '우편', ready('letters', '공문', '/documents?template=official_letter')]),
-  group('pr', '회사홍보', ['홈페이지', '블로그', 'SNS', '브랜드', '광고']),
+  { id: 'legal', label: '법인·법무관리', nodes: [
+    tabs('법인정보·사업장', ready('corp-profile', '법인정보', '/corp/profile'), ready('sites', '사업장', '/business/sites')),
+    tabs('주주·임원·등기', reg('shareholders'), reg('officers'), reg('registry-changes')),
+    tabs('정관·주주총회·이사회', ready('corp-papers', '정관·법인서류', '/corp/papers', ADMIN), reg('meetings')),
+    tabs('계약·법률분쟁', reg('contracts'), reg('disputes')),
+    reg('permits'),
+  ] },
+  { id: 'hr', label: '인사·노무관리', nodes: [
+    ready('employees', '직원명부·인사정보', '/hr/employees'),
+    ready('hr-papers', '입사·퇴사·근로계약', '/hr/papers', ADMIN),
+    ready('leave', '근태·연차·휴가', '/hr/leave'),
+    ready('hr-pay', '급여·수당·퇴직금', '/hr/pay', ADMIN),
+    reg('insurance'),
+    { ...ready('hr-training', '법정의무교육 현황', '/training', ADMIN), alias: true },
+  ] },
+  { id: 'finance', label: '재무·회계관리', nodes: [
+    tabs('계좌·카드·대출', ready('corp-bank', '계좌', '/corp/bank-accounts', ['admin', 'manager']), reg('cards'), reg('loans')),
+    reg('sales'),
+    tabs('지출·고정비', reg('expenses'), reg('fixed-costs')),
+    reg('taxes'), reg('director-money'), reg('closing'),
+  ] },
+  { id: 'repair', label: '자동차정비사업', nodes: [
+    folder('safety', '안전보건관리',
+      reg('safety-policy'),
+      folder('risk', '위험성평가', reg('risk-rules', '실시규정'), reg('risk-training'), reg('risk-meetings'), reg('risk-assessments'), reg('risk-actions')),
+      folder('checks', '안전점검', reg('tbm'), reg('patrol'), reg('equipment-checks')),
+      tabs('재해관리·아차사고·재발방지', ready('accidents', '산업재해', '/safety/accidents', ADMIN), reg('near-miss')),
+      reg('safety-budget'), reg('safety-review'),
+      folder('training', '교육관리',
+        tabs('교육현황·교육기록', ready('training-status', '교육 현황', '/training', ADMIN), ready('training-sessions', '교육 기록', '/training/sessions', ADMIN)),
+        ready('training-plan', '연간 교육일정표', '/training/plan', ADMIN), ready('training-settings', '교육대상·기준', '/training/settings', ADMIN), reg('training-files')),
+      folder('health', '근로자 건강관리', reg('work-environment'), reg('health-checks'), reg('msds', 'MSDS·유해물질 관리'))),
+    folder('environment', '환경관리', reg('env-manager', '환경기술인·법정교육'), reg('air-facility'), reg('air-log'), reg('air-measure'), reg('greenlink'), reg('filters'), reg('waste')),
+    folder('facility', '시설·설비·법정검사', reg('equipment'), reg('inspections'), reg('maintenance'), reg('fire-electric')),
+    folder('license', '정비업 인허가', reg('repair-changes'), reg('technicians')),
+  ] },
+  { id: 'partner', label: '거래처·고객관리', nodes: [reg('partners'), reg('insurers'), reg('customers'), reg('leads', '영업·고객유입 현황')] },
+  { id: 'general', label: '총무·홍보관리', nodes: [
+    reg('supplies'), reg('vehicles'), reg('notices'),
+    tabs('로고·브랜드·홍보물', ready('corp-brand', '로고·브랜드', '/corp/brand', ADMIN), reg('promo')),
+    reg('channels'),
+  ] },
 ];
-
 export const settingsGroup: MenuGroup = {
-  id: 'settings',
-  label: '설정',
-  items: [
-    ready('settings-users', '사용자·권한', '/settings/users', ['admin']),
-    ready('settings-audit', '변경 기록', '/settings/audit', ['admin']),
-  ],
+  id: 'settings', label: '환경설정',
+  nodes: [ready('settings-users', '사용자·권한', '/settings/users', ADMIN), ready('settings-audit', '변경 기록', '/settings/audit', ADMIN)],
 };
 
-export const allMenuItems: MenuItem[] = [
-  ...topMenu,
-  ...menuGroups.flatMap((g) => g.items),
-  ...settingsGroup.items,
-];
+export const deptPath = (id: string) => `/dept/${id}`;
+export const isFolder = (node: MenuNode): node is Extract<MenuNode, { nodes: MenuNode[] }> => 'nodes' in node;
+export const canSee = (item: MenuItem, role: Role) => !item.roles || item.roles.includes(role);
+/** 볼 수 있는 메뉴만 남긴다. 빈 폴더는 없앤다. */
+export const visibleNodes = (nodes: MenuNode[], role: Role): MenuNode[] => nodes.flatMap((node): MenuNode[] => {
+  if (isFolder(node)) { const inner = visibleNodes(node.nodes, role); return inner.length ? [{ ...node, nodes: inner }] : []; }
+  if (!node.tabs) return canSee(node, role) ? [node] : [];
+  const list = node.tabs.filter((t) => canSee(t, role));
+  return list.length ? [{ ...node, href: list[0].href, tabs: list }] : [];
+});
 
-export function visibleItems(items: MenuItem[], role: Role): MenuItem[] {
-  return items.filter((item) => !item.roles || item.roles.includes(role));
-}
+/** 메뉴에 있는 화면 하나와, 그 화면까지 가는 길. */
+export type Screen = MenuItem & { group: MenuGroup | null; trail: { id: string; label: string; href?: string }[]; menu: MenuItem };
+const walk = (group: MenuGroup, nodes: MenuNode[], trail: Screen['trail']): Screen[] => nodes.flatMap((node): Screen[] => {
+  if (isFolder(node)) return walk(group, node.nodes, [...trail, { id: node.id, label: node.label }]);
+  if (node.alias) return [];
+  return (node.tabs ?? [node]).map((tab) => ({ ...tab, group, menu: node, trail: node.tabs ? [...trail, { id: node.id, label: node.label, href: node.href }] : trail }));
+});
+const alone = (item: MenuItem): Screen => ({ ...item, group: null, trail: [], menu: item });
+export const allMenuItems: Screen[] = [
+  ...topMenu.map(alone), ...[...menuGroups, settingsGroup].flatMap((g) => walk(g, g.nodes, [])), ...bottomMenu.map(alone),
+];
+export const visibleItems = <T extends MenuItem>(items: T[], role: Role): T[] => items.filter((item) => canSee(item, role));
+/** 지금 주소에 가장 잘 맞는 화면. */
+export const findScreen = (pathname: string): Screen | undefined => allMenuItems
+  .filter((s) => (s.href === '/' ? pathname === '/' : pathname === s.href || pathname.startsWith(`${s.href}/`)))
+  .sort((a, b) => b.href.length - a.href.length)[0];
+export const registerScreen = (key: string) => allMenuItems.find((s) => s.href === registerPath(key));
+/** 큰 메뉴에 들어 있는 관리대장. */
+export const registersOf = (groupId: string): RegisterKey[] => allMenuItems.filter((s) => s.group?.id === groupId && s.id in REGISTERS).map((s) => s.id as RegisterKey);

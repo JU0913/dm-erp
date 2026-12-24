@@ -4,9 +4,18 @@ import type { Employee } from '@/lib/employees';
 
 export const FIRST_YEAR = 2027;
 export const LAST_YEAR = 2100;
-export const CODES = ['조', '연', '반', '공', '결'] as const;
-export type Code = (typeof CODES)[number];
-export const CODE_LABEL: Record<Code, string> = { 조: '조기퇴근 2시간', 연: '연차', 반: '반차', 공: '공가·경조', 결: '결근' };
+/** 평일에 적는 기록. 앞의 넷은 연차·휴가, 뒤의 넷은 근태다. */
+export const CODES = ['조', '연', '반', '공', '지', '퇴', '외', '결'] as const;
+/** 주말과 공휴일에 적는 기록. */
+export const OFF_CODES = ['휴'] as const;
+export type Code = (typeof CODES)[number] | (typeof OFF_CODES)[number];
+export const CODE_LABEL: Record<Code, string> = { 조: '조기퇴근 2시간', 연: '연차', 반: '반차', 공: '공가·경조', 지: '지각', 퇴: '개인 조퇴', 외: '외출', 결: '결근', 휴: '휴일근무' };
+const ATTENDANCE = ['지', '퇴', '외', '결', '휴'] as const;
+/** 연차에서 빼는 일수. 근태 기록은 연차에서 빼지 않는다. */
+const costs = (earlyLeave: number): Record<Code, number> => ({ 조: earlyLeave, 연: 1, 반: 0.5, 공: 0, 지: 0, 퇴: 0, 외: 0, 결: 0, 휴: 0 });
+export const codesFor = (day: string, holidays: Holidays): readonly Code[] => (isWorkday(day, holidays) ? CODES : OFF_CODES);
+/** '지2 결1'처럼 근태만 모아 보여준다. */
+export const attendanceText = (count: Usage['count']) => ATTENDANCE.filter((c) => count[c]).map((c) => `${c}${count[c]}`).join(' ');
 
 export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'position' | 'hired_on' | 'left_on'> & { leave_exempt: boolean | null };
 export type Entry = { employee_id: string; work_date: string; code: Code };
@@ -23,10 +32,12 @@ export const monthRange = (year: number, month: number) => {
   return { from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${last}`, last };
 };
 
+/** 그 달의 모든 날. */
+export const monthDays = (year: number, month: number) => Array.from({ length: monthRange(year, month).last }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`);
+
 /** 그 달의 평일(월~금). 공휴일도 들어 있다. */
 export function weekdays(year: number, month: number): string[] {
-  const { last } = monthRange(year, month);
-  return Array.from({ length: last }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`).filter((d) => ![0, 6].includes(dayOfWeek(d)));
+  return monthDays(year, month).filter((d) => ![0, 6].includes(dayOfWeek(d)));
 }
 
 /** 첫 월요일이 있는 주가 1주차다. 첫 월요일 전의 며칠도 1주차에 붙인다. */
@@ -130,10 +141,10 @@ export type Usage = { count: Record<Code, number>; used: number; planned: number
 
 /** 기록을 세어 연차 차감을 계산한다. 쉬는 날에 남은 기록은 세지 않는다. 오늘 이후는 예정이다. */
 export function summarize(entries: Entry[], holidays: Holidays, earlyLeave: number, today: string): Usage {
-  const usage: Usage = { count: { 조: 0, 연: 0, 반: 0, 공: 0, 결: 0 }, used: 0, planned: 0 };
-  const cost: Record<Code, number> = { 조: earlyLeave, 연: 1, 반: 0.5, 공: 0, 결: 0 };
+  const usage: Usage = { count: { 조: 0, 연: 0, 반: 0, 공: 0, 지: 0, 퇴: 0, 외: 0, 결: 0, 휴: 0 }, used: 0, planned: 0 };
+  const cost = costs(earlyLeave);
   for (const { work_date, code } of entries) {
-    if (!isWorkday(work_date, holidays)) continue;
+    if (!codesFor(work_date, holidays).includes(code)) continue;
     usage.count[code] += 1;
     usage[work_date <= today ? 'used' : 'planned'] += cost[code];
   }
@@ -161,7 +172,7 @@ export function splitLeave(e: LeaveEmployee, grant: Grant, entries: Entry[], hol
   const until = end >= `${year}-01-01` && end < `${year}-12-31` ? end : `${year}-12-31`;
   const accruals = accrualDays(e.hired_on).filter((d) => d >= `${year}-01-01` && d <= `${year}-12-31`);
   const available = (day: string) => grant.carried + (accruals.length ? Math.min(grant.monthly, accruals.filter((d) => d <= day).length) : grant.monthly);
-  const cost: Record<Code, number> = { 조: earlyLeave, 연: 1, 반: 0.5, 공: 0, 결: 0 };
+  const cost = costs(earlyLeave);
   const old: Pool = { granted: available(accruedBy), used: 0, planned: 0 };
   const annual: Pool = { granted: grant.regular + grant.adjustment, used: 0, planned: 0 };
   for (const { work_date, code } of [...entries].sort((a, b) => a.work_date.localeCompare(b.work_date))) {

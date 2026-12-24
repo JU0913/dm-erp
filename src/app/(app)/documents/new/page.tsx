@@ -38,7 +38,7 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
     const templates: Template[] = data;
     return (
       <div className="mx-auto max-w-2xl space-y-6">
-        <h1 className="text-2xl font-bold">어떤 문서를 만들까요?</h1>
+        <h1 className="text-xl font-bold">어떤 문서를 만들까요?</h1>
         {[...new Set(templates.map((t) => t.category))].map((category) => (
           <section key={category}>
             <h2 className="mb-3 font-semibold">{category}</h2>
@@ -70,7 +70,7 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
   ]));
   return (
     <>
-      <h1 className="mb-6 text-2xl font-bold">{version.template.name} 작성</h1>
+      <h1 className="mb-4 text-xl font-bold">{version.template.name} 작성</h1>
       {filled && (
         <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
           직원과 연차 기록으로 미리 채웠습니다. 일수는 매달 개근한 것으로 계산하니 실제와 맞는지 확인하세요.

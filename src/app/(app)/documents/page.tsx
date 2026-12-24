@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/server';
 import { keySession } from '@/lib/training';
 import { createPdf, deleteDraft, issueDocument, reviseDocument, voidDocument } from './actions';
 
-export const metadata: Metadata = { title: '문서함 | 디엠 ERP' };
+export const metadata: Metadata = { title: '문서보관함 | 디엠 ERP' };
 const PATH = '/documents';
 const LIMIT = 200;
 type Params = Promise<{ id?: string; q?: string; template?: string; status?: string }>;
@@ -130,7 +130,7 @@ async function Documents({ searchParams }: { searchParams: Params }) {
 
   return (
     <SplitView
-      title="문서함"
+      title="문서보관함"
       actions={<Link href={template ? `${PATH}/new?template=${template}` : `${PATH}/new`} className={primaryButton}>문서 작성</Link>}
       backHref={href()}
       detail={doc ? <Detail doc={doc} user={user} /> : id ? <p className="text-sm text-stone-600">문서를 찾을 수 없습니다.</p> : undefined}

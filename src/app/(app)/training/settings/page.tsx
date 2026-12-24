@@ -73,7 +73,7 @@ async function Settings() {
   const people = all.filter((p) => !p.left_on || p.left_on >= today);
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="mb-6 text-2xl font-bold">교육 대상·기준</h1>
+      <h1 className="mb-4 text-xl font-bold">교육 대상·기준</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section className={card}>
           <h2 className="font-semibold">직원별 구분 {people.length}명</h2>

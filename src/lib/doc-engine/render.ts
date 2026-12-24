@@ -43,13 +43,14 @@ function parse(template: string): Node[] {
 
 const number = (v: unknown) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? '' : Number(v).toLocaleString('ko-KR'));
 const koreanDate = (v: unknown) => String(v).replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일');
+/** 주식회사 가상 → (주)가상, 가상 주식회사 → 가상(주) */
+export const corpName = (name: string) => name.trim().replace(/^주식회사\s*/, '(주)').replace(/\s*주식회사$/, '(주)');
 const FILTERS: Record<string, (value: unknown) => string> = {
   date: koreanDate,
   after10days: (v) => (isDate(String(v)) ? koreanDate(addDays(String(v), 10)) : ''),
   dots: (v) => String(v).replaceAll('-', '.'),
   number,
-  /** 주식회사 가상 → (주)가상, 가상 주식회사 → 가상(주) */
-  corp: (v) => String(v).trim().replace(/^주식회사\s*/, '(주)').replace(/\s*주식회사$/, '(주)'),
+  corp: (v) => corpName(String(v)),
   won: (v) => (number(v) ? `${number(v)}원` : ''),
 };
 

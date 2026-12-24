@@ -13,7 +13,7 @@ import { readTraining } from '@/lib/training-data';
 import { Stepper } from '../../hr/leave/leave-header';
 import { PlanForm } from './plan-form';
 
-export const metadata: Metadata = { title: '연간 교육 일정표 | 디엠 ERP' };
+export const metadata: Metadata = { title: '연간 교육일정표 | 디엠 ERP' };
 const PATH = '/training/plan';
 const FIRST = Number(TRAINING_START.slice(0, 4));
 const TONE: Record<PlanItem['state'], string> = {
@@ -51,7 +51,7 @@ async function PlanPageBody({ searchParams }: { searchParams: Params }) {
   );
   return (
     <SplitView
-      title="연간 교육 일정표"
+      title="연간 교육일정표"
       description="교육을 누르면 날짜, 시간, 장소, 강사를 정할 수 있습니다."
       actions={<Stepper label={`${year}년`} prev={step(year - 1)} next={step(year + 1)} />}
       backHref={`${PATH}?y=${year}`}

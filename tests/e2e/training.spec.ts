@@ -30,7 +30,7 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
   await row(FIELD).getByLabel('환경기술인 임명일').fill('');
   await page.getByRole('button', { name: '직원 구분 저장' }).click();
   await expect(page.getByText('1명의 구분을 저장했습니다')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: '주 메뉴' }).locator('[aria-current=page]')).toHaveText('교육 대상·기준');
+  await expect(page.getByRole('navigation', { name: '주 메뉴' }).locator('[aria-current=page]')).toHaveText('교육대상·기준');
   await page.screenshot({ path: 'test-results/screens/t1.png' });
 
   // 1월 교육이 할 일에 나오고, 예정으로 적어 서명부를 만든다.

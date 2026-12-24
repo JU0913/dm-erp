@@ -14,6 +14,7 @@ const card = 'rounded-2xl border border-stone-200 bg-white p-5';
 
 const AREAS = [
   { area: 'payroll', title: '급여·계좌를 볼 수 있는 사람', short: '급여·계좌', what: '전 직원의 급여와 계좌를' },
+  { area: 'labor_contract', title: '근로계약서·사직서를 볼 수 있는 사람', short: '근로계약', what: '전 직원의 근로계약서와 사직서 기록을' },
   { area: 'accident', title: '산업재해를 볼 수 있는 사람', short: '산업재해', what: '산업재해 기록을' },
 ] as const;
 
@@ -32,8 +33,8 @@ async function Users() {
   const waiting = invites.data.filter((i) => !joined.has(i.email));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <h1 className="text-2xl font-bold">사용자·권한</h1>
+    <div className="space-y-6">
+      <h1 className="text-xl font-bold">사용자·권한</h1>
 
       <section className={card}>
         <h2 className="mb-4 font-semibold">사용자 초대</h2>

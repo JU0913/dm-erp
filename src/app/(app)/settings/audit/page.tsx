@@ -23,9 +23,9 @@ async function Audit() {
   const names = new Map(people.data?.map((e) => [e.id, e.name]));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">변경 기록</h1>
+        <h1 className="text-xl font-bold">변경 기록</h1>
         <p className="mt-1 text-sm text-stone-500">최근 {LIMIT}건까지 보입니다. 기록은 고치거나 지울 수 없습니다.</p>
       </div>
       <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-5">

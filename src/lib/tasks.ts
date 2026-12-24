@@ -109,18 +109,24 @@ export type Task = {
   id: string; source_key: string | null; employee_id: string | null; title: string; start_on: string | null; due_on: string;
   status: 'open' | 'done' | 'skipped'; done_on: string | null; note: string; link: string | null;
   reply: 'full' | 'partial' | 'none' | null; risk: Risk;
+  /** 일정은 처리하지 않고 날이 지나면 끝난다. */
+  kind: 'task' | 'event'; at_time: string | null;
 };
 export type Item = {
   /** 주소에 쓰는 값. 저장된 일은 id, 계산한 기한은 key. */
   ref: string; title: string; risk: Risk; from: string | null; by: string; due: string; guide?: string; task?: Task; notice?: Notice; routine?: Routine;
+  /** 관리대장의 일은 그 기록으로 바로 간다. */
+  href?: string; menu?: string;
 };
-export type Board = { overdue: Item[]; now: Item[]; soon: Item[]; later: Item[]; closed: Item[] };
+export const itemHref = (item: Item) => item.href ?? `/tasks?id=${encodeURIComponent(item.ref)}`;
+export type Board = { overdue: Item[]; now: Item[]; soon: Item[]; later: Item[]; closed: Item[]; /** 지나간 일정. 달력에만 보인다. */ past: Item[] };
 
 const SOON_DAYS = 30;
 const startOf = (item: Item) => item.from ?? addDays(item.by, -14);
 
 /** 모든 일에 시작일과 마감일을 함께 보여준다. */
-export function whenText({ notice, from, by }: Item): string {
+export function whenText({ notice, task, from, by }: Item): string {
+  if (task?.kind === 'event') return `${formatDay(from!)}${from === by ? '' : ` ~ ${formatDay(by)}`}${task.at_time ? ` ${task.at_time.slice(0, 5)}` : ''}`;
   if (notice && /r:/.test(notice.key)) return `회신 기한 ${formatDay(by)}`;
   return from ? `${formatDay(from)} 시작 · ${formatDay(by)} 마감` : `${formatDay(by)} 마감`;
 }
@@ -129,28 +135,43 @@ const URGENT_DAYS = 3;
 const daysLeft = (by: string, today: string) => Math.round((Date.parse(by) - Date.parse(today)) / 86_400_000);
 
 /** 마감까지 남은 날. 3일 안이면 '마감 임박'으로 강조한다. */
-export function urgency({ by, due }: Item, today: string): string {
+export function urgency({ task, from, by, due }: Item, today: string): string {
+  if (task?.kind === 'event') return from! <= today ? '오늘' : `D-${daysLeft(from!, today)}`;
   if (due < today) return '기한 지남';
   if (by <= today) return '오늘 마감';
   const left = daysLeft(by, today);
   return left <= URGENT_DAYS ? `임박 D-${left}` : `D-${left}`;
 }
 
+/** D-Day 순서. 같은 날이면 위험도가 높은 것부터. */
+export const byDday = (a: Item, b: Item) => {
+  const day = (i: Item) => (i.task?.kind === 'event' ? i.from! : i.by);
+  return day(a).localeCompare(day(b)) || RISKS.indexOf(a.risk) - RISKS.indexOf(b.risk);
+};
+
+/** 표에 적는 D-Day. 지난 일은 D+로 센다. */
+export function dday({ task, from, by, due }: Item, today: string): string {
+  const left = task?.kind === 'event' ? daysLeft(from!, today) : due < today ? daysLeft(due, today) : daysLeft(by, today);
+  if (task?.kind === 'event' || due >= today) return left > 0 ? `D-${left}` : 'D-Day';
+  return `D+${-left}`;
+}
+
 /**
  * 저장된 일과 계산한 기한을 합쳐 우선순위로 나눈다.
  * 시작한 일은 3일 안에 마감인 것 → 위험도 높은 것 → 마감이 가까운 것 순서. 아직인 일은 시작이 가까운 순서.
  */
-export function buildBoard(tasks: Task[], notices: Notice[], today: string, routines: Routine[] = []): Board {
+export function buildBoard(tasks: Task[], notices: Notice[], today: string, routines: Routine[] = [], extra: Item[] = []): Board {
   const handled = new Set(tasks.map((t) => t.source_key));
   const items: Item[] = [
     ...tasks.map((task): Item => ({ ref: task.id, title: task.title, risk: task.risk, from: task.start_on, by: task.due_on, due: task.due_on, task })),
     ...notices.filter((n) => !handled.has(n.key)).map((notice): Item => ({ ref: notice.key, title: notice.title, risk: notice.risk, from: notice.from, by: notice.by, due: notice.due, guide: notice.guide, notice })),
-    ...routines.filter((r) => !handled.has(r.key)).map((routine): Item => ({ ...routine, ref: routine.key, routine })),
+    ...routines.filter((r) => !handled.has(r.key)).map((routine): Item => ({ ...routine, ref: routine.key, href: undefined, routine })),
+    ...extra,
   ];
-  const board: Board = { overdue: [], now: [], soon: [], later: [], closed: [] };
+  const board: Board = { overdue: [], now: [], soon: [], later: [], closed: [], past: [] };
   for (const item of items) {
     if (item.task && item.task.status !== 'open') board.closed.push(item);
-    else if (item.due < today) board.overdue.push(item);
+    else if (item.due < today) (item.task?.kind === 'event' ? board.past : board.overdue).push(item);
     // 시작일이 없는 일은 기한 2주 전부터 지금 할 일로 본다.
     else if (startOf(item) <= today) board.now.push(item);
     else if (startOf(item) <= addDays(today, SOON_DAYS)) board.soon.push(item);

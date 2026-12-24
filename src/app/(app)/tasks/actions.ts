@@ -26,24 +26,28 @@ const refresh = () => { revalidatePath(PATH); revalidatePath('/'); };
 export async function saveTask(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
   const text = (key: string) => String(form.get(key) ?? '').trim();
-  const risk = RISKS.find((r) => r === text('risk'));
+  const kind = text('kind') === 'event' ? 'event' : 'task';
+  const event = kind === 'event';
+  const risk = event ? '보통' : RISKS.find((r) => r === text('risk'));
   const id = text('id');
-  const [title, start_on, due_on, note, link] = [text('title'), text('start_on'), text('due_on'), text('note'), text('link')];
-  if (!title || title.length > 200) return fail('할 일을 200자 안으로 적어 주세요.');
-  if (!isDate(start_on) || !isDate(due_on)) return fail('시작일과 마감일을 입력해 주세요.');
-  if (due_on < start_on) return fail('마감일은 시작일보다 빠를 수 없습니다.');
+  const [title, start_on, due_on, note, link] = [text('title'), text('start_on'), text('due_on') || (event ? text('start_on') : ''), text('note'), text('link')];
+  if (!title || title.length > 200) return fail(`${event ? '일정을' : '할 일을'} 200자 안으로 적어 주세요.`);
+  if (!isDate(start_on) || !isDate(due_on)) return fail(event ? '날짜를 입력해 주세요.' : '시작일과 마감일을 입력해 주세요.');
+  if (due_on < start_on) return fail(event ? '끝나는 날은 시작하는 날보다 빠를 수 없습니다.' : '마감일은 시작일보다 빠를 수 없습니다.');
+  const at_time = text('at_time') || null;
+  if (at_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at_time)) return fail('시각을 확인해 주세요.');
   if (note.length > 500) return fail('메모는 500자까지 쓸 수 있습니다.');
   if (!risk) return fail('위험도를 골라 주세요.');
   if (link && !isTaskLink(link)) return fail('연결할 화면을 다시 골라 주세요.');
   if (hasResidentNo(title) || hasResidentNo(note)) return fail(RESIDENT_NO_ERROR);
   const supabase = await createClient();
-  const values = { title, start_on, due_on, note, link: link || null, risk };
+  const values = { title, start_on, due_on, note, link: link || null, risk, ...(event && { at_time }) };
   const { data, error } = id
-    ? await supabase.from('tasks').update(values).eq('id', id).eq('status', 'open').is('source_key', null).is('deleted_at', null).select('id')
-    : await supabase.from('tasks').insert(values).select('id');
+    ? await supabase.from('tasks').update(values).eq('id', id).eq('kind', kind).eq('status', 'open').is('source_key', null).is('deleted_at', null).select('id')
+    : await supabase.from('tasks').insert({ ...values, kind }).select('id');
   if (error || !data.length) return fail(SAVE_FAILED);
   refresh();
-  redirect(id ? `${PATH}?id=${id}` : PATH);
+  redirect(id || event ? `${PATH}?id=${data[0].id}` : PATH);
 }
 
 /** 처리 결과를 남긴다. ref는 저장된 일의 id 또는 계산한 기한의 key. */
@@ -81,7 +85,7 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
     const { error } = await supabase.from('tasks').insert({ source_key: ref, title: routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {
-    const { data, error } = await supabase.from('tasks').update({ status, done_on, note }).eq('id', ref).eq('status', 'open').is('deleted_at', null).select('id');
+    const { data, error } = await supabase.from('tasks').update({ status, done_on, note }).eq('id', ref).eq('kind', 'task').eq('status', 'open').is('deleted_at', null).select('id');
     if (error || !data.length) return fail(SAVE_FAILED);
   }
   refresh();

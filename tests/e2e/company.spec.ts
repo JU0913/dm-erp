@@ -102,3 +102,48 @@ test('직원은 보기만 하고, 계좌와 로고 관리는 볼 수 없다', as
     await expect(page.getByRole('heading', { name: '접근 권한이 없습니다' })).toBeVisible();
   }
 });
+
+test('정관을 올리면 바로 보이고, 새로 올려도 예전 것이 남는다', async ({ page }) => {
+  await login(page, 'admin@example.test');
+  const NOTE = `가상 정관 ${Date.now().toString().slice(-6)}`;
+  const upload = async (buffer: Buffer, day: string, note: string) => {
+    await page.getByLabel('파일 (PDF').setInputFiles({ name: 'a.pdf', mimeType: 'application/pdf', buffer });
+    await page.getByLabel('시행한 날').fill(day);
+    await page.getByLabel('메모').fill(note);
+    await page.getByRole('button', { name: '올리기' }).click();
+  };
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n%%EOF\n'), Buffer.alloc(11 * 1024 * 1024)]); // 10MB가 넘어도 잘리지 않는다
+  await page.goto('/corp/papers');
+  await upload(Buffer.from('가상'), '2026-01-02', NOTE);
+  await expect(page.getByText('체크해 주세요')).toBeVisible();
+  await page.getByLabel(/주민등록번호가 보이지 않습니다/).check();
+  await page.getByRole('button', { name: '올리기' }).click();
+  await expect(page.getByText('PDF나 사진')).toBeVisible();
+  await upload(PDF, '2026-01-02', NOTE);
+  await expect(page.getByTitle('정관 보기')).toBeVisible();
+  const file = await page.request.get((await page.getByRole('link', { name: '크게 열기 · 인쇄' }).getAttribute('href'))!);
+  expect([file.headers()['content-type'], (await file.body()).length]).toEqual(['application/pdf', PDF.length]);
+  await page.getByLabel(/주민등록번호가 보이지 않습니다/).check();
+  await upload(PNG, '2026-02-03', `${NOTE} 개정`);
+  await expect(page.getByRole('img', { name: '정관' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/q1.png', fullPage: true });
+  await page.getByRole('link', { name: `${NOTE}`, exact: false }).last().click();
+  await expect(page.getByText('정관 (예전 것)')).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  for (let left = 2; left > 0; left -= 1) {
+    const row = page.getByRole('listitem').filter({ hasText: NOTE });
+    await row.first().getByRole('button', { name: '삭제' }).click();
+    await expect(row).toHaveCount(left - 1);
+  }
+  const box = page.getByRole('combobox', { name: '전체 검색' });
+  await box.fill('정관');
+  await expect(page.getByRole('option').first()).toContainText('정관·법인서류');
+});
+
+test('직원은 법인서류를 볼 수 없다', async ({ page }) => {
+  await login(page, 'staff@example.test');
+  await page.goto('/corp/papers');
+  await expect(page.getByRole('button', { name: '올리기' })).toHaveCount(0);
+  expect((await page.request.get('/corp/papers/00000000-0000-4000-8000-000000000001/file')).status()).toBe(404);
+});

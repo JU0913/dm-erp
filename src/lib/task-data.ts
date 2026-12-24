@@ -9,11 +9,13 @@ import { trainingRoutines } from '@/lib/training';
 import { readAccidents, readAccidentYears } from '@/lib/accident-data';
 import { accidentRoutines, cutRoutines } from '@/lib/accidents';
 import { readTraining, readYearChecks } from '@/lib/training-data';
+import { workItems, type WorkRecord } from '@/lib/work';
+import { readWork } from '@/lib/work-data';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 async function readTasks(supabase: Client): Promise<Task[]> {
-  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply, risk').is('deleted_at', null)
+  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply, risk, kind, at_time').is('deleted_at', null)
     .order('due_on', { ascending: false }).limit(1000);
   if (error) throw new Error('할 일을 읽지 못했습니다.');
   return data as Task[];
@@ -33,10 +35,10 @@ async function computeNotices(supabase: Client, today: string, tasks: Task[]): P
 
 export const readNotices = async (supabase: Client, today: string) => computeNotices(supabase, today, await readTasks(supabase));
 
-export async function readBoard(supabase: Client, today: string) {
-  const tasks = await readTasks(supabase);
+export async function readBoard(supabase: Client, today: string, work?: WorkRecord[]) {
+  const [tasks, records] = await Promise.all([readTasks(supabase), work ?? readWork(supabase)]);
   const [notices, routines] = await Promise.all([computeNotices(supabase, today, tasks), readRoutines(supabase, today)]);
-  return buildBoard(tasks, notices, today, routines);
+  return buildBoard(tasks, notices, today, routines, workItems(records));
 }
 
 export async function readRoutines(supabase: Client, today: string) {

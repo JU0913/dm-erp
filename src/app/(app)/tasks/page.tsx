@@ -15,13 +15,19 @@ import { isDesignation, parseNoticeKey } from '@/lib/notices';
 import { readBoard, readSourceDocument } from '@/lib/task-data';
 import { taskLinks } from '@/lib/task-links';
 import { trainingCode } from '@/lib/training';
-import { confirmMonth, RISK_GUIDE, RISKS, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
+import { confirmMonth, RISK_GUIDE, RISKS, itemHref, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
+import { isDate } from '@/lib/company';
+import { buildCalendar, calendarDays, isEvent, isMonth } from '@/lib/calendar';
+import { readHolidays } from '@/lib/leave-data';
+import { deptOf, FILTERS, isFilter, pickItems, type FilterKey } from '@/lib/office';
+import { menuGroups } from '@/config/menu';
+import { Calendar } from './calendar';
 import { closeTask, deleteTask, reopenTask, saveTask } from './actions';
 
-export const metadata: Metadata = { title: '할 일 | 디엠 ERP' };
+export const metadata: Metadata = { title: '할 일·일정 | 디엠 ERP' };
 const PATH = '/tasks';
 const STATUS = { open: '할 일', done: '완료', skipped: '필요 없음' };
-type Params = Promise<{ id?: string; new?: string; edit?: string }>;
+type Params = Promise<{ id?: string; new?: string; edit?: string; m?: string; day?: string; f?: string; dept?: string }>;
 
 async function getLinks() {
   const { data } = await (await createClient()).from('document_templates').select('key, name').eq('is_active', true).is('deleted_at', null).order('sort');
@@ -102,6 +108,42 @@ async function GoTo({ item }: { item: Item }) {
   return <Link href={task.link} className={primaryButton}>{[...documents, ...screens].find((l) => l.href === task.link)?.label ?? '바로 가기'} 열기</Link>;
 }
 
+function EventForm({ day, task }: { day: string; task?: Task }) {
+  const label = 'block space-y-1.5 text-sm font-medium';
+  return (
+    <>
+      <h2 className="mb-4 text-lg font-bold">{task ? '일정 수정' : '일정 추가'}</h2>
+      <SaveForm action={saveTask} submitLabel={task ? '저장' : '추가'}>
+        <input type="hidden" name="kind" value="event" />
+        {task && <input type="hidden" name="id" value={task.id} />}
+        <label className={label}><span>일정<span className="text-red-700"> (필수)</span></span><input name="title" required maxLength={200} defaultValue={task?.title} placeholder="예: 소방점검 방문, 세무사 미팅" className={input} /></label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className={label}><span>날짜<span className="text-red-700"> (필수)</span></span><input name="start_on" type="date" required defaultValue={task?.start_on ?? day} className={input} /></label>
+          <label className={label}><span>시각</span><input name="at_time" type="time" defaultValue={task?.at_time?.slice(0, 5)} className={input} /></label>
+        </div>
+        <label className={label}><span>끝나는 날 (여러 날일 때만)</span><input name="due_on" type="date" defaultValue={task && task.due_on !== task.start_on ? task.due_on : ''} className={input} /></label>
+        <label className={label}><span>메모</span><textarea name="note" maxLength={500} rows={3} defaultValue={task?.note} placeholder="장소, 만날 사람, 준비할 것" className={`${input} py-2.5`} /></label>
+      </SaveForm>
+    </>
+  );
+}
+
+function EventDetail({ item }: { item: Item }) {
+  const task = item.task!;
+  return (
+    <div className="space-y-5">
+      <h2 className="text-lg font-bold">{item.title}</h2>
+      <dl className="divide-y divide-stone-100 text-sm">
+        {[['언제', whenText(item)], ['메모', task.note]].filter(([, value]) => value).map(([name, value]) => <div key={name} className="grid grid-cols-[6rem_1fr] gap-3 py-2.5"><dt className="text-stone-500">{name}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>)}
+      </dl>
+      <div className="flex gap-2">
+        <Link href={`${PATH}?id=${task.id}&edit`} className={secondaryButton}>수정</Link>
+        <ConfirmButton action={deleteTask} id={task.id} label="삭제" question="이 일정을 삭제할까요?" />
+      </div>
+    </div>
+  );
+}
+
 function Detail({ item, today, late }: { item: Item; today: string; late: boolean }) {
   const { task, notice, routine } = item;
   const closed = task && task.status !== 'open';
@@ -178,12 +220,27 @@ function Section({ title, items, selected, today, tone = '' }: { title: string; 
       <h2 className={`mb-3 font-semibold ${tone}`}>{title} {items.length}건</h2>
       <ul className={listBox}>
         {items.map((item) => (
-          <ListLink key={item.ref} href={`${PATH}?id=${encodeURIComponent(item.ref)}`} selected={item.ref === selected} title={item.title}
+          <ListLink key={item.ref} href={itemHref(item)} selected={item.ref === selected} title={item.title}
             sub={item.task && item.task.status !== 'open' ? `${formatDay(item.task.done_on!)} ${STATUS[item.task.status]}` : whenText(item)}
             note={item.notice && targetText(item.notice)}
-            badge={item.task && item.task.status !== 'open' ? undefined : [`위험 ${item.risk}`, ...(today ? [urgency(item, today)] : [])]} />
+            badge={item.task && item.task.status !== 'open' ? undefined : [isEvent(item) ? '일정' : `위험 ${item.risk}`, ...(today ? [urgency(item, today)] : [])]} />
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** 홈이나 현황판의 숫자를 눌러 온 목록. */
+function Filtered({ items, filter, dept, selected, today }: { items: Item[]; filter: FilterKey; dept?: string; selected?: string; today: string }) {
+  const group = menuGroups.find((g) => g.id === dept);
+  return (
+    <section aria-label="할 일 목록" className="space-y-4">
+      <nav aria-label="조건" className="flex flex-wrap items-center gap-2 text-sm">
+        {(Object.keys(FILTERS) as FilterKey[]).map((key) => <Link key={key} href={`${PATH}?f=${key}${dept ? `&dept=${dept}` : ''}`} aria-current={key === filter ? 'true' : undefined} className={`inline-flex min-h-9 items-center rounded-full border px-3 ${key === filter ? 'border-orange-600 bg-orange-50 font-medium text-orange-800' : 'border-stone-300 bg-white hover:bg-stone-50'}`}>{FILTERS[key]}</Link>)}
+        {group && <Link href={`${PATH}?f=${filter}`} className="inline-flex min-h-9 items-center rounded-full border border-orange-600 bg-orange-50 px-3 text-orange-800">{group.label}만 보는 중 · 전체로</Link>}
+        <Link href={PATH} className="inline-flex min-h-9 items-center px-1 text-stone-600 hover:underline">조건 지우기</Link>
+      </nav>
+      {items.length ? <Section title={FILTERS[filter]} items={items} selected={selected} today={today} /> : <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">조건에 맞는 일이 없습니다.</p>}
     </section>
   );
 }
@@ -192,20 +249,29 @@ async function Tasks({ searchParams }: { searchParams: Params }) {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
   const params = await searchParams;
   const today = todayInSeoul();
-  const board = await readBoard(await createClient(), today);
+  const supabase = await createClient();
+  const board = await readBoard(supabase, today);
   const selected = Object.values(board).flat().find((i) => i.ref === params.id || (params.id && i.task?.source_key === params.id));
-  const detail = params.new !== undefined ? <TaskForm key="new" today={today} />
+  const filter = isFilter(params.f) ? params.f : undefined;
+  const month = isMonth(params.m) ? params.m : (selected && !selected.task?.done_on ? selected.by : today).slice(0, 7);
+  const days = calendarDays(month);
+  const calendar = <Calendar month={month} today={today} selected={selected?.ref} days={buildCalendar(month, board, await readHolidays(supabase, days[0], days.at(-1)!))} />;
+  const day = params.day && isDate(params.day) ? params.day : today;
+  const detail = params.new === 'event' ? <EventForm key={`event-${day}`} day={day} />
+    : params.new !== undefined ? <TaskForm key="new" today={today} />
+    : selected && isEvent(selected) ? (params.edit !== undefined ? <EventForm key={`edit-${selected.ref}`} day={day} task={selected.task} /> : <EventDetail key={selected.ref} item={selected} />)
     : params.edit !== undefined && selected?.task?.status === 'open' ? <TaskForm key={`edit-${selected.ref}`} today={today} task={selected.task} /> : selected && <Detail key={selected.ref} item={selected} today={today} late={board.overdue.includes(selected)} />;
   const later = <Section title="그 뒤" items={board.later} selected={selected?.ref} />;
   return (
     <SplitView
-      title="할 일"
-      description="3일 안에 마감인 일, 위험도가 높은 일, 마감이 가까운 일 순서입니다."
-      actions={<Link href={`${PATH}?new`} className={primaryButton}>할 일 추가</Link>}
+      title="할 일·일정"
+      description="달력에는 마감일과 일정이, 목록에는 급한 순서로 할 일이 나옵니다."
+      actions={<div className="flex gap-2"><Link href={`${PATH}?new=event`} className={secondaryButton}>일정 추가</Link><Link href={`${PATH}?new`} className={primaryButton}>할 일 추가</Link></div>}
+      top={filter ? undefined : calendar}
       backHref={PATH}
       detail={detail}
-      list={
-        <>
+      list={filter ? <Filtered items={pickItems(board, filter, today).filter((i) => !params.dept || deptOf(i) === params.dept)} filter={filter} dept={params.dept} selected={selected?.ref} today={today} /> :
+        <section aria-label="할 일 목록" className="space-y-6">
           {board.overdue.length > 0 && <Section title="기한 지남" items={board.overdue} selected={selected?.ref} today={today} tone="text-red-700" />}
           {board.now.length > 0 ? <Section title="지금 할 일" items={board.now} selected={selected?.ref} today={today} /> : (
             <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">지금 할 일이 없습니다.</p>
@@ -223,7 +289,7 @@ async function Tasks({ searchParams }: { searchParams: Params }) {
               <div className="mt-3"><Section title="처리함" items={board.closed} selected={selected?.ref} /></div>
             </details>
           )}
-        </>
+        </section>
       }
     />
   );

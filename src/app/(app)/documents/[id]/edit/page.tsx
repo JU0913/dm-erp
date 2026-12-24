@@ -19,7 +19,7 @@ async function EditDocument({ params }: { params: Params }) {
   const [sources, original] = await Promise.all([getSources(supabase), doc.revision_of_id ? getDocument(supabase, doc.revision_of_id) : null]);
   return (
     <>
-      <h1 className="mb-6 text-2xl font-bold">{doc.version.template.name} 수정</h1>
+      <h1 className="mb-4 text-xl font-bold">{doc.version.template.name} 수정</h1>
       <DocumentEditor key={id} documentId={id} templateKey={doc.version.template.key} version={doc.version} sources={sources} logos={await getLogos(supabase, sources)}
         employees={await getEmployeeOptions(supabase, doc.version, user.role === 'admin')}
         initial={{ issued_on: doc.issued_on, site_id: doc.site_id, input: doc.input }} revisionOf={original?.doc_no ?? undefined} />

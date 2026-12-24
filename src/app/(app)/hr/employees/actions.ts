@@ -7,7 +7,8 @@ import { fail, NO_PERMISSION, SAVE_FAILED, type ActionState } from '@/lib/action
 import { requireUser } from '@/lib/auth';
 import { isDate, readFields } from '@/lib/company';
 import { hasResidentNo } from '@/lib/doc-engine/input';
-import { checkEmployee, PAY_FIELDS, PAYROLL_FIELDS, readSheetRows, RESIDENT_NO_ERROR } from '@/lib/employees';
+import { ACCOUNT_FIELDS, checkEmployee, PAY_FIELDS, SEVERANCE_FIELDS, readSheetRows, RESIDENT_NO_ERROR } from '@/lib/employees';
+import { checkPaper, EXTRA_FIELDS, extraFields, paperFields } from '@/lib/papers';
 import { createClient } from '@/lib/supabase/server';
 
 const PATH = '/hr/employees';
@@ -18,8 +19,27 @@ const isAdmin = async () => (await requireUser()).role === 'admin';
 function explain(message: string): string {
   if (message.includes('employees_name_hired_key')) return '이름과 입사일이 같은 직원이 이미 있습니다.';
   if (message.includes('employees_user_key')) return '그 로그인 계정은 이미 다른 직원에게 연결되어 있습니다.';
-  if (message.includes('row-level security')) return '급여·계좌 권한이 없습니다. 설정 → 사용자·권한에서 지정받아야 합니다.';
+  if (message.includes('row-level security')) return '권한이 없습니다. 설정 → 사용자·권한에서 지정받아야 합니다.';
   return SAVE_FAILED;
+}
+
+const BAD_ACCOUNT = '계좌번호는 숫자와 - 만 써서 6자 이상 입력해 주세요.';
+const badAccount = (value: unknown) => Boolean(value) && !/^[0-9-]{6,30}$/.test(String(value));
+
+/** 직원을 추가할 때 함께 적은 근로계약서, 급여, 계좌. 비워 둔 묶음은 null이다. */
+function readExtra(form: FormData, hired: string) {
+  const read = (part: keyof typeof EXTRA_FIELDS) => {
+    const { values, error } = readFields(form, extraFields(part));
+    const own = Object.fromEntries(Object.entries(values).map(([key, value]) => [key.slice(part.length + 1), value]));
+    return { error, own: Object.values(own).some((v) => v !== null && v !== '' && v !== undefined) ? own : null };
+  };
+  const [contract, pay, account] = [read('contract'), read('pay'), read('account')];
+  let error = contract.error ?? pay.error ?? account.error;
+  if (!error && contract.own) error = contract.own.contract_type ? checkPaper('contract', { ...contract.own, start_on: hired }, hired) : '근로계약서를 함께 적으려면 계약 종류를 골라 주세요.';
+  if (!error && pay.own && !pay.own.base_pay) error = '급여를 함께 적으려면 기본급을 입력해 주세요.';
+  if (!error && badAccount(account.own?.account_no)) error = BAD_ACCOUNT;
+  if (!error && [contract.own?.place, pay.own?.note].some((v) => hasResidentNo(String(v ?? '')))) error = RESIDENT_NO_ERROR;
+  return { error, contract: contract.own, pay: pay.own, account: account.own };
 }
 
 export async function saveEmployee(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -30,7 +50,16 @@ export async function saveEmployee(_prev: ActionState, form: FormData): Promise<
   if (invalid) return fail(invalid);
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('save_employees', { rows: [{ ...row, id: text('id'), user_id: text('user_id'), site_id: text('site_id') }] });
+  const item = { ...row, id: text('id'), user_id: text('user_id'), site_id: text('site_id') };
+  if (!item.id) {
+    const extra = readExtra(form, String(row.hired_on));
+    if (extra.error) return fail(extra.error);
+    const { data, error } = await supabase.rpc('register_employee', { item, contract: extra.contract, pay: extra.pay, account: extra.account });
+    if (error) return fail(explain(error.message));
+    refresh();
+    redirect(`${PATH}?id=${data}`);
+  }
+  const { data, error } = await supabase.rpc('save_employees', { rows: [item] });
   if (error) return fail(explain(error.message));
   refresh();
   redirect(`${PATH}?id=${data[0]}`);
@@ -74,15 +103,19 @@ export async function deleteEmployee(_prev: ActionState, form: FormData): Promis
   redirect(PATH);
 }
 
-export async function savePayroll(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** 계좌와 퇴직금은 같은 표에 있지만 화면이 나뉘어 있어 보낸 쪽만 고친다. */
+export async function savePayroll(part: 'account' | 'severance', _prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
-  const { values, error: invalid } = readFields(form, PAYROLL_FIELDS);
+  const severance = part === 'severance';
+  const { values, error: invalid } = readFields(form, severance ? SEVERANCE_FIELDS : ACCOUNT_FIELDS);
   if (invalid) return fail(invalid);
-  if (values.account_no && !/^[0-9-]{6,30}$/.test(String(values.account_no))) return fail('계좌번호는 숫자와 - 만 써서 6자 이상 입력해 주세요.');
-  if ((values.severance_status === '정산 완료') !== Boolean(values.severance_settled_on)) return fail('퇴직할 때의 정산일은 정산 완료일 때만, 꼭 함께 입력해 주세요. 중간정산은 중간정산 칸에 적습니다.');
-  if (values.interim_note && !values.interim_settled_on) return fail('중간정산한 날을 입력해 주세요.');
-  if (hasResidentNo(String(values.interim_note ?? ''))) return fail(RESIDENT_NO_ERROR);
-  if (values.interim_settled_on && values.severance_settled_on && String(values.interim_settled_on) > String(values.severance_settled_on)) return fail('중간정산한 날은 퇴직할 때의 정산일보다 뒤일 수 없습니다.');
+  if (!severance && badAccount(values.account_no)) return fail(BAD_ACCOUNT);
+  if (severance) {
+    if ((values.severance_status === '정산 완료') !== Boolean(values.severance_settled_on)) return fail('퇴직할 때의 정산일은 정산 완료일 때만, 꼭 함께 입력해 주세요. 중간정산은 중간정산 칸에 적습니다.');
+    if (values.interim_note && !values.interim_settled_on) return fail('중간정산한 날을 입력해 주세요.');
+    if (hasResidentNo(String(values.interim_note ?? ''))) return fail(RESIDENT_NO_ERROR);
+    if (values.interim_settled_on && values.severance_settled_on && String(values.interim_settled_on) > String(values.severance_settled_on)) return fail('중간정산한 날은 퇴직할 때의 정산일보다 뒤일 수 없습니다.');
+  }
   const id = String(form.get('id'));
   const supabase = await createClient();
   const { data: updated, error: updateError } = await supabase.from('employee_payroll').update(values).eq('id', id).select('id');
@@ -92,7 +125,43 @@ export async function savePayroll(_prev: ActionState, form: FormData): Promise<A
     if (error) return fail(explain(error.message));
   }
   revalidatePath(PATH);
-  redirect(`${PATH}?id=${id}`);
+  redirect(`${PATH}?id=${id}&tab=${severance ? 'severance' : 'pay'}`);
+}
+
+/** 근로계약서나 퇴사(사직서)를 적는다. 퇴사를 적으면 직원의 퇴직일도 함께 바꾼다. */
+export async function savePaper(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await isAdmin())) return fail(NO_PERMISSION);
+  const kind = form.get('kind') === 'resign' ? 'resign' : 'contract';
+  const { values, error: invalid } = readFields(form, paperFields(kind));
+  if (invalid) return fail(invalid);
+  if (hasResidentNo(`${values.place ?? ''} ${values.note ?? ''}`)) return fail(RESIDENT_NO_ERROR);
+  const employee_id = String(form.get('employee_id'));
+  const supabase = await createClient();
+  const { data: employee } = await supabase.from('employees').select('hired_on').eq('id', employee_id).is('deleted_at', null).maybeSingle();
+  if (!employee) return fail(SAVE_FAILED);
+  const wrong = checkPaper(kind, values, employee.hired_on);
+  if (wrong) return fail(wrong);
+  const id = String(form.get('id') ?? '');
+  const { data, error } = id
+    ? await supabase.from('employee_papers').update(values).eq('id', id).eq('kind', kind).is('deleted_at', null).select('id')
+    : await supabase.from('employee_papers').insert({ ...values, employee_id, kind }).select('id');
+  if (error || !data.length) return fail(explain(error?.message ?? ''));
+  if (kind === 'resign') {
+    const { data: left, error: failed } = await supabase.from('employees').update({ left_on: values.end_on }).eq('id', employee_id).select('id');
+    if (failed || !left.length) return fail('퇴사 기록은 저장했지만 직원의 퇴직일을 바꾸지 못했습니다. 기본정보에서 퇴직일을 고쳐 주세요.');
+  }
+  refresh();
+  revalidatePath('/hr/leave', 'layout');
+  redirect(`${PATH}?id=${employee_id}&tab=papers`);
+}
+
+export async function deletePaper(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await isAdmin())) return fail(NO_PERMISSION);
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('employee_papers').update({ deleted_at: new Date().toISOString() }).eq('id', String(form.get('id'))).is('deleted_at', null).select('id');
+  if (error || !data.length) return fail(SAVE_FAILED);
+  revalidatePath(PATH);
+  return { ok: true, message: '삭제했습니다.' };
 }
 
 export async function addPay(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -113,7 +182,7 @@ export async function addPay(_prev: ActionState, form: FormData): Promise<Action
   });
   if (error) return fail(explain(error.message));
   revalidatePath(PATH);
-  redirect(`${PATH}?id=${employee_id}`);
+  redirect(`${PATH}?id=${employee_id}&tab=pay`);
 }
 
 export async function cancelPay(_prev: ActionState, form: FormData): Promise<ActionState> {

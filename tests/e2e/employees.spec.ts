@@ -69,13 +69,18 @@ test('급여와 계좌는 지정받아야 보이고, 이력이 남는다', async
   await page.getByRole('button', { name: '저장' }).click();
   await expect(page.getByRole('heading', { name: `${NAME}급` })).toBeVisible();
   const url = page.url();
+  const tab = (name: string) => page.getByRole('navigation', { name: '직원 정보' }).getByRole('link', { name }).click();
+  await tab('급여');
   await expect(page.getByText('따로 지정받은 사람만')).toBeVisible();
 
+  const people = (area: string) => page.getByRole('region', { name: area }).getByRole('listitem').filter({ hasText: 'admin@example.test' });
   await page.goto('/settings/users');
-  await page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 없음' }).getByRole('button', { name: '볼 수 있게 하기' }).click();
-  await expect(page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByText('admin@example.test · 볼 수 있음')).toBeVisible();
+  for (const area of ['급여·계좌를 볼 수 있는 사람', '근로계약서·사직서를 볼 수 있는 사람']) {
+    if (await people(area).getByRole('button', { name: '볼 수 있게 하기' }).isVisible()) await people(area).getByRole('button', { name: '볼 수 있게 하기' }).click();
+    await expect(people(area)).toContainText('볼 수 있음');
+  }
 
-  await page.goto(url);
+  await page.goto(`${url}&tab=pay`);
   for (const [date, amount] of [['2021-01-01', '3000000'], ['2099-01-01', '3500000']]) {
     await page.getByRole('link', { name: '급여 등록' }).click();
     await page.getByLabel('적용일').fill(date);
@@ -86,23 +91,71 @@ test('급여와 계좌는 지정받아야 보이고, 이력이 남는다', async
   }
   await expect(page.getByText('월 3,200,000원')).toBeVisible();
   await expect(page.getByText('월 3,700,000원')).toBeVisible();
-  await page.screenshot({ path: 'test-results/screens/employee.png', fullPage: true });
-
-  await page.getByRole('link', { name: '수정' }).last().click();
+  await page.getByRole('link', { name: '계좌 수정' }).click();
   await page.getByLabel('은행').fill('가상은행');
   await page.getByLabel('계좌번호').fill('000-000-000000');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('000-000-000000')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/h1.png' });
+
+  await tab('퇴직금');
+  await page.getByRole('link', { name: '퇴직금 수정' }).click();
   await page.getByLabel('중간정산 사유').fill('가상 사유');
   await page.getByRole('button', { name: '저장' }).click();
   await expect(page.getByText('중간정산한 날을 입력해 주세요')).toBeVisible();
   await page.getByLabel('퇴직금 중간정산한 날').fill('2024-05-31');
-  await page.screenshot({ path: 'test-results/screens/v1.png', fullPage: true });
   await page.getByLabel('퇴직할 때의 퇴직금 정산').selectOption('정산 완료');
   await page.getByRole('button', { name: '저장' }).click();
   await expect(page.getByText('정산 완료일 때만')).toBeVisible();
-  await page.getByLabel('퇴직할 때의 정산일').fill('2025-12-31');
+  await page.getByLabel('퇴직할 때의 퇴직금 정산').selectOption('정산 전');
   await page.getByRole('button', { name: '저장' }).click();
-  await expect(page.getByText('000-000-000000')).toBeVisible();
   await expect(page.getByText('가상 사유')).toBeVisible();
+  await tab('급여');
+  await expect(page.getByText('000-000-000000')).toBeVisible(); // 퇴직금을 고쳐도 계좌는 그대로다
+
+  await tab('입퇴사');
+  await page.getByRole('link', { name: '근로계약서 등록' }).click();
+  await expect(page.getByLabel('계약 시작일')).toHaveValue('2021-01-01');
+  await page.getByLabel('계약 종류').selectOption('계약직(기간 있음)');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('계약이 끝나는 날을 입력해 주세요')).toBeVisible();
+  await page.getByLabel('계약 종류').selectOption('정규직(기간 없음)');
+  await page.getByLabel('계약서 보관 위치').fill('가상 서류철');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('준 날이 비어 있습니다')).toBeVisible();
+  await page.getByRole('link', { name: '퇴사·사직서 등록' }).click();
+  await page.getByLabel('퇴사 구분').selectOption('본인 사정');
+  await page.getByLabel('마지막 근무일(퇴직일)').fill('2026-01-31');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('퇴직 2026년 1월 31일')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/h2.png', fullPage: true });
+  await tab('퇴직금');
+  await expect(page.getByText('2026년 2월 14일(토)')).toBeVisible();
+
+  // 새 직원은 근로계약서, 급여, 계좌를 한 번에 등록할 수 있다.
+  await page.goto('/hr/employees?mode=new');
+  await page.getByLabel('이름', { exact: false }).first().fill(`${NAME}한번`);
+  await page.getByLabel('입사일').fill('2025-03-04');
+  await page.getByText('근로계약서도 함께 등록').click();
+  await page.getByLabel('직원에게 1부 준 날').fill('2025-03-04');
+  await page.getByText('급여도 함께 등록').click();
+  await page.getByLabel('기본급(원)').fill('2500000');
+  await page.getByText('급여 계좌도 함께 등록').click();
+  await page.getByLabel('계좌번호').fill('111-111-111111');
+  await page.screenshot({ path: 'test-results/screens/h3.png', fullPage: true });
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('계약 종류를 골라 주세요')).toBeVisible();
+  await page.getByLabel('계약 종류').selectOption('정규직(기간 없음)');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('heading', { name: `${NAME}한번` })).toBeVisible();
+  await tab('급여');
+  await expect(page.getByText('월 2,500,000원')).toBeVisible();
+  await expect(page.getByText('111-111-111111')).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await tab('입퇴사');
+  await expect(page.getByText('정규직(기간 없음)')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto('/settings/users');
   await page.getByRole('region', { name: '급여·계좌를 볼 수 있는 사람' }).getByRole('listitem').filter({ hasText: 'admin@example.test · 볼 수 있음' }).getByRole('button', { name: '권한 거두기' }).click();
