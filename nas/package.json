@@ -1,0 +1,9 @@
+{
+  "name": "dm-erp-nas-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "pg": "8.23.1"
+  }
+}

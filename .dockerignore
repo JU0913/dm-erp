@@ -1,0 +1,17 @@
+# 이미지에 넣지 않을 것. 회사 데이터, 키, 백업이 들어가지 않게 한다.
+.git
+.next
+node_modules
+backups
+nas-package
+test-results
+playwright-report
+public/pdfjs
+.env*
+!.env.example
+*.pem
+*.bat
+docs
+tests
+supabase/.temp
+supabase/.branches

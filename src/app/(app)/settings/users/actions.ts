@@ -2,7 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
+import { temporaryPassword } from '@/lib/password';
 import { GRANT_AREAS, isRole, type GrantArea } from '@/lib/roles';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -51,6 +53,32 @@ export async function cancelInvite(_prev: ActionState, form: FormData): Promise<
   if (error || !data?.length) return fail(explain(error?.message ?? ''));
   revalidatePath('/settings/users');
   return { ok: true, message: '초대를 취소했습니다.' };
+}
+
+/** 임시 비밀번호를 만들어 한 번 보여준다(NAS). 받은 사람은 로그인하자마자 본인 것으로 바꿔야 한다. */
+export async function issuePassword(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireUser();
+  const admin = createAdminClient();
+  if (me.role !== 'admin' || !admin) return fail('권한이 없습니다.');
+  const email = String(form.get('email') ?? '').trim().toLowerCase();
+  if (email === me.email) return fail('본인 비밀번호는 오른쪽 위 내 계정의 "비밀번호 바꾸기"에서 바꿔 주세요.');
+
+  const supabase = await createClient();
+  const [{ data: profile, error }, { data: invite, error: inviteError }] = await Promise.all([
+    supabase.from('profiles').select('id, deleted_at').eq('email', email).maybeSingle(),
+    supabase.from('allowed_emails').select('email').eq('email', email).is('deleted_at', null).maybeSingle(),
+  ]);
+  if (error || inviteError) return fail(explain(''));
+  if (profile ? profile.deleted_at : !invite) return fail('초대했거나 사용 중인 계정에만 만들 수 있습니다.');
+
+  const password = temporaryPassword();
+  const account = { password, app_metadata: { temp_password: true } };
+  const { error: saveError } = profile
+    ? await admin.auth.admin.updateUserById(profile.id, account)
+    : await admin.auth.admin.createUser({ email, email_confirm: true, ...account });
+  if (saveError) return fail(explain(''));
+  revalidatePath('/settings/users');
+  return { ok: true, message: `${email} 임시 비밀번호: ${password} (지금 한 번만 보입니다. 본인에게 직접 알려 주세요)` };
 }
 
 /** 민감 영역 열람 권한을 주거나 거둔다. 변경 기록에 남는다. */

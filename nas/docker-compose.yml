@@ -1,0 +1,176 @@
+# 디엠 ERP (시놀로지 NAS). 모든 데이터는 이 파일의 위 폴더 안에만 저장한다. 설정값은 config/erp.env에 있다.
+# DSM 7.0.1의 docker-compose 1.28.5에서 읽을 수 있는 문법만 쓴다. NAS 커널이 CPU 제한을 지원하지 않아 cpus는 쓰지 않는다.
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "5m", max-file: "3" }
+
+services:
+  db:
+    <<: *common
+    image: public.ecr.aws/supabase/postgres:17.12.0.009
+    command: ["postgres", "-D", "/etc/postgresql", "-c", "shared_buffers=96MB", "-c", "max_connections=60", "-c", "max_parallel_workers_per_gather=0", "-c", "jit=off", "-c", "log_statement=none"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      JWT_EXP: "3600"
+    volumes:
+      - ${ERP_DIR}/db:/var/lib/postgresql/data
+      - ${ERP_DIR}/config/pgsodium_root.key:/etc/postgresql-custom/pgsodium_root.key:ro
+      - ${ERP_DIR}/app/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    stop_grace_period: 1m
+    mem_limit: 512m
+    networks: [back]
+
+  auth:
+    <<: *common
+    image: public.ecr.aws/supabase/gotrue:v2.199.0
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: ${ERP_URL}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_DB_MAX_POOL_SIZE: "5"
+      GOTRUE_SITE_URL: ${ERP_URL}
+      # 계정은 관리자가 ERP의 사용자·권한 화면에서만 만든다.
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_PASSWORD_MIN_LENGTH: "12"
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789"
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_KEYS: ${JWT_KEYS}
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_ISSUER: ${ERP_URL}
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9999/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    networks: [back]
+
+  rest:
+    <<: *common
+    image: public.ecr.aws/supabase/postgrest:v16.8
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_MAX_ROWS: "1000"
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_POOL: "8"
+      PGRST_JWT_SECRET: ${JWT_JWKS}
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    networks: [back]
+
+  storage:
+    <<: *common
+    image: public.ecr.aws/supabase/storage-api:v1.112.4
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      JWT_JWKS: ${JWT_JWKS}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      DATABASE_MAX_CONNECTIONS: "8"
+      STORAGE_PUBLIC_URL: ${ERP_URL}
+      FILE_SIZE_LIMIT: "52428800"
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      GLOBAL_S3_BUCKET: stub
+      TENANT_ID: stub
+      REGION: stub
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      NODE_OPTIONS: --max-old-space-size=192
+    volumes:
+      - ${ERP_DIR}/files:/var/lib/storage
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    networks: [back]
+
+  app:
+    <<: *common
+    image: dm-erp:${ERP_VERSION}
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      SUPABASE_URL: http://web:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_KEY: ${SERVICE_KEY}
+      ERP_AI_KEY: ${ERP_AI_KEY}
+      NODE_OPTIONS: --max-old-space-size=384
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 896m
+    # front는 AI 단추가 인터넷에 나가는 길이다. 들어오는 길은 web 하나뿐이다.
+    networks: [back, front]
+
+  web:
+    <<: *common
+    image: dm-erp:${ERP_VERSION}
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+    environment:
+      ERP_HOST: ${ERP_HOST}
+    ports:
+      - "${ERP_HOST}:${ERP_PORT}:3443"
+    volumes:
+      - ${ERP_DIR}/config/certs:/certs:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 128m
+    networks: [back, front]
+
+  jobs:
+    <<: *common
+    image: dm-erp:${ERP_VERSION}
+    command: ["node", "/tools/tools.mjs", "jobs"]
+    working_dir: /data
+    environment:
+      ERP_NAS: "1"
+      SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      NEXT_PUBLIC_SUPABASE_URL: http://web:8000
+      SUPABASE_SECRET_KEY: ${SERVICE_KEY}
+    volumes:
+      - ${ERP_DIR}/backups:/data/backups
+      - ${ERP_DIR}/transfer:/data/transfer
+      - ${ERP_DIR}/report:/data/report
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    networks: [back]
+
+networks:
+  back:
+    internal: true
+    ipam: { config: [{ subnet: "${ERP_NET}.0/25" }] }
+  front:
+    ipam: { config: [{ subnet: "${ERP_NET}.128/25" }] }

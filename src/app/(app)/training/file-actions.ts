@@ -8,6 +8,7 @@ import { requireUser } from '@/lib/auth';
 import { MAX_PAPER_BYTES } from '@/lib/corp-papers';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
+import { browserUrl } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import { checkFile, detectFile, extOf, mimeOf } from '@/lib/training-files';
 
@@ -44,7 +45,7 @@ export async function startUpload(kind: string, id: string, name: string, size: 
   if (problem) return { ok: false, message: problem };
   const path = `${place.course}/${randomUUID()}.${extOf(name)}`;
   const { data, error } = await supabase.storage.from('training').createSignedUploadUrl(path);
-  return error ? { ok: false, message: '파일을 올리지 못했습니다. 다시 시도해 주세요.' } : { ok: true, url: data.signedUrl, path, mime: mimeOf(name)! };
+  return error ? { ok: false, message: '파일을 올리지 못했습니다. 다시 시도해 주세요.' } : { ok: true, url: browserUrl(data.signedUrl), path, mime: mimeOf(name)! };
 }
 /** 올라간 파일을 확인하고 목록에 넣는다. */
 export async function finishUpload(kind: string, id: string, name: string, path: string): Promise<ActionState> {

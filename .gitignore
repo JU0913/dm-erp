@@ -50,3 +50,6 @@ next-env.d.ts
 
 # npm install이 복사하는 PDF 표시용 파일 (scripts/copy-pdfjs.mjs)
 /public/pdfjs/
+
+# NAS로 옮길 폴더 (DM_ERP_nas_package.bat이 만든다). 회사 정보가 들어 있다.
+/nas-package/

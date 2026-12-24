@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  ArrowLeft, Bell, Building2, CalendarCheck, Car, ChevronDown, ChevronRight, FolderOpen, Handshake, House, LogOut, Menu, Package,
+  ArrowLeft, Bell, Building2, CalendarCheck, Car, ChevronDown, ChevronRight, FolderOpen, Handshake, House, KeyRound, LogOut, Menu, Package,
   PanelLeftClose, PanelLeftOpen, Settings, Sparkles, UserRound, Users, Wallet, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -13,6 +13,7 @@ import { clearDrafts } from '@/components/ui/use-draft';
 import { bottomMenu, deptPath, findArea, findScreen, isFolder, menuGroups, settingsGroup, topMenu, visibleItems, visibleNodes, type MenuGroup, type MenuItem, type MenuNode } from '@/config/menu';
 import { formatDay } from '@/lib/dates';
 import { ROLE_LABEL, type Role } from '@/lib/roles';
+import { PASSWORD_LOGIN } from '@/lib/supabase/env';
 
 const ICONS: Record<string, LucideIcon> = {
   home: House, tasks: CalendarCheck, documents: FolderOpen, ai: Sparkles, legal: Building2, hr: Users, finance: Wallet, repair: Car, partner: Handshake, general: Package, settings: Settings,
@@ -190,6 +191,11 @@ function UserMenu({ user }: { user: ShellUser }) {
           <p className="break-all">{user.email}</p>
           <p className="mt-0.5 text-stone-500">{ROLE_LABEL[user.role]}</p>
         </div>
+        {PASSWORD_LOGIN && (
+          <Link href="/password" className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm hover:bg-stone-100">
+            <KeyRound aria-hidden className="size-4" /> 비밀번호 바꾸기
+          </Link>
+        )}
         <form action={signOut} onSubmit={clearDrafts}>
           <button type="submit" className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-sm hover:bg-stone-100">
             <LogOut aria-hidden className="size-4" /> 로그아웃

@@ -11,7 +11,9 @@ import pg from 'pg';
 if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 const DB_URL = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const API_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
-const isLocal = (url) => ['127.0.0.1', 'localhost'].includes(new URL(url).hostname);
+// NAS에서는 같은 폴더의 컨테이너끼리만 통하는 이름(db, web)으로 부른다.
+const HOSTS = process.env.ERP_NAS === '1' ? ['db', 'web'] : ['127.0.0.1', 'localhost'];
+const isLocal = (url) => HOSTS.includes(new URL(url).hostname);
 
 /** 파일을 모두 읽으려면 관리자 키가 필요하다. 저장하지 않고 실행할 때마다 로컬 Supabase에서 읽는다. */
 function secretKey() {
