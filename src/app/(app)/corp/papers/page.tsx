@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
+import { MaskFileInput } from '@/components/ui/mask-file';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Loading } from '@/components/ui/split-view';
 import { card, input, primaryButton, secondaryButton } from '@/components/ui/styles';
@@ -60,14 +61,11 @@ async function Papers({ searchParams }: { searchParams: Params }) {
         <div className="space-y-6">
           <section className={card}>
             <h2 className="mb-4 font-semibold">{kind.label} {mine.length ? '새로 올리기' : '올리기'}</h2>
-            <SaveForm key={kind.key} action={uploadPaper} submitLabel="올리기">
+            <SaveForm key={`${kind.key}-${mine[0]?.id}`} action={uploadPaper} submitLabel="올리기">
               <input type="hidden" name="kind" value={kind.key} />
-              <label className={label}><span>파일 (PDF 또는 사진, 20MB까지)</span>
-                <input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp" className="block w-full text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-stone-100 file:px-4 file:font-medium" />
-              </label>
               <label className={label}><span>{kind.date}</span><input name="dated_on" type="date" required max={todayInSeoul()} className={input} /></label>
               <label className={label}><span>메모</span><input name="note" maxLength={200} placeholder={kind.key === 'articles' ? '예: 사업 목적 추가' : undefined} className={input} /></label>
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="masked" className="mt-0.5 size-5 shrink-0 accent-orange-600" />주민등록번호가 보이지 않습니다. 보이면 가린 파일을 올립니다.</label>
+              <MaskFileInput label="파일 (PDF 또는 사진, 20MB까지)" />
             </SaveForm>
           </section>
           {mine.length > 0 && (

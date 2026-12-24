@@ -2,10 +2,12 @@ import { isDate } from '@/lib/company';
 import type { DocField, DocInput, RowValue } from './types';
 
 /** 주민등록번호로 보이는 값. 이 시스템에는 저장하지 않는다. 서울 법인등록번호(110111-…)는 예외로 둔다. */
-export function hasResidentNo(value: string): boolean {
+export function residentNos(value: string): { index: number; length: number }[] {
   return [...value.matchAll(/(?<!\d)(\d{2})(\d{2})(\d{2})\s*-?\s*[1-8]\d{6}(?!\d)/g)]
-    .some(([whole, , month, day]) => Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= 31 && !/^1[13]011[1-9]/.test(whole));
+    .filter(([whole, , month, day]) => Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= 31 && !/^1[13]011[1-9]/.test(whole))
+    .map((m) => ({ index: m.index, length: m[0].length }));
 }
+export const hasResidentNo = (value: string): boolean => residentNos(value).length > 0;
 
 function readValue(field: DocField, raw: unknown): { value: string | number | null; error?: string } {
   const text = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';

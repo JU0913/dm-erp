@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 const PREFIX = 'draft:';
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const isBox = (f: Field): f is HTMLInputElement => f instanceof HTMLInputElement && (f.type === 'checkbox' || f.type === 'radio');
-const fields = (form: HTMLFormElement) => ([...form.elements] as Field[]).filter((f) => f.name && !['hidden', 'file', 'submit', 'button', 'fieldset'].includes(f.type));
+const fields = (form: HTMLFormElement) => ([...form.elements] as Field[]).filter((f) => f.name && !('noDraft' in f.dataset) && !['hidden', 'file', 'submit', 'button', 'fieldset'].includes(f.type));
 const read = (form: HTMLFormElement) => fields(form).map((f): [string, string] => [f.name, isBox(f) ? String(f.checked) : f.value]);
 /** React가 관리하는 칸에도 값이 들어가도록 사람이 적은 것처럼 바꾼다. */
 function write(field: Field, value: string) {
