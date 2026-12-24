@@ -41,6 +41,7 @@ export const menuGroups: MenuGroup[] = [
     ready('leave', '근태·연차·휴가', '/hr/leave'),
     ready('hr-pay', '급여·수당·퇴직금', '/hr/pay', ADMIN),
     reg('insurance'),
+    ready('hr-links', '개인정보 서류(드라이브)', '/hr/links', ADMIN),
     { ...ready('hr-training', '법정의무교육 현황', '/training', ADMIN), alias: true },
   ] },
   { id: 'finance', label: '재무·회계관리', nodes: [
@@ -61,7 +62,7 @@ export const menuGroups: MenuGroup[] = [
         tabs('교육현황·교육기록', ready('training-status', '교육 현황', '/training', ADMIN), ready('training-sessions', '교육 기록', '/training/sessions', ADMIN)),
         ready('training-plan', '연간 교육일정표', '/training/plan', ADMIN), ready('training-settings', '교육대상·기준', '/training/settings', ADMIN),
         tabs('교육자료·증빙', ready('training-proofs', '교육자료·증빙', '/training/files', ADMIN), reg('training-files'))), href: '/training' },
-      folder('health', '근로자 건강관리', reg('work-environment'), reg('health-checks'), reg('msds', 'MSDS·유해물질 관리'))),
+      folder('health', '근로자 건강관리', reg('work-environment'), reg('health-checks'), reg('musculoskeletal'), reg('msds', 'MSDS·유해물질 관리'))),
     area('environment', '환경관리', reg('env-manager', '환경기술인·법정교육'), reg('air-facility'), reg('air-log'), reg('air-measure'), reg('greenlink'), reg('filters'), reg('waste')),
     area('facility', '시설·설비·법정검사', reg('equipment'), reg('inspections'), reg('maintenance'), reg('fire-electric')),
     area('license', '정비업 인허가', reg('repair-changes'), reg('technicians')),

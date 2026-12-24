@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { DriveLinks } from '@/components/drive-links';
 import { Details, EffectiveDateField, Fields } from '@/components/ui/fields';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Rules } from '@/components/ui/rules';
@@ -299,7 +300,8 @@ async function Employees({ searchParams }: { searchParams: Params }) {
       title="직원명부·인사정보"
       description={isAdmin ? '직원을 고르면 입퇴사, 급여, 퇴직금까지 한곳에서 봅니다.' : '본인 정보만 보입니다.'}
       actions={isAdmin && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <DriveLinks spot="roster" /><DriveLinks spot="people" manage={false} />
           <Link href={href({ mode: 'import' })} className={secondaryButton}>엑셀로 등록</Link>
           <Link href={href({ mode: 'new' })} className={primaryButton}>직원 추가</Link>
         </div>

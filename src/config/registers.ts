@@ -76,6 +76,7 @@ export const REGISTERS = {
   'training-files': ledger('종이 서류 보관', '자료 이름', [text('course', '교육 종류'), date('on', '만든 날')], { column: 'course', hint: { text: '서명받은 종이의 보관 위치를 적습니다. 파일은 교육자료·증빙에 올립니다.', links: [{ href: '/training/files', label: '교육자료·증빙' }] } }),
   'work-environment': task('작업환경측정', '측정할 작업', '측정 기한', [text('agency', '측정 기관'), date('on', '측정한 날'), pick('result', '결과', '기준 안', '기준 넘음', '확인 중')], { legal: true, column: 'agency' }),
   'health-checks': task('일반·특수건강진단', '대상 직원·내용', '검진 기한', [pick('type', '구분', '일반', '특수', '배치 전'), text('agency', '검진 기관'), date('on', '검진받은 날')], { legal: true, area: 'health_check', column: 'agency', lead: 30, hint: { text: '글로는 받았는지만 적고, 결과표는 파일로 올립니다. 병명이나 개인별 결과는 적지 마세요.' } }),
+  musculoskeletal: task('근골격계 유해요인조사', '조사 이름', '조사 기한', [date('on', '조사한 날')], { legal: true, lead: 60 }),
   msds: ledger('MSDS·유해물질', '제품 이름', [text('place', '쓰는 곳', '예: 도장·샌딩'), text('use', '쓰임', '예: 도료'), text('amount_text', '한 달 사용량', '예: 5 L'), text('maker', '제조사'), long('hazard', '유해성분'), pick('posted', 'MSDS 게시', '게시함', '아직'), date('revised_on', 'MSDS 개정일')], { due: '다음 확인일', column: 'use' }),
   // 04 환경
   'env-manager': ledger('환경기술인 선임', '환경기술인 이름', [pick('type', '분야', '대기', '수질', '기타'), date('on', '임명한 날'), date('reported_on', '신고한 날'), text('agency', '신고한 곳')], { column: 'type', hint: { text: '법정교육 기한은 교육 현황에서 자동으로 계산합니다.', links: [{ href: '/training', label: '교육 현황' }, { href: '/documents/new?template=env_appointment', label: '임명장 만들기' }] } }),

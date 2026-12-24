@@ -58,6 +58,12 @@ export const CHECKS = {
     rules: [
       { text: '작업장이나 공정을 새로 가동하거나 바꾸면 그날부터 30일 안에 측정하고, 그 뒤 반기에 1번 이상 측정합니다.', law: '산업안전보건법 시행규칙 제190조' },
       { text: '최근 1년 동안 공정이 바뀌지 않았고 최근 2번 모두 노출기준 미만이면 1년에 1번 이상으로 할 수 있습니다.', law: '산업안전보건법 시행규칙 제190조' }] },
+  msk: { label: '근골격계 유해요인조사', group: 'safety', menu: 'musculoskeletal', title: '조사 이름', preset: '근골격계 유해요인조사',
+    fields: [text('person', '조사자'), date('on', '조사한 날'), CYCLE], defaults: { cycle: 36 },
+    rules: [
+      { text: '부담작업이 있으면 3년마다 조사합니다. 새 사업장은 문을 연 날부터 1년 안에 처음 조사합니다.', law: '산업안전보건기준에 관한 규칙 제657조 제1항' },
+      { text: '근골격계질환자가 생기거나, 부담작업에 해당하는 새 작업·설비를 들이거나, 업무량·작업공정 등 작업환경을 바꾸면 1개월 안에 조사합니다.', law: '산업안전보건기준에 관한 규칙 제657조 제2항' },
+      { text: '근로자대표나 그 작업을 하는 직원이 조사에 참여하고, 면담·증상 설문·인간공학적 조사를 모두 합니다. 결과는 해당 직원에게 알립니다.', law: '산업안전보건기준에 관한 규칙 제657조 제3항, 제658조, 제661조' }] },
   general: { label: '일반건강진단', group: 'safety', menu: 'health-checks', title: '검진 이름', preset: '일반건강진단',
     fields: [text('people', '받을 사람', '예: 전 직원, 사무직'), text('agency', '검진 기관'), date('on', '검진한 날'), pick('result', '진행', '모두 받음', '일부 남음'), text('left', '아직 안 받은 사람'), CYCLE] },
   special: { label: '특수건강진단', group: 'safety', menu: 'health-checks', title: '검진 이름', preset: '특수건강진단',

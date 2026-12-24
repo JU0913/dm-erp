@@ -34,6 +34,10 @@ export const TABLE_LABEL: Record<string, string> = {
   training_files: '교육 파일',
   app_settings: '설정',
   accidents: '산업재해',
+  msk_surveys: '근골격계 조사',
+  msk_answers: '근골격계 증상조사',
+  msk_files: '근골격계 조사 파일',
+  drive_links: '드라이브 바로가기',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
   work_records: '관리대장',
@@ -58,12 +62,13 @@ const FIELD_LABEL: Record<string, string> = {
   slot: '일정', skipped: '하지 않음',
   held_on: '교육한 날', starts_at: '시작 시각', ends_at: '끝난 시각', minutes: '교육 시간(분)', method: '교육 방법', place: '장소', instructor: '강사',
   content: '교육 내용', materials: '사용 자료', attendees: '참석자',
+  spot: '보이는 곳', person: '직원', dept: '부서', answers: '증상조사 답',
   menu: '메뉴', owner_id: '담당', paper: '종이 서류', paper_place: '서류 보관 위치', evidence_note: '확인한 내용', data: '내용',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
-  'revision_of_id', 'revision_no', 'pdf_file_id', 'file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id', 'owner_id', 'equipment_id', 'source_id', 'record_id']);
+  'revision_of_id', 'revision_no', 'pdf_file_id', 'file_id', 'issued_at', 'issued_by', 'employee_id', 'source_key', 'link', 'course_id', 'owner_id', 'equipment_id', 'source_id', 'record_id', 'survey_id', 'person']);
 
 const DOC_STATUS: Record<string, string> = { draft: '작성 중', issued: '발행', superseded: '개정됨', void: '폐기', open: '할 일', done: '완료', skipped: '필요 없음', planned: '예정' };
 const KIND: Record<string, string> = { task: '할 일', event: '일정', contract: '근로계약서', resign: '퇴사', articles: '정관', business: '사업자등록증', registry: '법인등기부등본', repair: '자동차정비업 등록증' };
@@ -82,12 +87,16 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name' }[table];
+  const key = { drive_links: 'name', msk_files: 'name', profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 
 type LeaveChange = { name: string; work_date: string; from: string | null; to: string | null };
 const LEAVE_LINES = 5;
+
+/** 근골격계 조사는 내용이 길어서 바뀐 부분의 이름만 적는다. */
+const PARTS_OF_SURVEY: Record<string, string> = { year: '연도', kind: '조사구분', on: '조사일', investigator: '조사자', manager: '담당자', targets: '대상 직원', jobs: '작업·평가', compliance: '법규 이행', law: '법규 글', education: '예방교육' };
+const changedSteps = (before: unknown, after: unknown) => Object.entries(PARTS_OF_SURVEY).filter(([k]) => JSON.stringify((before as Row | null)?.[k]) !== JSON.stringify((after as Row | null)?.[k])).map(([, v]) => v).join(', ') || '바뀐 것 없음';
 
 /** 변경 전후를 사람이 읽을 수 있는 줄로 바꾼다. */
 export function describeChange(before: Row | null, after: Row | null): string[] {
@@ -107,6 +116,8 @@ export function describeChange(before: Row | null, after: Row | null): string[] 
     .map((key) => {
       const label = FIELD_LABEL[key] ?? key;
       if (key === 'input') return '문서 내용이 바뀜';
+      if (key === 'answers') return '증상조사 답을 적거나 고침';
+      if (key === 'content' && typeof (after ?? before)?.[key] === 'object') return `조사 내용: ${changedSteps(before?.[key], after?.[key])}`;
       if (before && after) return `${label}: ${show(key, before[key])} → ${show(key, after[key])}`;
       return `${label}: ${show(key, (after ?? before)?.[key])}`;
     });
