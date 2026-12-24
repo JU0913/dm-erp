@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import { ROLE_LABEL, ROLES, type Role } from '@/lib/roles';
-import { cancelInvite, inviteUser, updateUser, type ActionState } from './actions';
+import { cancelInvite, inviteUser, issuePassword, updateUser, type ActionState } from './actions';
 
 const field = 'min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 text-sm';
 
@@ -59,6 +59,23 @@ export function CancelInviteForm({ email }: { email: string }) {
     <form action={action} onSubmit={(e) => { if (!confirm(`${email} 초대를 취소할까요?`)) e.preventDefault(); }}>
       <input type="hidden" name="email" value={email} />
       <button disabled={pending} aria-label={`${email} 초대 취소`} className="min-h-11 rounded-xl border border-stone-300 px-4 text-sm font-medium hover:bg-stone-50 disabled:opacity-60">초대 취소</button>
+      <Message state={state} />
+    </form>
+  );
+}
+
+/** 이미 가입한 사람과 초대만 한 사람 모두 여기서 임시 비밀번호를 받는다(NAS). */
+export function PasswordIssueForm({ people }: { people: { email: string; name: string }[] }) {
+  const [state, action, pending] = useActionState(issuePassword, null);
+  return (
+    <form action={action} onSubmit={(e) => { if (!confirm('임시 비밀번호를 만들까요? 전에 쓰던 비밀번호는 더 이상 쓸 수 없습니다.')) e.preventDefault(); }} className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <select name="email" required defaultValue="" aria-label="비밀번호를 받을 사람" className={`${field} max-w-md flex-1`}>
+          <option value="" disabled>사람을 고르세요</option>
+          {people.map((p) => <option key={p.email} value={p.email}>{p.name ? `${p.name} (${p.email})` : p.email}</option>)}
+        </select>
+        <button disabled={pending} className="min-h-11 rounded-xl border border-stone-300 px-4 text-sm font-medium hover:bg-stone-50 disabled:opacity-60">임시 비밀번호 만들기</button>
+      </div>
       <Message state={state} />
     </form>
   );

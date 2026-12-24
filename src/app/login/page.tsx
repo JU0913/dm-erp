@@ -2,7 +2,8 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useActionState } from 'react';
-import { sendMagicLink, signInWithGoogle, type LoginState } from './actions';
+import { PASSWORD_LOGIN } from '@/lib/supabase/env';
+import { sendMagicLink, signInWithGoogle, signInWithPassword, type LoginState } from './actions';
 
 // Google Cloud에서 OAuth를 설정한 뒤 켠다. 그전에는 눌러도 오류만 나므로 숨긴다.
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_LOGIN === 'on';
@@ -21,7 +22,7 @@ function LoginError() {
 }
 
 export default function LoginPage() {
-  const [state, action, pending] = useActionState(sendMagicLink, initial);
+  const [state, action, pending] = useActionState(PASSWORD_LOGIN ? signInWithPassword : sendMagicLink, initial);
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-[#FAFAF9] p-4">
@@ -56,7 +57,7 @@ export default function LoginPage() {
         ) : (
           <form action={action} className="space-y-3">
             <label className="block text-sm font-medium text-stone-700" htmlFor="email">
-              이메일로 로그인 링크 받기
+              {PASSWORD_LOGIN ? '이메일' : '이메일로 로그인 링크 받기'}
             </label>
             <input
               id="email"
@@ -66,13 +67,19 @@ export default function LoginPage() {
               autoComplete="email"
               className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm "
             />
+            {PASSWORD_LOGIN && (
+              <>
+                <label className="block text-sm font-medium text-stone-700" htmlFor="password">비밀번호</label>
+                <input id="password" name="password" type="password" required autoComplete="current-password" className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
+              </>
+            )}
             {state.message && <p role="alert" className="text-sm text-red-700">{state.message}</p>}
             <button
               type="submit"
               disabled={pending}
               className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
             >
-              {pending ? '보내는 중…' : '로그인 링크 보내기'}
+              {PASSWORD_LOGIN ? (pending ? '확인하는 중…' : '로그인') : pending ? '보내는 중…' : '로그인 링크 보내기'}
             </button>
           </form>
         )}

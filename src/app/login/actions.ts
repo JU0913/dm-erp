@@ -2,6 +2,8 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { loginFailed, loginLocked, loginPassed } from '@/lib/password';
+import { PASSWORD_LOGIN } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 
 export type LoginState = { message: string | null; sent: boolean };
@@ -24,6 +26,24 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
     return { message: '로그인 링크를 보내지 못했습니다. 초대된 이메일인지 확인해 주세요.', sent: false };
   }
   return { message: null, sent: true };
+}
+
+/** 비밀번호 로그인(NAS). 계정이 있는지 알 수 없도록 실패 안내는 하나로 쓴다. */
+export async function signInWithPassword(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const email = String(formData.get('email') ?? '').trim().toLowerCase();
+  const password = String(formData.get('password') ?? '');
+  if (!PASSWORD_LOGIN || !email || !password) return { message: '이메일과 비밀번호를 입력해 주세요.', sent: false };
+  if (loginLocked(email)) return { message: '비밀번호를 여러 번 틀려 잠시 막았습니다. 10분 뒤에 다시 시도해 주세요.', sent: false };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error && error.code !== 'invalid_credentials') return { message: '지금은 로그인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.', sent: false };
+  if (error) {
+    loginFailed(email);
+    return { message: '이메일이나 비밀번호가 맞지 않습니다.', sent: false };
+  }
+  loginPassed(email);
+  redirect(data.user?.app_metadata.temp_password ? '/password' : '/');
 }
 
 export async function signInWithGoogle() {

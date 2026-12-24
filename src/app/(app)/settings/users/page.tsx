@@ -4,9 +4,10 @@ import { NoAccess } from '@/components/no-access';
 import { ConfirmButton } from '@/components/ui/save-form';
 import { requireUser } from '@/lib/auth';
 import { GRANT_AREAS, ROLE_LABEL, type Role } from '@/lib/roles';
+import { PASSWORD_LOGIN } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import { toggleGrant } from './actions';
-import { CancelInviteForm, InviteForm, UserForm } from './forms';
+import { CancelInviteForm, InviteForm, PasswordIssueForm, UserForm } from './forms';
 
 export const metadata: Metadata = { title: '사용자·권한 | 디엠 ERP' };
 
@@ -35,6 +36,14 @@ async function Users() {
         <InviteForm />
         <p className="mt-3 text-sm text-stone-500">초대 메일은 보내지 않습니다. 로그인 주소를 직접 알려 주세요.</p>
       </section>
+
+      {PASSWORD_LOGIN && (
+        <section className={card}>
+          <h2 className="font-semibold">임시 비밀번호</h2>
+          <p className="mb-4 mt-1 text-sm text-stone-600">처음 쓰는 사람이나 비밀번호를 잊은 사람에게 만들어 줍니다. 받은 사람은 로그인한 뒤 본인 비밀번호로 바꿔야 다른 화면을 볼 수 있습니다.</p>
+          <PasswordIssueForm people={[...profiles.data.filter((p) => !p.deleted_at && p.id !== me.id), ...waiting].map((p) => ({ email: p.email, name: p.display_name }))} />
+        </section>
+      )}
 
       <section className={card}>
         <h2 className="font-semibold">사용자 {profiles.data.length}명</h2>

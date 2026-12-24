@@ -8,6 +8,7 @@ import { card, primaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import type { BrandAsset } from '@/lib/company';
 import { pickEffective, todayInSeoul, versionState } from '@/lib/effective';
+import { browserUrl } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import { addBrand, cancelBrand } from './actions';
 
@@ -63,7 +64,7 @@ async function Brand({ searchParams }: { searchParams: SearchParams }) {
   const shown = [current, selected].flatMap((r) => [r?.logo_file_id, r?.seal_file_id]);
   const wanted = files.data.filter((f) => shown.includes(f.id));
   const signed = wanted.length ? await supabase.storage.from('brand').createSignedUrls(wanted.map((f) => f.storage_path), 600) : { data: [] };
-  const urls = new Map(wanted.map((f) => [f.id as string, signed.data?.find((s) => s.path === f.storage_path)?.signedUrl ?? '']));
+  const urls = new Map(wanted.map((f) => [f.id as string, browserUrl(signed.data?.find((s) => s.path === f.storage_path)?.signedUrl ?? '')]));
 
   const detail = creating ? (
     <>

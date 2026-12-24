@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { PASSWORD_LOGIN, supabaseKey, supabaseUrl } from '@/lib/supabase/env';
 
 const PUBLIC_PATHS = ['/login', '/auth/callback'];
 
@@ -7,8 +8,8 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    supabaseUrl(),
+    supabaseKey(),
     {
       cookies: {
         getAll() {
@@ -31,6 +32,13 @@ export async function proxy(request: NextRequest) {
   if (!data?.claims && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+  // 받은 임시 비밀번호는 본인 것으로 바꿀 때까지 다른 화면과 자료를 열 수 없다(NAS).
+  if (PASSWORD_LOGIN && data?.claims.app_metadata?.temp_password && !isPublic && request.nextUrl.pathname !== '/password') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/password';
     url.search = '';
     return NextResponse.redirect(url);
   }

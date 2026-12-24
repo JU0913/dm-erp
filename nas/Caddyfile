@@ -1,0 +1,59 @@
+# 접속 창구. 회사 내부망에서 들어오는 https 접속만 앱으로 넘긴다.
+# 데이터베이스와 로그인 서버는 밖으로 열지 않고, 앱만 안쪽 8000번으로 부른다.
+{
+	admin off
+	auto_https off
+	default_sni {$ERP_HOST}
+	servers :3443 {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
+}
+
+https://:3443 {
+	tls /certs/erp.crt /certs/erp.key
+	@outside not remote_ip private_ranges
+	abort @outside
+	@otherhost not host {$ERP_HOST}
+	abort @otherhost
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy same-origin
+		-Server
+	}
+	encode gzip
+	# 큰 교육자료 올리기와 로고 보기는 앱이 서명한 임시 주소로 파일 서버에 바로 간다. 서명이 없는 주소는 넘기지 않는다.
+	@signed path /storage/v1/object/sign/* /storage/v1/object/upload/sign/*
+	handle @signed {
+		request_body {
+			max_size 52MB
+		}
+		uri strip_prefix /storage/v1
+		reverse_proxy storage:5000
+	}
+	handle {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy app:3000 {
+			# 앱이 켜지는 동안 바로 오류를 내지 않고 잠시 기다린다.
+			lb_try_duration 15s
+		}
+	}
+}
+
+http://:8000 {
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+	handle_path /storage/v1/* {
+		reverse_proxy storage:5000
+	}
+	respond 404
+}

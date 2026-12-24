@@ -1,0 +1,9 @@
+# 이 NAS의 Docker가 새 이미지의 정상 동작을 막을 때만 설치 프로그램이 함께 쓴다(예전 Docker의 seccomp 목록 문제).
+services:
+  db: { security_opt: ["seccomp:unconfined"] }
+  auth: { security_opt: ["seccomp:unconfined"] }
+  rest: { security_opt: ["seccomp:unconfined"] }
+  storage: { security_opt: ["seccomp:unconfined"] }
+  app: { security_opt: ["seccomp:unconfined"] }
+  web: { security_opt: ["seccomp:unconfined"] }
+  jobs: { security_opt: ["seccomp:unconfined"] }
