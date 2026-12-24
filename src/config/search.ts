@@ -1,5 +1,5 @@
 // 전체 검색에 나오는 화면. 메뉴 이름과 달라도 찾을 수 있게 관련 낱말을 함께 적는다.
-import { allMenuItems, deptPath, menuGroups, visibleItems } from '@/config/menu';
+import { AREAS, allMenuItems, areaPath, deptPath, findArea, menuGroups, visibleItems } from '@/config/menu';
 import { findRegister } from '@/config/registers';
 import type { Role } from '@/lib/roles';
 
@@ -24,6 +24,9 @@ const WORDS: Record<string, string> = {
   'training-plan': '1년치 교육일정표 교육계획서 월별 교육 계획 연간계획 환경기술인',
   'training-sessions': '교육일지 참석자 서명부 출석 수료증 법정교육',
   'training-settings': '현장직 사무직 구분 관리감독자 지정일 교육 시간 주기',
+  'training-proofs': '교육 사진 서명본 수료증 강의자료 발송내역 실시확인서 퇴직연금 파일',
+  'check-board': '정도검사 압력용기 콤프레샤 리프트 전기 소방 자가측정 그린링크 필터 활성탄 작업환경측정 일반건강진단 특수건강진단 배치전 차기 검사일 현황판',
+  technicians: '자동차정비기능사 자격증 정비책임자 선임 해임 신고 조합 구청',
   'settings-users': '계정 권한 관리자 로그인',
   'settings-audit': '이력 로그 수정 기록',
 };
@@ -49,6 +52,7 @@ export function screenHits(role: Role): SearchHit[] {
     ...items.filter((i) => i.status === 'ready').map(toHit),
     ...EXTRA.filter((e) => !e.roles || e.roles.includes(role)).map(({ kind, label, sub, href, words }) => ({ kind, label, sub, href, words })),
     ...(role === 'admin' ? menuGroups.map((g): SearchHit => ({ kind: '화면', label: `${g.label} 현황`, href: deptPath(g.id), words: '현황판 대시보드 업무현황' })) : []),
+    ...(role === 'admin' ? AREAS.map((id): SearchHit => ({ kind: '화면', label: findArea(id)!.node.label, sub: '자동차정비사업', href: areaPath(id), words: '메인 현황' })) : []),
     ...items.filter((i) => i.status === 'soon').map(toHit),
   ];
 }

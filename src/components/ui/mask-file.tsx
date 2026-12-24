@@ -13,7 +13,7 @@ const count = (boxes: Boxes) => Object.values(boxes).reduce((n, list) => n + lis
  * 서류 파일을 고르는 칸. 올리기 전에 마우스로 네모를 그려 주민등록번호를 가릴 수 있다.
  * 가리면 고른 파일이 가린 새 파일로 바뀌고, 그 파일만 서버로 간다.
  */
-export function MaskFileInput({ label }: { label: string }) {
+export function MaskFileInput({ label, required = true }: { label: string; required?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const check = useRef<HTMLInputElement>(null);
   const made = useRef<File | null>(null); // 가려서 만든 파일
@@ -61,7 +61,7 @@ export function MaskFileInput({ label }: { label: string }) {
   return (
     <div className="space-y-2 text-sm">
       <label className="block space-y-1.5 font-medium"><span>{label}</span>
-        <input ref={input} name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => void pick(e.target.files?.[0])}
+        <input ref={input} name="file" type="file" required={required} accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => void pick(e.target.files?.[0])}
           className="block w-full text-sm font-normal file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-stone-100 file:px-4 file:font-medium" />
       </label>
       <div aria-live="polite">
@@ -77,7 +77,7 @@ export function MaskFileInput({ label }: { label: string }) {
           </div>
         )}
       </div>
-      <label className="flex items-start gap-2"><input ref={check} type="checkbox" name="masked" data-no-draft className="mt-0.5 size-5 shrink-0 accent-orange-600" />
+      <label className={`flex items-start gap-2 ${!required && state === 'empty' ? 'hidden' : ''}`}><input ref={check} type="checkbox" name="masked" data-no-draft className="mt-0.5 size-5 shrink-0 accent-orange-600" />
         <span>파일에 주민등록번호가 없거나 가려져 있는 것을 <strong>직접 확인했습니다</strong>. 체크한다고 자동으로 가려지지는 않습니다.</span></label>
       {editing && doc && <Editor doc={doc} onDone={done} onClose={() => setEditing(false)} />}
     </div>

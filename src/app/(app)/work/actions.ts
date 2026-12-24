@@ -1,21 +1,19 @@
 'use server';
 
-import { createHash, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { findRegister, registerPath, statusesOf } from '@/config/registers';
 import { fail, NO_PERMISSION, SAVE_FAILED, type ActionState } from '@/lib/action-state';
 import { requireUser } from '@/lib/auth';
 import { isDate, readFields } from '@/lib/company';
-import { isPdf, MAX_PAPER_BYTES } from '@/lib/corp-papers';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
-import { detectImage } from '@/lib/image';
 import { createClient } from '@/lib/supabase/server';
 import { RISKS } from '@/lib/tasks';
 import { canRepeat, carryOver, checkFinish, hasCardNo, isRegisterKey, PAPERS, QUICK_MENUS, workHref } from '@/lib/work';
 import { canSeeWork, readWorkFiles, readWorkRecord } from '@/lib/work-data';
+import { attachFile, putFile, readUpload } from '@/lib/work-files';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
@@ -33,7 +31,12 @@ export async function saveWork(_prev: ActionState, form: FormData): Promise<Acti
   const supabase = await allowed(menu);
   if (!supabase || !isRegisterKey(menu)) return fail(NO_PERMISSION);
   const register = findRegister(menu)!;
-  const title = text(form, 'title');
+  let title = text(form, 'title');
+  if (register.person) {
+    const { data: person } = await supabase.from('employees').select('name').eq('id', text(form, 'owner_id') || '00000000-0000-0000-0000-000000000000').is('deleted_at', null).maybeSingle();
+    if (!person) return fail(`${register.person}을 직원명부에서 골라 주세요.`);
+    title = person.name;
+  }
   if (!title || title.length > 200) return fail(`${register.title}을(를) 200자 안으로 적어 주세요.`);
   const { values, error: invalid } = readFields(form, register.fields);
   if (invalid) return fail(invalid);
@@ -117,21 +120,12 @@ export async function addWorkFile(_prev: ActionState, form: FormData): Promise<A
   const supabase = await createClient();
   const record = await readWorkRecord(supabase, text(form, 'id'));
   if (!record) return fail(SAVE_FAILED);
-  const file = form.get('file');
-  if (!(file instanceof File) || file.size === 0) return fail('파일을 골라 주세요.');
-  if (file.size > MAX_PAPER_BYTES) return fail('파일은 20MB까지 올릴 수 있습니다.');
-  if (form.get('masked') !== 'on') return fail('주민등록번호가 보이지 않는지 확인하고 체크해 주세요.');
-  if (hasResidentNo(file.name)) return fail(RESIDENT_NO_ERROR);
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const type = isPdf(bytes) ? { mime: 'application/pdf', ext: 'pdf' } : detectImage(bytes);
-  if (!type) return fail('PDF나 사진(PNG, JPG, WebP)만 올릴 수 있습니다. 한글·워드·엑셀 파일은 PDF로 저장해서 올려 주세요.');
-  const storage_path = `${record.menu}/${randomUUID()}.${type.ext}`;
-  const uploaded = await supabase.storage.from('work').upload(storage_path, bytes, { contentType: type.mime });
-  if (uploaded.error) return fail('파일을 올리지 못했습니다. 다시 시도해 주세요.');
-  const saved = await supabase.from('files').insert({ storage_bucket: 'work', storage_path, mime: type.mime, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }).select('id').single();
-  if (saved.error) return fail(SAVE_FAILED);
-  const { error } = await supabase.from('work_files').insert({ record_id: record.id, file_id: saved.data.id, name: file.name.slice(0, 200) || `첨부.${type.ext}` });
-  if (error) return fail(SAVE_FAILED);
+  const upload = await readUpload(form, record.menu === 'msds');
+  if (!upload) return fail('파일을 골라 주세요.');
+  if ('error' in upload) return fail(upload.error);
+  const stored = await putFile(supabase, record.menu, upload);
+  if (!stored) return fail('파일을 올리지 못했습니다. 다시 시도해 주세요.');
+  if (!(await attachFile(supabase, record.id, stored))) return fail(SAVE_FAILED);
   refresh();
   redirect(workHref(record));
 }

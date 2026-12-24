@@ -1,9 +1,10 @@
+import { Printer } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { Rules } from '@/components/ui/rules';
 import { Loading, SplitView } from '@/components/ui/split-view';
-import { card, primaryButton } from '@/components/ui/styles';
+import { card, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { TRAINING_RULES } from '@/config/rules';
 import { requireUser } from '@/lib/auth';
 import { todayInSeoul } from '@/lib/effective';
@@ -41,7 +42,10 @@ async function PlanPageBody({ searchParams }: { searchParams: Params }) {
       </div>
       {selected.state !== '안 함' && (
         <div className="space-y-2">
-          <Link href={sessionHref(selected.course, selected.slot!)} className={primaryButton}>교육 기록·서명부 만들기</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={sessionHref(selected.course, selected.slot!)} className={primaryButton}>교육 기록하기</Link>
+            <a href={`/print/training?course=${selected.course.code}&y=${year}`} target="_blank" className={secondaryButton}><Printer aria-hidden className="size-4" />서류 한번에 인쇄</a>
+          </div>
           <p className="text-sm text-stone-500">아래에 저장한 날짜, 시간, 장소, 강사, 내용이 그대로 채워집니다.</p>
         </div>
       )}
@@ -58,7 +62,10 @@ async function PlanPageBody({ searchParams }: { searchParams: Params }) {
       detail={detail}
       list={
         <>
-          <Link href={`/documents/new?plan=${year}`} className={primaryButton}>연간 교육계획서 만들기 · 인쇄</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/documents/new?plan=${year}`} className={primaryButton}>연간 교육계획서 만들기 · 인쇄</Link>
+            {data.courses.some((c) => c.is_active && c.code === 'disability') && <a href={`/print/training?course=disability&y=${year}&forms=poster`} target="_blank" className={secondaryButton}><Printer aria-hidden className="size-4" />장애인 인식개선 게시자료 인쇄</a>}
+          </div>
           {missing.length > 0 && (
             <p className="rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900">
               <strong>{missing.map((c) => c.name).join(', ')}</strong>은(는) 대상이 없어 일정에 넣지 못했습니다. <Link href="/training/settings" className="font-medium underline">교육 대상·기준</Link>에서 해당하는 직원을 정해 주세요.

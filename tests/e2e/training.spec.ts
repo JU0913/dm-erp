@@ -79,18 +79,20 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
   await page.goto('/training/sessions?new&course=harassment');
   await expect(page.getByLabel('교육 방법').getByRole('option', { name: '자료 배포' })).toBeDisabled();
   await page.goto('/training/sessions?new&course=disability');
-  await page.getByLabel('교육 방법').selectOption('자료 배포');
+  await expect(page.getByLabel('교육 방법').filter({ visible: true })).toHaveValue('자료 배포'); // 게시로 하기로 정한 교육
+  await expect(page.getByLabel('게시한 날')).toBeVisible();
+  await expect(page.getByLabel('강사(성명·직위)').filter({ visible: true })).toHaveCount(0);
   await page.getByRole('button', { name: '모두 빼기' }).click();
   await page.getByRole('checkbox', { name: FIELD }).check();
   await page.getByRole('button', { name: '저장', exact: true }).click();
-  await expect(page.getByText('자료 받은 사람 1명')).toBeVisible();
+  await expect(page.getByText('교육 대상 1명')).toBeVisible();
   // 오늘 한 교육은 오늘이 든 해의 현황에서 센다.
   await page.getByRole('link', { name: '교육 현황에서 보기' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: FIELD }).filter({ hasText: '자료 받음' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: FIELD }).filter({ hasText: '✓ 자료' })).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/y1.png' });
   await page.goto('/training?id=safety');
   await expect(page.getByRole('heading', { name: /2027년 상반기 · \d+명 중/ })).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: OFFICE }).first()).toContainText('0시간 / 6시간');
+  await expect(page.getByRole('listitem').filter({ hasText: OFFICE }).first()).toContainText('0/6');
   await page.screenshot({ path: 'test-results/screens/t5.png', fullPage: true });
 
   // 이유를 적어야 건너뛸 수 있고, 취소하면 돌아온다.
@@ -120,7 +122,7 @@ test('대상을 나누고, 교육을 기록하면 이수로 세고, 교육일지
 
 test('직원은 교육관리를 볼 수 없다', async ({ page }) => {
   await login(page, 'staff@example.test');
-  for (const path of ['/training', '/training/plan', '/training/sessions', '/training/settings']) {
+  for (const path of ['/training', '/training/plan', '/training/sessions', '/training/settings', '/training/files', '/print/training?course=safety', '/checks', '/print/checks', '/area/safety']) {
     await page.goto(path);
     await expect(page.getByText(/권한이 없/)).toBeVisible();
   }
@@ -178,7 +180,7 @@ test('연간 일정표를 보고 교육계획서를 만든다', async ({ page })
   await page.screenshot({ path: 'test-results/screens/s2.png', fullPage: true });
   await page.goto('/training/plan?y=2027');
   await page.getByRole('region', { name: '11월', exact: true }).getByRole('link', { name: /안전보건교육/ }).click();
-  await page.getByRole('link', { name: '교육 기록·서명부 만들기' }).click();
+  await page.getByRole('link', { name: '교육 기록하기' }).click();
   for (const [name, value] of [['교육한 날', '2027-11-12'], ['시작', '13:00'], ['장소', '가상 회의실'], ['강사(성명·직위)', '가상강사 과장'], ['교육 내용', '가상 화재 예방']]) await expect(page.getByLabel(name, { exact: name === '장소' }).filter({ visible: true })).toHaveValue(value);
   await expect(page.getByLabel(`${NAME} 받은 시간(분)`)).toHaveValue('120');
   await page.getByRole('button', { name: '저장', exact: true }).click();
@@ -224,6 +226,7 @@ test('무재해 감면은 해가 끝난 뒤의 증빙이 있어야 켤 수 있�
   await expect(page.getByText(`${year}년 정기 안전보건교육 시간을 절반으로 줄였습니다`)).toBeVisible();
   await page.goto(`/training?y=${year}&id=supervisor`);
   await expect(page.getByText('해마다 8시간 (전년도 무재해로 절반)')).toBeVisible();
+  await page.getByText(/지켜야 할 점 \d가지/).click();
   await expect(page.getByText('전부 온라인으로 들을 수 없습니다')).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/r1.png', fullPage: true });
   await page.goto('/training/settings');

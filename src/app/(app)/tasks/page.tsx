@@ -183,7 +183,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           {routine?.recorded ? (
             <>
               <input type="hidden" name="status" value="skipped" />
-              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : cutYear(routine.key) ? '감면을 켜면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
+              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{routine.key.startsWith('technician:') ? '자격인력 기록에 신고한 날을 적거나 상태를 종료로 바꾸면' : accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : cutYear(routine.key) ? '감면을 켜면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
             </>
           ) : (
           <label className="block space-y-1.5 text-sm font-medium"><span>처리 결과</span>
@@ -197,7 +197,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           </label>
           )}
           <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine && !routine.recorded ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? accidentId(routine.key) ? '예: 병원 소견이 3일 미만' : cutYear(routine.key) ? '예: 원래 시간대로 교육하기로 함' : '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? routine.key.startsWith('technician:') ? '예: 조합에서 신고가 필요 없다고 확인함' : accidentId(routine.key) ? '예: 병원 소견이 3일 미만' : cutYear(routine.key) ? '예: 원래 시간대로 교육하기로 함' : '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
       )}
       {task && !task.source_key && (

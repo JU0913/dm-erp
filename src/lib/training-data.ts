@@ -1,6 +1,7 @@
 import 'server-only';
 import type { DocInput } from '@/lib/doc-engine/types';
 import type { createClient } from '@/lib/supabase/server';
+import type { TrainingFile } from '@/lib/training-files';
 import { logInput, planInput, yearPlan, type Course, type Person, type Plan, type Session } from '@/lib/training';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -65,4 +66,14 @@ export async function readTrainingLog(supabase: Client, id: string): Promise<Doc
 
 export async function readTrainingPlan(supabase: Client, year: number, today: string): Promise<DocInput> {
   return planInput(year, yearPlan({ ...(await readTraining(supabase)), year, today }));
+}
+
+/** 교육에 붙은 파일. 목록만 읽고 내용은 열 때 받으므로 파일이 많거나 커도 느려지지 않는다. */
+export async function readTrainingFiles(supabase: Client, filter: { course?: string; session?: string } = {}): Promise<TrainingFile[]> {
+  let query = supabase.from('training_files').select('id, course_id, session_id, kind, name, created_at, files(mime, size, storage_path)').is('deleted_at', null);
+  if (filter.course) query = query.eq('course_id', filter.course);
+  if (filter.session) query = query.eq('session_id', filter.session);
+  const { data, error } = await query.order('created_at').limit(PAGE);
+  if (error) throw new Error('교육 파일을 읽지 못했습니다.');
+  return data as unknown as TrainingFile[];
 }

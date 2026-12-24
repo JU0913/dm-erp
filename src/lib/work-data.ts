@@ -1,5 +1,6 @@
 import 'server-only';
 import type { createClient } from '@/lib/supabase/server';
+import { checkRows } from '@/lib/checks';
 import { WORK_COLUMNS, type WorkFile, type WorkRecord } from '@/lib/work';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -30,4 +31,19 @@ export async function readWorkFiles(supabase: Client, recordId: string): Promise
 /** 이 메뉴를 볼 수 있는지. 관리자라도 민감 영역은 지정받아야 한다. */
 export async function canSeeWork(supabase: Client, menu: string): Promise<boolean> {
   return Boolean((await supabase.rpc('can_see_work', { menu })).data);
+}
+/** 모든 첨부의 이름만. 통합 현황판과 인허가 화면에서 쓴다. */
+export async function readFileNames(supabase: Client): Promise<{ id: string; record_id: string; name: string }[]> {
+  const rows: { id: string; record_id: string; name: string }[] = [];
+  for (;;) {
+    const { data, error } = await supabase.from('work_files').select('id, record_id, name').is('deleted_at', null).order('created_at').order('id').range(rows.length, rows.length + PAGE - 1);
+    if (error) throw new Error('첨부파일을 읽지 못했습니다.');
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
+/** 점검·검사 현황 한 줄씩. 볼 수 없는 민감 메뉴는 이름만 나온다. */
+export async function readCheckRows(supabase: Client, records: WorkRecord[]) {
+  const [files, health] = await Promise.all([readFileNames(supabase), canSeeWork(supabase, 'health-checks')]);
+  return checkRows(records, files, (menu) => menu !== 'health-checks' || health);
 }

@@ -76,6 +76,7 @@ test('급여와 계좌는 지정받아야 보이고, 이력이 남는다', async
   const people = (area: string) => page.getByRole('region', { name: area }).getByRole('listitem').filter({ hasText: 'admin@example.test' });
   await page.goto('/settings/users');
   for (const area of ['급여·계좌를 볼 수 있는 사람', '근로계약서·사직서를 볼 수 있는 사람']) {
+    await people(area).waitFor();
     if (await people(area).getByRole('button', { name: '볼 수 있게 하기' }).isVisible()) await people(area).getByRole('button', { name: '볼 수 있게 하기' }).click();
     await expect(people(area)).toContainText('볼 수 있음');
   }

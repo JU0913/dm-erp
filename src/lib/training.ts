@@ -8,7 +8,7 @@ export const SECTIONS = ['정기교육', '법정의무교육', '신규교육', '
 export const METHODS = ['집합교육', '실시간 화상', '온라인', '외부 위탁', '자료 배포'] as const;
 export const ONLINE = '온라인';
 export const METHOD_LABEL: Record<(typeof METHODS)[number], string> = {
-  집합교육: '집합교육', '실시간 화상': '실시간 화상교육 (강사와 실시간)', 온라인: '온라인 강의 (녹화)', '외부 위탁': '외부 위탁 (집합교육)', '자료 배포': '자료 배포',
+  집합교육: '집합교육', '실시간 화상': '실시간 화상교육 (강사와 실시간)', 온라인: '온라인 강의 (녹화)', '외부 위탁': '외부 위탁 (집합교육)', '자료 배포': '자료 배포·게시',
 };
 export { WORK_KINDS };
 export const HANDOUT = '자료 배포';

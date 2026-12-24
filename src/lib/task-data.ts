@@ -9,6 +9,7 @@ import { trainingRoutines } from '@/lib/training';
 import { readAccidents, readAccidentYears } from '@/lib/accident-data';
 import { accidentRoutines, cutRoutines } from '@/lib/accidents';
 import { readTraining, readYearChecks } from '@/lib/training-data';
+import { technicianRoutines } from '@/lib/technicians';
 import { workItems, type WorkRecord } from '@/lib/work';
 import { readWork } from '@/lib/work-data';
 
@@ -37,16 +38,22 @@ export const readNotices = async (supabase: Client, today: string) => computeNot
 
 export async function readBoard(supabase: Client, today: string, work?: WorkRecord[]) {
   const [tasks, records] = await Promise.all([readTasks(supabase), work ?? readWork(supabase)]);
-  const [notices, routines] = await Promise.all([computeNotices(supabase, today, tasks), readRoutines(supabase, today)]);
+  const [notices, routines] = await Promise.all([computeNotices(supabase, today, tasks), readRoutines(supabase, today, records)]);
   return buildBoard(tasks, notices, today, routines, workItems(records));
 }
 
-export async function readRoutines(supabase: Client, today: string) {
+/** 정비업에 필요한 자격인력 수. 정비업 인허가 화면에서 바꾼다. */
+export async function readRepairStaff(supabase: Client): Promise<number> {
+  const { data } = await supabase.from('app_settings').select('value').eq('key', 'repair_staff').maybeSingle();
+  return data?.value ?? 0;
+}
+
+export async function readRoutines(supabase: Client, today: string, work?: WorkRecord[]) {
   const year = Number(today.slice(0, 4));
-  const [rows, training, accidents, accidentYears, checks] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
-    readAccidentYears(supabase), readYearChecks(supabase)]);
+  const [rows, training, accidents, accidentYears, checks, records, required] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
+    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase, 'technicians'), readRepairStaff(supabase)]);
   const holidays = new Set(rows.map((h) => h.day));
-  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays),
+  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
     ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
 }
 

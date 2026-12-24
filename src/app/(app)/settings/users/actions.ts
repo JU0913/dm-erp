@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { isRole } from '@/lib/roles';
+import { GRANT_AREAS, isRole, type GrantArea } from '@/lib/roles';
 import { createClient } from '@/lib/supabase/server';
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -54,9 +54,9 @@ export async function cancelInvite(_prev: ActionState, form: FormData): Promise<
 }
 
 /** 민감 영역 열람 권한을 주거나 거둔다. 변경 기록에 남는다. */
-export async function toggleGrant(area: 'payroll' | 'labor_contract' | 'accident', _prev: ActionState, form: FormData): Promise<ActionState> {
+export async function toggleGrant(area: GrantArea, _prev: ActionState, form: FormData): Promise<ActionState> {
   if ((await requireUser()).role !== 'admin') return fail('권한이 없습니다.');
-  if (!['payroll', 'labor_contract', 'accident'].includes(area)) return fail('권한이 없습니다.');
+  if (!GRANT_AREAS.some((a) => a.area === area)) return fail('권한이 없습니다.');
   const user_id = String(form.get('id'));
   const supabase = await createClient();
   const { data: revoked, error } = await supabase.from('sensitive_grants').update({ deleted_at: new Date().toISOString() })
@@ -66,7 +66,7 @@ export async function toggleGrant(area: 'payroll' | 'labor_contract' | 'accident
     const { error: grantError } = await supabase.from('sensitive_grants').insert({ user_id, area });
     if (grantError) return fail(explain(grantError.message));
   }
-  revalidatePath('/settings/users');
+  revalidatePath('/', 'layout');
   return { ok: true, message: '저장했습니다.' };
 }
 

@@ -1,4 +1,5 @@
 // 공통 관리대장(work_records)의 계산. 칸의 뜻은 src/config/registers.ts에 있다.
+import { checkDef, checksOf, isCheck, type CheckKey } from '@/config/checks';
 import { findRegister, registerPath, REGISTERS, type Register, type RegisterKey } from '@/config/registers';
 import type { FieldDef } from '@/lib/company';
 import { addDays, addMonths } from '@/lib/dates';
@@ -17,6 +18,16 @@ export const WORK_COLUMNS = 'id, menu, title, status, risk, due_on, owner_id, eq
 export type WorkFile = { id: string; record_id: string; name: string; files: { mime: string; size: number; storage_path: string } | null };
 
 export const workHref = (r: Pick<WorkRecord, 'id' | 'menu'>) => `${registerPath(r.menu)}?id=${r.id}`;
+/** 점검·검사 기록이면 그 항목. 항목을 적기 전의 기록은 메뉴와 구분으로 알아본다. */
+export function checkOf(r: Pick<WorkRecord, 'menu' | 'data'>): CheckKey | undefined {
+  if (isCheck(r.data.check)) return r.data.check;
+  const list = checksOf(r.menu);
+  if (list.length === 1) return list[0];
+  const old: Record<string, CheckKey> = { 일반: 'general', 특수: 'special', '배치 전': 'placement', 소방: 'fire', 전기: 'electric' };
+  return list.find((k) => k === old[String(r.data.type)]);
+}
+/** 그 기록에 적는 칸. 점검·검사는 항목마다 다르다. */
+export const fieldsOf = (menu: RegisterKey, check?: CheckKey): FieldDef[] => (check ? checkDef(check).fields : (REGISTERS[menu] as Register).fields);
 export const isClosed = (r: Pick<WorkRecord, 'status'>) => r.status === '완료' || r.status === '종료';
 export const leadOf = (menu: string) => findRegister(menu)?.lead ?? 14;
 /** 개선조치가 필요한데 아직 이어 만든 개선조치가 없는 점검. */
@@ -68,14 +79,17 @@ export const byUrgency = (a: WorkRecord, b: WorkRecord) => Number(isClosed(a)) -
 /** 기한이 있는 기록을 할 일과 달력에 놓는다. */
 export function workItems(records: WorkRecord[]): Item[] {
   return records.flatMap((r): Item[] => (isClosed(r) || !r.due_on || r.status === '보류' ? [] : [{
-    ref: `work:${r.id}`, title: r.title, risk: r.risk, from: addDays(r.due_on, -leadOf(r.menu)), by: r.due_on, due: r.due_on, href: workHref(r), menu: r.menu,
+    ref: `work:${r.id}`, title: r.title, risk: r.risk, from: addDays(r.due_on, -leadOf(r.menu)), by: r.due_on, due: r.due_on, href: checkOf(r) ? `${workHref(r)}&done` : workHref(r), menu: r.menu,
   }]));
 }
 
-/** 다음 차례에도 그대로 쓰는 칸. 날짜, 금액, 결과는 매번 달라서 비운다. */
-const FRESH = new Set(['result', 'outcome', 'invoice', 'stage', 'period']);
-export const carryOver = (register: Register, data: WorkData): WorkData => Object.fromEntries(register.fields
-  .filter((f) => !['date', 'number'].includes(f.type ?? 'text') && !FRESH.has(f.key) && (f.type !== 'textarea' || f.key === 'hazard')).map((f) => [f.key, data[f.key] ?? null]));
+/** 다음 차례에도 그대로 쓰는 칸. 날짜, 금액, 결과, 찾아낸 내용은 매번 달라서 비운다. */
+const FRESH = new Set(['result', 'outcome', 'invoice', 'stage', 'period', 'left']);
+export const carryOver = ({ fields }: Pick<Register, 'fields'>, data: WorkData, check = false): WorkData => ({
+  ...Object.fromEntries(fields.filter((f) => f.key === 'cycle' || (!['date', 'number'].includes(f.type ?? 'text') && !FRESH.has(f.key)
+    && (check ? !['hazard', 'number'].includes(f.key) : f.type !== 'textarea' || f.key === 'hazard'))).map((f) => [f.key, data[f.key] ?? null])),
+  ...(isCheck(data.check) && { check: data.check }),
+});
 /** 날짜나 금액을 꼭 적어야 하는 대장은 다음 차례를 미리 만들 수 없다. */
 export const canRepeat = (register: Register) => register.kind === 'task' && !register.fields.some((f) => f.required && ['date', 'number'].includes(f.type ?? 'text'));
 
@@ -103,5 +117,5 @@ export const isRegisterKey = (key: string): key is RegisterKey => Object.hasOwn(
 /** 이름과 기한만으로 등록할 수 있는 메뉴. 꼭 적어야 할 칸이 있거나 민감한 메뉴는 그 화면에서 등록한다. */
 export const QUICK_MENUS = (Object.keys(REGISTERS) as RegisterKey[]).filter((key) => {
   const r: Register = REGISTERS[key];
-  return r.kind === 'task' && !r.area && r.equipment !== 'required' && !r.fields.some((f) => f.required);
+  return r.kind === 'task' && !r.area && checksOf(key).length < 2 && r.equipment !== 'required' && !r.fields.some((f) => f.required);
 });
