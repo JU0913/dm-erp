@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { DriveLinks } from '@/components/drive-links';
 import { Rules } from '@/components/ui/rules';
 import { PAGE_RULES } from '@/config/rules';
 
@@ -10,7 +11,7 @@ export function LeaveHeader({ active, year, isAdmin, children }: { active: (type
     <div className="mb-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold">근태·연차·휴가</h1>
-        {children}
+        <div className="flex flex-wrap items-center gap-2">{isAdmin && <DriveLinks spot="leave" manage={false} />}{children}</div>
       </div>
       <nav aria-label="연차 메뉴" className="flex gap-1 border-b border-stone-200">
         {TABS.filter(([path]) => isAdmin || path !== '/settings').map(([path, label]) => (

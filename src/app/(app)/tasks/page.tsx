@@ -191,7 +191,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
               {reply ? (
                 <><option value="reply_full">계획서를 모두 냄 (2차 필요 없음)</option><option value="reply_partial">일부만 냄 (나머지는 2차)</option><option value="reply_none">안 냄 (2차 보냄)</option></>
               ) : (
-                <><option value="done">{notice ? '종이로 주고 서명을 받음' : routine ? '전 직원 서명을 받음' : '완료'}</option><option value="skipped">필요 없음</option></>
+                <><option value="done">{notice ? '종이로 주고 서명을 받음' : routine && confirmMonth(routine.key) ? '전 직원 서명을 받음' : '완료'}</option><option value="skipped">필요 없음</option></>
               )}
             </select>
           </label>

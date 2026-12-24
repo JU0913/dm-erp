@@ -9,6 +9,7 @@ import { trainingRoutines } from '@/lib/training';
 import { readAccidents, readAccidentYears } from '@/lib/accident-data';
 import { accidentRoutines, cutRoutines } from '@/lib/accidents';
 import { readTraining, readYearChecks } from '@/lib/training-data';
+import { mskRoutines } from '@/lib/msk-tasks';
 import { technicianRoutines } from '@/lib/technicians';
 import { workItems, type WorkRecord } from '@/lib/work';
 import { readWork } from '@/lib/work-data';
@@ -51,9 +52,9 @@ export async function readRepairStaff(supabase: Client): Promise<number> {
 export async function readRoutines(supabase: Client, today: string, work?: WorkRecord[]) {
   const year = Number(today.slice(0, 4));
   const [rows, training, accidents, accidentYears, checks, records, required] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
-    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase, 'technicians'), readRepairStaff(supabase)]);
+    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase)]);
   const holidays = new Set(rows.map((h) => h.day));
-  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
+  return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...mskRoutines(records, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
     ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
 }
 

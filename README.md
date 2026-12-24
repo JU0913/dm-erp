@@ -24,6 +24,8 @@ npm run dev
 
 매일 Docker Desktop을 켜고 `DM_ERP_start.bat`을 더블클릭한다(`npm run erp`와 같다). 데이터베이스와 앱을 켜고, 다른 PC에 열려 있지 않은지 확인하고, 하루 한 번 백업한다.
 
+AI 단추를 쓰려면 Claude Console에서 API 키를 만들고 `DM_ERP_ai_key.bat`을 더블클릭해 붙여 넣는다. 키는 이 PC의 `.env.local`에만 저장된다.
+
 새 버전은 GitHub에서 병합한 뒤 `DM_ERP_update.bat`을 더블클릭해 받는다. 백업, 코드 받기, 설치, 다시 켜기를 차례로 한다. 직접 할 때는 `git pull` 뒤에 `npm install`과 `npx supabase migration up`을 실행한다. 데이터는 유지된다.
 `npx supabase db reset`은 로컬 데이터를 모두 지우고 처음부터 다시 만든다.
 

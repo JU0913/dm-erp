@@ -16,8 +16,8 @@ const rec = (r: Partial<WorkRecord>): WorkRecord => ({
   done_on: null, evidence: null, evidence_note: '', created_at: '2030-05-01T00:00:00Z', updated_at: '2030-05-01T00:00:00Z', ...r,
 });
 describe('점검·검사', () => {
-  it('열두 항목이 모두 업무 대장에 있고 칸 이름이 겹치지 않는다', () => {
-    expect(CHECK_KEYS).toHaveLength(12);
+  it('모든 항목이 업무 대장에 있고 칸 이름이 겹치지 않는다', () => {
+    expect(CHECK_KEYS).toHaveLength(13);
     for (const key of CHECK_KEYS) {
       const def = checkDef(key);
       expect((REGISTERS[def.menu] as Register).kind, key).toBe('task');
@@ -41,7 +41,7 @@ describe('점검·검사', () => {
     const rows = checkRows([done, open, other], [{ record_id: 'a' }, { record_id: 'a' }], (m) => m !== 'health-checks');
     const lifts = rows.filter((r) => r.check === 'lift');
     expect(lifts.map((r) => [r.title, r.planned, r.done, r.result, r.evidence, r.next])).toEqual([['리프트 2', '2030-05-20', null, '', '', '2030-05-20'], ['리프트 1', '2030-05-01', '2030-05-03', '이상 없음', '파일 2개', '2030-11-03']]);
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(14);
     expect(rows.filter((r) => r.hidden).map((r) => r.check)).toEqual(['general', 'special', 'placement']);
     expect(workItems([open])[0].href).toBe('/work/inspections?id=b&done');
   });

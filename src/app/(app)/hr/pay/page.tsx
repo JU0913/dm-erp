@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
+import { DriveLinks } from '@/components/drive-links';
 import { Empty, Metrics, PageHead, td, th } from '@/components/ui/board';
 import { Badge, Loading } from '@/components/ui/split-view';
 import { card, fitPage } from '@/components/ui/styles';
@@ -20,7 +21,7 @@ async function PayList({ searchParams }: { searchParams: Params }) {
   const { f = '' } = await searchParams;
   const today = todayInSeoul();
   const rows = await readPayList(await createClient(), today);
-  const head = <PageHead title="급여·수당·퇴직금" sub="직원을 누르면 급여, 계좌, 퇴직금을 적을 수 있습니다. 급여 계산은 하지 않습니다." />;
+  const head = <PageHead title="급여·수당·퇴직금" sub="직원을 누르면 급여, 계좌, 퇴직금을 적을 수 있습니다. 급여 계산은 하지 않습니다." actions={<DriveLinks spot="pay" />} />;
   if (!rows) return <div className={fitPage}>{head}<p className={`${card} text-sm`}>급여와 퇴직금은 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p></div>;
   const working = rows.filter((r) => !r.employee.left_on || r.employee.left_on >= today);
   const lists: Record<string, typeof rows> = {
