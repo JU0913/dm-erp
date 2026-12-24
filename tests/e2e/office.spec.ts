@@ -103,7 +103,9 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(title(page, '관리대장 모아 보기')).toBeVisible();
   await expect(seen(page).getByRole('link', { name: `가상점검${run}` })).toBeVisible();
   await page.goto('/');
-  const card = page.getByRole('list', { name: '오늘의 숫자' }).getByRole('link', { name: /^기한 초과/ });
+  await expect(page.getByRole('list', { name: '오늘의 숫자' }).getByRole('link')).toHaveText([/^오늘 할 일/, /^긴급 업무/, /^이번 달 완료율/]);
+  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`가상점검${run}`) })).toContainText('D+1');
+  const card = seen(page).getByRole('link', { name: /^기한 초과 \d+건/ });
   const shown = Number((await card.innerText()).match(/\d+/)![0]);
   await shot(page, 'home');
   await card.click();

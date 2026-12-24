@@ -143,6 +143,19 @@ export function urgency({ task, from, by, due }: Item, today: string): string {
   return left <= URGENT_DAYS ? `임박 D-${left}` : `D-${left}`;
 }
 
+/** D-Day 순서. 같은 날이면 위험도가 높은 것부터. */
+export const byDday = (a: Item, b: Item) => {
+  const day = (i: Item) => (i.task?.kind === 'event' ? i.from! : i.by);
+  return day(a).localeCompare(day(b)) || RISKS.indexOf(a.risk) - RISKS.indexOf(b.risk);
+};
+
+/** 표에 적는 D-Day. 지난 일은 D+로 센다. */
+export function dday({ task, from, by, due }: Item, today: string): string {
+  const left = task?.kind === 'event' ? daysLeft(from!, today) : due < today ? daysLeft(due, today) : daysLeft(by, today);
+  if (task?.kind === 'event' || due >= today) return left > 0 ? `D-${left}` : 'D-Day';
+  return `D+${-left}`;
+}
+
 /**
  * 저장된 일과 계산한 기한을 합쳐 우선순위로 나눈다.
  * 시작한 일은 3일 안에 마감인 것 → 위험도 높은 것 → 마감이 가까운 것 순서. 아직인 일은 시작이 가까운 순서.

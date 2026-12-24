@@ -16,7 +16,7 @@ import { todayInSeoul } from '@/lib/effective';
 import { progressOfMenus, recentDone, screenOf } from '@/lib/office';
 import { createClient } from '@/lib/supabase/server';
 import { readBoard } from '@/lib/task-data';
-import { itemHref, urgency } from '@/lib/tasks';
+import { byDday, dday, itemHref } from '@/lib/tasks';
 import { ofMenu, workHref } from '@/lib/work';
 import { readWork } from '@/lib/work-data';
 
@@ -45,7 +45,7 @@ async function Dept({ params }: Props) {
   const view = await readDept(id, { supabase, today, board, records });
   const menus = registersOf(id);
   const tasks = menus.filter((m) => (REGISTERS[m] as Register).kind === 'task' && ofMenu(records, m).length > 0);
-  const main = view.soon.slice(0, 16);
+  const main = [...view.soon].sort(byDday).slice(0, 16);
   const near = view.open.filter((i) => !isEvent(i) && i.by >= today && i.by <= addDays(today, 60)).sort((a, b) => a.by.localeCompare(b.by)).slice(0, 12);
   const files = records.filter((r) => (menus as string[]).includes(r.menu) && r.paper === '받음').sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 10);
   const isRepair = id === 'repair'; // 정비사업은 분야별 진행이 메뉴별 진행을 대신한다
@@ -67,7 +67,7 @@ async function Dept({ params }: Props) {
           <TaskTable base={10} items={main} today={today} empty="30일 안에 할 일이 없습니다." />
         </Panel>
         <Panel title="임박 일정" note="가까운 순서" more={{ href: '/tasks', label: '달력' }}>
-          <Lines base={7} empty="60일 안에 끝낼 일이 없습니다." items={near.map((i) => ({ key: i.ref, href: itemHref(i), title: i.title, sub: `${screenOf(i)?.label ?? ''} · ${i.by}`, badge: urgency(i, today) }))} />
+          <Lines base={7} empty="60일 안에 끝낼 일이 없습니다." items={near.map((i) => ({ key: i.ref, href: itemHref(i), title: i.title, sub: `${screenOf(i)?.label ?? ''} · ${i.by}`, badge: dday(i, today) }))} />
         </Panel>
         <Panel title="확인 필요" note={view.checks.length ? `${view.checks.length}건` : undefined}>
           <Lines base={8} scroll empty="확인할 것이 없습니다." items={view.checks} />

@@ -63,8 +63,11 @@ const BADGE: Record<string, string> = {
   '위험 높음': 'border border-red-300 text-red-700', '위험 보통': 'border border-orange-300 text-orange-700', '위험 낮음': 'border border-stone-300 text-stone-600',
 };
 
-export function Badge({ children }: { children: string }) {
-  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE[children] ?? (children.startsWith('임박') ? BADGE['오늘 마감'] : children.endsWith('모자람') ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600')}`}>{children}</span>;
+/** D-Day는 지났으면 진하게, 3일 안이면 옅게 강조한다. */
+const ddayTone = (text: string) => (/^D\+/.test(text) ? BADGE['기한 지남'] : /^D-(Day|[1-3])$/.test(text) ? BADGE['오늘 마감'] : undefined);
+/** tone: 글자와 다른 이름의 색을 쓸 때. */
+export function Badge({ children, tone = children }: { children: string; tone?: string }) {
+  return <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ${BADGE[tone] ?? ddayTone(children) ?? (children.startsWith('임박') ? BADGE['오늘 마감'] : children.endsWith('모자람') ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600')}`}>{children}</span>;
 }
 
 export function ListLink({ href, selected, title, sub, note, badge }: { href: string; selected: boolean; title: string; sub?: string; note?: string; badge?: string | string[] }) {

@@ -16,10 +16,10 @@ export type Metric = { label: string; value: number | string; unit?: string; not
 /** 핵심 숫자. 카드 어디를 눌러도 그 조건의 목록으로 간다. */
 export function Metrics({ items, label }: { items: Metric[]; label: string }) {
   return (
-    <ul aria-label={label} className="mb-4 grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 sm:grid-cols-3 fit:mb-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
+    <ul aria-label={label} className={`mb-4 grid shrink-0 ${items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 sm:grid-cols-3 fit:mb-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none`}>
       {items.map((m) => (
-        <li key={m.label} className="min-w-0 bg-white last:odd:col-span-2 sm:last:odd:col-span-1">
-          <Link href={m.href} className="block h-full px-4 py-3 hover:bg-orange-50 fit:px-3 fit:py-2">
+        <li key={m.label} className={`min-w-0 bg-white ${items.length === 3 ? '' : 'last:odd:col-span-2 sm:last:odd:col-span-1'}`}>
+          <Link href={m.href} className="block h-full px-3 py-3 sm:px-4 hover:bg-orange-50 fit:px-3 fit:py-2">
             <span className="block truncate text-sm text-stone-700">{m.label}</span>
             <span className={`mt-0.5 block font-bold tabular-nums ${m.value.toLocaleString('ko-KR').length > 7 ? 'text-lg leading-[1.875rem]' : 'text-2xl'} ${m.alert && m.value !== 0 ? 'text-red-700' : 'text-stone-900'}`}>
               {typeof m.value === 'number' ? m.value.toLocaleString('ko-KR') : m.value}{m.unit && <span className="ml-0.5 text-sm font-medium text-stone-500">{m.unit}</span>}

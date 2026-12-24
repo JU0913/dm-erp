@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anniversaryDays, describeGrant, type LeaveEmployee } from '@/lib/leave';
 import { addMonths } from '@/lib/dates';
-import { buildBoard, confirmMonth, leaveNotices, monthlyConfirms, urgency, whenText, type Item, type Risk, type Task } from '@/lib/tasks';
+import { buildBoard, byDday, confirmMonth, dday, leaveNotices, monthlyConfirms, urgency, whenText, type Item, type Risk, type Task } from '@/lib/tasks';
 
 const HOLIDAYS = new Set(['2026-12-25']);
 const TODAY = '2026-12-22';
@@ -63,6 +63,8 @@ it('마감이 가까운 일이 먼저 나오고, 남은 날을 알려준다', ()
   expect(whenText(board.now[0])).toBe('2026년 12월 20일(일) 시작 · 2026년 12월 24일(목) 마감');
   const at = (by: string): Item => ({ ref: 'x', title: 'x', risk: '보통', from: null, by, due: by });
   expect(['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-31'].map((d) => urgency(at(d), TODAY))).toEqual(['기한 지남', '오늘 마감', '임박 D-2', 'D-9']);
+  expect(['2026-12-20', '2026-12-22', '2026-12-24', '2026-12-31'].map((d) => dday(at(d), TODAY))).toEqual(['D+2', 'D-Day', 'D-2', 'D-9']);
+  expect([{ ...at('2026-12-31'), risk: '높음' as Risk }, at('2026-12-24'), { ...at('2026-12-24'), risk: '높음' as Risk }].sort(byDday).map((i) => [i.by, i.risk])).toEqual([['2026-12-24', '높음'], ['2026-12-24', '보통'], ['2026-12-31', '높음']]);
 });
 
 it('3일 안에 마감인 일, 위험도, 마감일 순서로 매긴다', () => {

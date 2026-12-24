@@ -91,6 +91,8 @@ label.block > span:first-child {
   @container (max-height: 34.49rem) { .fit-lines > :nth-child(n + 15), .fit-table tr:nth-child(n + 14) { display: none; } }
   @container (max-height: 36.79rem) { .fit-lines > :nth-child(n + 16), .fit-table tr:nth-child(n + 15) { display: none; } }
   @container (max-height: 39.09rem) { .fit-lines > :nth-child(n + 17), .fit-table tr:nth-child(n + 16) { display: none; } }
+  @container (max-height: 41.39rem) { .fit-lines > :nth-child(n + 18), .fit-table tr:nth-child(n + 17) { display: none; } }
+  @container (max-height: 43.69rem) { .fit-lines > :nth-child(n + 19), .fit-table tr:nth-child(n + 18) { display: none; } }
 }
 
 /* 인쇄할 때는 메뉴와 단추를 빼고 내용만 찍는다. */
