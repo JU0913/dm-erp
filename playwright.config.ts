@@ -7,5 +7,5 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: { baseURL: 'http://localhost:3000', locale: 'ko-KR', trace: 'retain-on-failure' },
-  webServer: { command: 'npm run dev', url: 'http://localhost:3000/login', reuseExistingServer: true },
+  webServer: { command: 'npm run dev', url: 'http://localhost:3000/login', reuseExistingServer: true, env: { ERP_CALENDAR_URL: 'http://127.0.0.1:4599/exec' } },
 });
