@@ -3,6 +3,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/app/lib.sh"
 guard
 begin 1-check
+docker_ready
 bad=0; warn=0
 ok() { say "[좋음] $*"; }
 note() { say "[주의] $*"; warn=$((warn + 1)); }

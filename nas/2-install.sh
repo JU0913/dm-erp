@@ -3,6 +3,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/app/lib.sh"
 guard
 begin 2-install
+docker_ready
 . "$DIR/app/images/list.env" || stop "app/images/list.env가 없습니다. PC에서 폴더째 다시 복사하세요."
 host="$(setting ERP_HOST "$DIR/settings.env")"; port="$(setting ERP_PORT "$DIR/settings.env")"
 [ -n "$host" ] && [ -n "$port" ] || stop "settings.env에 NAS 주소와 포트가 없습니다."
@@ -56,29 +57,46 @@ fi
 docker run --rm --network none --user 0 $([ "$compat" = all ] && echo "$open") -v "$DIR:/erp" \
   -e ERP_DIR="$DIR" -e ERP_HOST="$host" -e ERP_PORT="$port" -e ERP_NET="$net" -e ERP_VERSION="$ERP_VERSION" \
   --entrypoint node "$APP" /tools/tools.mjs setup || stop "설정을 만들지 못했습니다."
+# 윈도우에서 복사한 파일에는 NAS의 공유 폴더 권한이 붙어 컨테이너가 읽지 못할 수 있다. 읽을 수 있게 맞춘다.
+cp "$DIR/app/db/roles.sql" "$DIR/config/roles.sql" && chmod 644 "$DIR/config/roles.sql" || stop "설정 파일을 준비하지 못했습니다."
+mkdir -p "$DIR/transfer"
+chown -R 1000:1000 "$DIR/transfer" "$REPORT" && chmod -R a+rwX "$DIR/transfer" "$REPORT" || stop "transfer 폴더의 권한을 맞추지 못했습니다."
+
+if [ ! -f "$DIR/config/ready" ]; then
+  # 끝까지 가지 못한 설치가 남긴 데이터베이스는 옆으로 치우고 처음부터 만든다. 원본은 transfer 폴더에 그대로 있다.
+  compose down --remove-orphans >/dev/null 2>&1
+  if [ -n "$(ls -A "$DIR/db" 2>/dev/null)" ]; then
+    old="$DIR/unfinished/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$old" && chmod 700 "$DIR/unfinished" && mv "$DIR/db" "$DIR/files" "$old/" || stop "지난번 설치에서 남은 것을 치우지 못했습니다."
+    mkdir "$DIR/db" "$DIR/files" && chmod 700 "$DIR/db" "$DIR/files"
+    say "지난번에 끝나지 않은 설치를 unfinished 폴더로 옮기고 처음부터 다시 만듭니다."
+  fi
+  docker run --rm --network none --user node $([ "$compat" = all ] && echo "$open") -v "$DIR/transfer:/t:ro" -v "$DIR/config/roles.sql:/r.sql:ro" --entrypoint sh "$APP" \
+    -c 'cat /r.sql >/dev/null && find /t -type f -exec cat {} + >/dev/null' || stop "transfer 폴더의 파일을 읽지 못했습니다."
+fi
 
 step "데이터베이스를 켭니다 (처음에는 5분 넘게 걸릴 수 있습니다)"
 # 컨테이너는 모두 새로 만든다. 데이터는 db·files 폴더에 있어 지워지지 않는다.
 compose down --remove-orphans
-compose up -d db || stop "데이터베이스를 켜지 못했습니다."
-healthy db 15 || stop "데이터베이스가 정상으로 켜지지 않았습니다."
-compose up -d auth rest storage web || stop "서버를 켜지 못했습니다."
+compose up -d db || fail "데이터베이스를 켜지 못했습니다."
+healthy db 15 || fail "데이터베이스가 정상으로 켜지지 않았습니다."
+compose up -d auth rest storage web || fail "서버를 켜지 못했습니다."
 
 step "데이터베이스 구조를 맞춥니다"
-tool migrate || stop "데이터베이스 구조를 맞추지 못했습니다. PC의 ERP는 그대로이니 계속 PC에서 쓰세요."
+tool migrate || fail "데이터베이스 구조를 맞추지 못했습니다. PC의 ERP는 그대로이니 계속 PC에서 쓰세요."
 
 if [ ! -f "$DIR/config/ready" ]; then
   step "PC에서 가져온 데이터를 넣고 비교합니다"
-  tool import || stop "데이터를 옮기지 못했습니다. PC의 ERP는 그대로이니 계속 PC에서 쓰세요."
+  tool import || fail "데이터를 옮기지 못했습니다. PC의 ERP는 그대로이니 계속 PC에서 쓰세요."
 fi
-tool passwords || stop "임시 비밀번호를 만들지 못했습니다."
+tool passwords || fail "임시 비밀번호를 만들지 못했습니다."
 touch "$DIR/config/ready"
 
 step "ERP를 켭니다"
-compose up -d --remove-orphans || stop "ERP를 켜지 못했습니다."
-healthy app 10 || stop "ERP가 정상으로 켜지지 않았습니다."
+compose up -d --remove-orphans || fail "ERP를 켜지 못했습니다."
+healthy app 10 || fail "ERP가 정상으로 켜지지 않았습니다."
 code="$(curl -sk --noproxy '*' -o /dev/null -m 30 -w '%{http_code}' "https://$host:$port/login")"
-[ "$code" = 200 ] || stop "접속 확인에 실패했습니다($code)."
+[ "$code" = 200 ] || fail "접속 확인에 실패했습니다($code)."
 cp "$DIR/app/images/list.env" "$DIR/config/installed.env"
 
 step "끝났습니다"
