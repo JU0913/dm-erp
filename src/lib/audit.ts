@@ -38,6 +38,7 @@ export const TABLE_LABEL: Record<string, string> = {
   msk_answers: '근골격계 증상조사',
   msk_files: '근골격계 조사 파일',
   drive_links: '드라이브 바로가기',
+  calendar_links: '구글 캘린더 연결',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
   work_records: '관리대장',
@@ -65,6 +66,7 @@ const FIELD_LABEL: Record<string, string> = {
   spot: '보이는 곳', person: '직원', dept: '부서', answers: '증상조사 답',
   menu: '메뉴', owner_id: '담당', paper: '종이 서류', paper_place: '서류 보관 위치', evidence_note: '확인한 내용', data: '내용',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
+  url: '주소', sent_at: '보낸 때', sent_count: '보낸 일정 수',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',

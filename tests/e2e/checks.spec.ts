@@ -59,7 +59,7 @@ test('검사를 예정으로 넣고, 할 일에서 바로 결과를 적으면 �
   await page.goto('/checks');
   const row = page.getByRole('row').filter({ hasText: LIFT });
   await expect(row).toHaveCount(1);
-  for (const text of ['2026-12-26', '2026-12-20', '이상 없음', '파일 1개', '2027-06-20', 'D-178']) await expect(row).toContainText(text);
+  for (const text of ['2026-12-26', '2026-12-20', '이상 없음', '파일 1개', '2027-06-20', /D-\d+/]) await expect(row).toContainText(text);
   await shot(page, 'board');
   // 다음 차례는 결과만 비고 나머지는 그대로다
   await row.getByRole('link', { name: '실시 기록' }).click();

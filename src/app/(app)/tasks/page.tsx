@@ -266,7 +266,7 @@ async function Tasks({ searchParams }: { searchParams: Params }) {
     <SplitView
       title="할 일·일정"
       description="달력에는 마감일과 일정이, 목록에는 급한 순서로 할 일이 나옵니다."
-      actions={<div className="flex gap-2"><Link href={`${PATH}?new=event`} className={secondaryButton}>일정 추가</Link><Link href={`${PATH}?new`} className={primaryButton}>할 일 추가</Link></div>}
+      actions={<div className="flex flex-wrap gap-2"><Link href={`${PATH}/calendar`} className={secondaryButton}>구글 캘린더로 보내기</Link><Link href={`${PATH}?new=event`} className={secondaryButton}>일정 추가</Link><Link href={`${PATH}?new`} className={primaryButton}>할 일 추가</Link></div>}
       top={filter ? undefined : calendar}
       backHref={PATH}
       detail={detail}
