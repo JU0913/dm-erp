@@ -41,6 +41,7 @@ export const TABLE_LABEL: Record<string, string> = {
   calendar_links: '구글 캘린더 연결',
   parking_forms: '주차증 신청서 빈 양식',
   parking_requests: '주차증 신청서',
+  parking_units: '호수별 주차 대수',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
   work_records: '관리대장',
@@ -68,7 +69,7 @@ const FIELD_LABEL: Record<string, string> = {
   spot: '보이는 곳', person: '직원', dept: '부서', answers: '증상조사 답',
   menu: '메뉴', owner_id: '담당', paper: '종이 서류', paper_place: '서류 보관 위치', evidence_note: '확인한 내용', data: '내용',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
-  url: '주소', sent_at: '보낸 때', sent_count: '보낸 일정 수', month: '신청 월',
+  url: '주소', sent_at: '보낸 때', sent_count: '보낸 일정 수', month: '신청 월', fee: '월 요금(원)', quota: '주차 가능 대수', indoor: '상가에 주차 대수', until_month: '마지막 달',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
@@ -91,7 +92,7 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { drive_links: 'name', msk_files: 'name', profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name', parking_requests: 'month' }[table];
+  const key = { drive_links: 'name', msk_files: 'name', profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name', parking_requests: 'month', parking_units: 'name' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 
