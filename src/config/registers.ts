@@ -49,7 +49,7 @@ export const REGISTERS = {
   meetings: task('주주총회·이사회', '안건', '회의하는 날', [pick('type', '회의 구분', '정기주주총회', '임시주주총회', '이사회'), text('attendees', '참석자'), long('decision', '결정한 내용')], { column: 'type' }),
   contracts: ledger('계약', '계약 이름', [pick('type', '구분', '임대차', '공급·구매', '용역', '금융·리스', '기타'), text('partner', '상대방'), date('start_on', '시작일'), won('amount', '금액')], { due: '계약 끝나는 날', column: 'partner' }),
   disputes: task('법률분쟁', '사건·분쟁 이름', '다음 기일·기한', [text('partner', '상대방'), pick('stage', '단계', '내용증명', '협의', '조정', '소송', '종결'), text('agency', '법원·기관'), long('progress', '진행 내용')], { area: 'litigation', column: 'stage' }),
-  permits: ledger('인허가·증명서', '인허가·증명서 이름', [pick('type', '종류', '정비업 등록', '대기배출시설', '건물·토지', '소방·위험물', '영업·세무', '기타'), text('agency', '관할 기관', '예: 서초구청'), text('number', '번호'), date('issued_on', '발급받은 날')], { due: '갱신·만료일', column: 'agency', hint: { text: '등록한 뒤 파일을 올리면 바로 보고 인쇄할 수 있습니다. 사업자등록증, 등기부등본, 정비업 등록증은 법인서류에 있습니다.', links: [{ href: '/corp/papers', label: '법인서류 보기' }] } }),
+  permits: ledger('인허가·증명서', '인허가·증명서 이름', [pick('type', '종류', '정비업 등록', '대기배출시설', '수질오염원', '폐기물', '건물·토지', '소방·위험물', '영업·세무', '기타'), text('agency', '관할 기관', '예: 서초구청'), text('number', '번호'), date('issued_on', '발급받은 날'), text('from', '이전 사업자', '양도받은 것만'), date('taken_on', '양도받은 날')], { due: '갱신·만료일(없으면 비움)', column: 'agency', hint: { text: '갱신 기간이 없는 증명서는 갱신·만료일을 비워 두세요. 등록한 뒤 파일을 올리면 바로 보고 인쇄할 수 있습니다. 사업자등록증, 등기부등본, 정비업 등록증은 법인서류에 있습니다.', links: [{ href: '/corp/papers', label: '법인서류 보기' }] } }),
   // 02 인사·노무
   insurance: task('4대보험', '신고 내용', '신고 기한', [pick('type', '구분', '취득', '상실', '보수 변경', '기타'), text('person', '대상 직원'), text('agency', '신고한 곳')], { legal: true, column: 'type' }),
   // 03 재무·회계

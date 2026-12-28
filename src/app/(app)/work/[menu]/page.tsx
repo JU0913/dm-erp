@@ -87,7 +87,7 @@ async function WorkForm({ menu, register, record, source, due, equipment, people
           <label className={label}><span>보관 위치</span><input name="paper_place" maxLength={200} defaultValue={record?.paper_place} placeholder="받았으면 적기. 예: 안전 서류철 3번" className={input} /></label>
         </div>
         <label className={label}><span>특이사항</span><textarea name="note" maxLength={2000} rows={3} defaultValue={record?.note} className={`${input} py-2.5`} /></label>
-        <p className="text-sm text-stone-500">파일은 저장한 뒤 필요할 때만 올리면 됩니다.</p>
+        {menu === 'permits' && !record ? <MaskFileInput label="증명서 파일 (PDF나 사진, 20MB까지)" required={false} /> : <p className="text-sm text-stone-500">파일은 저장한 뒤 필요할 때만 올리면 됩니다.</p>}
       </SaveForm>
     </>
   );

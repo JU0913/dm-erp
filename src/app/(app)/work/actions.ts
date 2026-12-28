@@ -43,6 +43,8 @@ export async function saveWork(_prev: ActionState, form: FormData): Promise<Acti
   const due_on = register.due ? text(form, 'due_on') : '';
   if (register.kind === 'task' && !due_on) return fail(`${register.due}을(를) 입력해 주세요. 기한이 있어야 할 일과 달력에 나옵니다.`);
   if (due_on && !isDate(due_on)) return fail(`${register.due} 날짜를 확인해 주세요.`);
+  // 만료일 칸에 발급일을 적으면 기한이 지난 것으로 나온다.
+  if (menu === 'permits' && due_on && values.issued_on && due_on <= String(values.issued_on)) return fail('갱신·만료일이 발급받은 날과 같거나 더 빠릅니다. 갱신 기간이 없는 증명서면 비워 두세요.');
   const status = statusesOf(register).find((s) => s === text(form, 'status'));
   const risk = RISKS.find((r) => r === text(form, 'risk')) ?? '보통';
   const paper = PAPERS.find((p) => p === text(form, 'paper')) ?? '필요 없음';
@@ -58,11 +60,17 @@ export async function saveWork(_prev: ActionState, form: FormData): Promise<Acti
   if (register.equipment === 'required' && !equipment_id) return fail('설비를 골라 주세요. 목록에 없으면 설비대장에 먼저 등록합니다.');
   const row = { title, status, risk, due_on: due_on || null, owner_id: text(form, 'owner_id') || null, equipment_id, data: values, note, paper, paper_place };
   const { data: site } = id ? { data: null } : await supabase.from('sites').select('id').eq('status', '운영').is('deleted_at', null).order('sort').limit(1).maybeSingle();
+  // 등록하면서 고른 파일. 올리지 못하면 기록도 만들지 않아 다시 눌러도 겹치지 않는다.
+  const upload = id ? null : await readUpload(form);
+  if (upload && 'error' in upload) return fail(upload.error);
+  const stored = upload && await putFile(supabase, menu, upload);
+  if (upload && !stored) return fail('파일을 올리지 못했습니다. 다시 시도해 주세요.');
   // 끝난 기록은 완료를 취소해야 고칠 수 있다.
   const { data, error } = id
     ? await supabase.from('work_records').update(row).eq('id', id).eq('menu', menu).neq('status', '완료').is('deleted_at', null).select('id')
     : await supabase.from('work_records').insert({ ...row, menu, site_id: site?.id ?? null, source_id: text(form, 'source_id') || null }).select('id');
   if (error || !data.length) return fail(SAVE_FAILED);
+  if (stored && !(await attachFile(supabase, data[0].id, stored))) return fail('기록은 저장했지만 파일을 붙이지 못했습니다. 목록에서 기록을 열어 파일을 다시 올려 주세요.');
   refresh();
   redirect(workHref({ id: data[0].id, menu }));
 }
