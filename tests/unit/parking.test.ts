@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describeChange } from '@/lib/audit';
-import { compare, defaultMonth, fitSize, readInput, readPaste, rowText, sheets, sortVehicles, type Request, type Vehicle } from '@/lib/parking';
+import { compare, defaultMonth, fitSize, readInput, readPaste, rowText, readUnits, sheets, sortVehicles, tally, unitKey, type Request, type Unit, type Vehicle } from '@/lib/parking';
 
 const car = (n: number, extra: Partial<Vehicle> = {}): Vehicle => ({ id: `00000000-0000-0000-0000-00000000000${n}`, no: `12가345${n}`, type: '회사 차량', driver: '홍가상', unit: 'B1호', model: '가상차', mobile: '', ...extra });
 const request = (extra: Partial<Request> = {}): Request => ({ kind: 'none', date: '', columns: ['driver', 'shop', 'unit', 'model', 'phone', 'mobile'], firstOnly: false, vehicles: [], email: 'a@example.test', shop: '가상공업사', phone: '02-000-0000', mobile: '010-0000-0000', belong: '', applicant: '', ...extra });
@@ -41,5 +41,35 @@ describe('주차증 신청서', () => {
   });
   it('변경 기록에는 차량번호만 적는다', () => {
     expect(describeChange({ request: request({ vehicles: [car(1)] }) }, { request: request({ vehicles: [car(1), car(2)] }) })).toEqual(['신청 차량: 12가3451 → 12가3451, 12가3452']);
+  });
+});
+
+describe('호수별 주차 대수', () => {
+  const unit = (name: string, fee: number, quota: number, indoor = 0, until_month: string | null = null): Unit => ({ id: name, name, fee, quota, indoor, until_month });
+  const units = [unit('1호', 30000, 2), unit('2-4', 50000, 1, 2), unit('2-5', 50000, 1, 2, '2026-12')];
+  const cars = [car(1, { unit: 'B1호' }), car(2, { unit: 'B1호' }), car(3, { unit: 'B2-4' }), car(4, { unit: 'B2-5' })];
+  it('적는 방법이 달라도 같은 호수로 본다', () => {
+    expect(['B201호', '201호', ' b 201 호', '201'].map(unitKey)).toEqual(['201', '201', '201', '201']);
+    expect(unitKey('지하1층')).toBe('지하1층');
+  });
+  it('쓰는 달에는 요금과 대수가 맞는다', () => {
+    const t = tally(units, '2026-12', cars, 8);
+    expect(t).toMatchObject({ quota: 4, count: 4, fee: 160000, fullFee: 160000, indoor: 4, rest: 4, short: 0, unknown: [] });
+    expect(t.rows.some((r) => r.over)).toBe(false);
+  });
+  it('뺀 호수는 다음 달부터 대수와 상가 자리에서 빠지고, 고른 차가 있으면 알린다', () => {
+    const t = tally(units, '2027-01', cars, 8);
+    expect(t.rows.at(-1)).toMatchObject({ open: false, quota: 0, over: true });
+    expect(tally(units, '2027-01', cars.slice(0, 3), 8)).toMatchObject({ quota: 3, fee: 110000, fullFee: 110000, indoor: 2, rest: 5, short: 3 });
+    expect(tally(units, '2027-04', cars.slice(0, 3), 8).rows).toHaveLength(2);
+  });
+  it('넘치는 호수와 모르는 호수를 찾는다', () => {
+    const t = tally(units, '2026-12', [...cars, car(5, { unit: '1' }), car(6, { unit: '지하1층' })], 8);
+    expect(t.rows.filter((r) => r.over).map((r) => r.unit.name)).toEqual(['1호']);
+    expect(t.unknown.map((v) => v.no)).toEqual(['12가3456']);
+  });
+  it('붙여 넣은 호수 목록을 읽는다', () => {
+    expect(readUnits('호수 | 요금\n1호 | 30,000원 | 2대 | |\n2-5\t50000\t1\t2\t2026-12')).toEqual([{ name: '1호', fee: 30000, quota: 2, indoor: 0, until_month: null }, { name: '2-5', fee: 50000, quota: 1, indoor: 2, until_month: '2026-12' }]);
+    for (const bad of ['', '1호 | 삼만 | 1', '1호 | 1 | -2', '1호 | 1 | 1 | 1 | 12월', '1호 | 1\nB1 | 1']) expect(readUnits(bad)).toHaveProperty('error');
   });
 });

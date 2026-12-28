@@ -7,7 +7,8 @@ import { requireUser } from '@/lib/auth';
 import { isMonth } from '@/lib/calendar';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
-import { cleanCarNo, isCarNo, monthText, readInput, readPaste, toVehicle, VEHICLE_TYPES, type Request, type Vehicle } from '@/lib/parking';
+import { cleanCarNo, isCarNo, monthText, readInput, readPaste, readUnit, readUnits, toVehicle, unitKey, VEHICLE_TYPES, type Request, type Vehicle } from '@/lib/parking';
+import { readUnitRows } from '@/lib/parking-data';
 import { createClient } from '@/lib/supabase/server';
 import { readWork, readWorkRecord } from '@/lib/work-data';
 import { putFile, readUpload } from '@/lib/work-files';
@@ -29,7 +30,7 @@ export async function saveRequest(month: string, raw: unknown): Promise<ActionSt
   const records = await readWork(supabase, 'vehicles');
   const vehicles = ids.flatMap((id) => records.filter((r) => r.id === id).map(toVehicle));
   if (vehicles.length !== ids.length) return fail('고른 차량 중에 지워진 것이 있습니다. 화면을 새로고침해 주세요.');
-  const request: Request = { ...rest, vehicles };
+  const request: Request = { ...rest, vehicles, units: await readUnitRows(supabase) };
   const { data, error } = await supabase.from('parking_requests').update({ request }).eq('month', month).is('deleted_at', null).select('id');
   if (error) return fail(SAVE_FAILED);
   if (!data.length && (await supabase.from('parking_requests').insert({ month, request })).error) return fail(SAVE_FAILED);
@@ -72,17 +73,62 @@ export async function pasteVehicles(_prev: ActionState, form: FormData): Promise
   if (vehicles.length > 100) return fail('한 번에 100대까지 넣을 수 있습니다.');
   if (vehicles.some((v) => Object.values(v).some(hasResidentNo))) return fail(RESIDENT_NO_ERROR);
   const supabase = await createClient();
-  const known = new Set((await readWork(supabase, 'vehicles')).filter((r) => r.status !== '종료').map((r) => toVehicle(r).no));
-  let added = 0;
+  const old = new Map((await readWork(supabase, 'vehicles')).filter((r) => r.status !== '종료').map((r) => [toVehicle(r).no, r]));
+  const fix = form.get('fix') === 'on';
+  const seen = new Set<string>();
+  const total = { added: 0, fixed: 0, kept: 0 };
   // 한 대씩 넣어야 붙여 넣은 순서가 등록한 시각에 남는다.
   for (const v of vehicles) {
-    if (known.has(v.no)) continue;
-    known.add(v.no);
-    if ((await supabase.from('work_records').insert({ menu: 'vehicles', status: '사용 중', ...toRow(v) })).error) { refresh(); return fail(`${added}대를 넣고 멈췄습니다. 다시 누르면 나머지를 이어서 넣습니다.`); }
-    added += 1;
+    if (seen.has(v.no)) continue;
+    seen.add(v.no);
+    const record = old.get(v.no);
+    if (record && !fix) { total.kept += 1; continue; }
+    // 이미 있는 차는 적은 칸만 고치고, 비워 둔 칸은 원래 내용을 남긴다.
+    const now = record && toVehicle(record);
+    const next = now ? { ...now, ...Object.fromEntries(Object.entries(v).filter(([, x]) => x)) } : v;
+    const row = toRow(next, record?.data);
+    const { error } = record && now ? await supabase.from('work_records').update({ ...row, title: record.title === (now.model || now.no) ? row.title : record.title }).eq('id', record.id)
+      : await supabase.from('work_records').insert({ menu: 'vehicles', status: '사용 중', ...row });
+    if (error) { refresh(); return fail(`${total.added + total.fixed}대까지 넣고 멈췄습니다. 다시 눌러 주세요.`); }
+    if (record) total.fixed += 1; else total.added += 1;
   }
   refresh();
-  return { ok: true, message: `${added}대를 넣었습니다.${vehicles.length > added ? ` 이미 있는 ${vehicles.length - added}대는 그대로 두었습니다.` : ''}` };
+  return { ok: true, message: [`${total.added}대를 넣었습니다.`, total.fixed && `이미 있던 ${total.fixed}대를 고쳤습니다.`, total.kept && `이미 있는 ${total.kept}대는 그대로 두었습니다.`].filter(Boolean).join(' ') };
+}
+
+export async function saveUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await admin())) return fail(NO_PERMISSION);
+  const unit = readUnit(['name', 'fee', 'quota', 'indoor', 'until_month'].map((k) => text(form, k)));
+  if ('error' in unit) return fail(unit.error);
+  const supabase = await createClient();
+  const id = text(form, 'id');
+  if ((await readUnitRows(supabase)).some((u) => u.id !== id && unitKey(u.name) === unitKey(unit.name))) return fail(`${unit.name}은(는) 이미 있습니다.`);
+  const { data, error } = await supabase.from('parking_units').update(unit).eq('id', id).is('deleted_at', null).select('id');
+  if (error || !data.length) return fail(SAVE_FAILED);
+  refresh();
+  return { ok: true, message: `${unit.name}을(를) 저장했습니다.` };
+}
+/** 같은 호수가 있으면 고치고, 없으면 더한다. */
+export async function pasteUnits(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await admin())) return fail(NO_PERMISSION);
+  const units = readUnits(String(form.get('lines') ?? '').slice(0, 10_000));
+  if ('error' in units) return fail(units.error);
+  const supabase = await createClient();
+  const old = await readUnitRows(supabase);
+  for (const unit of units) {
+    const same = old.find((u) => unitKey(u.name) === unitKey(unit.name));
+    const { error } = same ? await supabase.from('parking_units').update(unit).eq('id', same.id) : await supabase.from('parking_units').insert(unit);
+    if (error) { refresh(); return fail(SAVE_FAILED); }
+  }
+  refresh();
+  return { ok: true, message: `호수 ${units.length}곳을 저장했습니다.` };
+}
+export async function deleteUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await admin())) return fail(NO_PERMISSION);
+  const { data, error } = await (await createClient()).from('parking_units').update({ deleted_at: new Date().toISOString() }).eq('id', text(form, 'id')).is('deleted_at', null).select('id');
+  if (error || !data.length) return fail(SAVE_FAILED);
+  refresh();
+  return { ok: true, message: '지웠습니다.' };
 }
 
 export async function uploadForm(_prev: ActionState, form: FormData): Promise<ActionState> {

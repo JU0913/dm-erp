@@ -1,13 +1,13 @@
 'use client';
 
 import { Printer } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { startTransition, useActionState, useState, useTransition } from 'react';
 import { ParkingSheet } from '@/components/parking/sheet';
-import { SaveForm } from '@/components/ui/save-form';
+import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { card, input, primaryButton } from '@/components/ui/styles';
 import type { ActionState } from '@/lib/action-state';
-import { COLUMNS, COMMON, compare, KINDS, monthText, sheets, VEHICLE_TYPES, type Column, type CommonKey, type Input, type Kind, type Vehicle } from '@/lib/parking';
-import { saveRequest, saveVehicle } from './actions';
+import { COLUMNS, COMMON, compare, KINDS, monthText, sheets, tally, UNIT_ORDER, VEHICLE_TYPES, won, type Column, type CommonKey, type Input, type Kind, type Unit, type Vehicle } from '@/lib/parking';
+import { deleteUnit, pasteUnits, saveRequest, saveUnit, saveVehicle, uploadForm } from './actions';
 
 const label = 'block space-y-1.5 text-sm font-medium';
 const NAMES: Record<string, string> = { '회사 차량': '법인차(회사 차량)', '직원 차량': '직원차', 주차등록: '주차등록', '': '구분을 정하지 않은 차' };
@@ -26,8 +26,83 @@ export function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
   );
 }
 
-export function ParkingEditor({ month, initial, vehicles, before, formId }: {
-  month: string; initial: Input; vehicles: Vehicle[]; formId: string;
+/** 파일을 고르면 바로 올라간다. */
+export function UploadButton({ text }: { text: string }) {
+  const [state, dispatch, pending] = useActionState(uploadForm, null);
+  return (
+    <div className="space-y-2">
+      <label className={`${primaryButton} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-orange-700 ${pending ? 'pointer-events-none opacity-60' : ''}`}>{pending ? '올리는 중…' : text}
+        <input type="file" accept=".png,.jpg,.jpeg" disabled={pending} className="sr-only" onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const data = new FormData();
+          data.set('file', file);
+          e.target.value = '';
+          startTransition(() => dispatch(data));
+        }} />
+      </label>
+      {state && <p role={state.ok ? 'status' : 'alert'} className={`text-sm ${state.ok ? 'text-green-700' : 'text-red-700'}`}>{state.message}</p>}
+    </div>
+  );
+}
+
+function UnitForm({ unit }: { unit: Unit }) {
+  const field = 'block space-y-1 text-xs text-stone-600';
+  return (
+    <SaveForm action={saveUnit} submitLabel="저장" compact>
+      <input type="hidden" name="id" value={unit.id} />
+      <label className={field}><span>호수</span><input name="name" required maxLength={30} defaultValue={unit.name} className={input} /></label>
+      <label className={field}><span>한 대 월 요금(원)</span><input name="fee" inputMode="numeric" defaultValue={won(unit.fee)} className={input} /></label>
+      <label className={field}><span>주차 가능 대수</span><input name="quota" inputMode="numeric" defaultValue={unit.quota} className={input} /></label>
+      <label className={field}><span>상가에 주차 대수</span><input name="indoor" inputMode="numeric" defaultValue={unit.indoor} className={input} /></label>
+      <label className={field}><span>마지막 달 (뺄 때만)</span><input name="until_month" type="month" defaultValue={unit.until_month ?? ''} className={input} /></label>
+    </SaveForm>
+  );
+}
+
+const right = 'px-2 py-2 text-right tabular-nums';
+/** 호수별 가능 대수, 고른 차, 요금. 엑셀로 하던 계산을 대신한다. */
+function Units({ units, all, month, chosen, total }: { units: Unit[]; /** 고칠 수 있는 지금의 목록. */ all: Unit[]; month: string; chosen: Vehicle[]; total: number }) {
+  const [editing, setEditing] = useState('');
+  const t = tally(units, month, chosen, total);
+  const target = all.find((u) => u.id === editing);
+  return (
+    <section aria-label="호수별 주차 대수" className={card}>
+      <h2 className="font-semibold">호수별 주차 대수</h2>
+      {units.length > 0 && (
+        <>
+          <table className="mt-3 w-full text-sm">
+            <thead><tr className="border-b border-stone-300 text-xs text-stone-600"><th className="py-2 text-left font-medium">호수</th><th className={`${right} font-medium`}>요금</th><th className={`${right} font-medium`}>가능</th><th className={`${right} font-medium`}>고른 차</th><th className={`${right} hidden font-medium sm:table-cell`}>합계</th><th><span className="sr-only">고치기</span></th></tr></thead>
+            <tbody className="divide-y divide-stone-100">{t.rows.map(({ unit, open, quota, cars, fee, over }) => (
+              <tr key={unit.id} className={over ? 'text-red-700' : open ? '' : 'text-stone-400'}>
+                <th scope="row" className="py-2 text-left font-medium">{unit.name}{!open && <span className="block text-xs font-normal">{monthText(unit.until_month!)}까지</span>}</th>
+                <td className={right}>{won(unit.fee)}</td><td className={right}>{quota}</td><td className={`${right} ${over ? 'font-bold' : ''}`}>{cars.length}</td><td className={`${right} hidden sm:table-cell`}>{won(fee)}</td>
+                <td className="text-right">{all.some((u) => u.id === unit.id) && <button type="button" aria-label={`${unit.name} 고치기`} aria-expanded={editing === unit.id} onClick={() => setEditing(editing === unit.id ? '' : unit.id)} className="min-h-9 px-1 text-stone-600 hover:underline">{editing === unit.id ? '닫기' : '고치기'}</button>}</td>
+              </tr>
+            ))}</tbody>
+            <tfoot><tr className="border-t border-stone-300 font-semibold"><th scope="row" className="py-2 text-left">합계</th><td /><td className={right}>{t.quota}</td><td className={right}>{t.count}</td><td className={`${right} hidden sm:table-cell`}>{won(t.fee)}</td><td /></tr></tfoot>
+          </table>
+          {target && <div className="mt-2 space-y-2 rounded-xl bg-stone-50 p-3"><UnitForm key={JSON.stringify(target)} unit={target} /><ConfirmButton action={deleteUnit} id={target.id} label="이 호수 지우기" question={`'${target.name}'을(를) 지울까요? 사무실을 뺀 것이면 지우지 말고 마지막 달을 적어 주세요.`} /></div>}
+          <dl className="mt-3 space-y-1 rounded-xl bg-stone-50 px-4 py-3 text-sm">
+            <div className="flex justify-between gap-3"><dt>한 달 주차비</dt><dd className="font-semibold tabular-nums">{won(t.fee)}원</dd></div>
+            <div className="flex justify-between gap-3 text-stone-600"><dt>모두 채웠을 때</dt><dd className="tabular-nums">{won(t.fullFee)}원{t.fullFee !== t.fee && ` (차액 ${won(t.fullFee - t.fee)}원)`}</dd></div>
+            <div className="flex justify-between gap-3 text-stone-600"><dt>신청하지 않은 차</dt><dd className="tabular-nums">{t.rest}대 / 상가에 {t.indoor}대 가능</dd></div>
+          </dl>
+          <ul aria-label="확인할 것" className="mt-3 space-y-1 text-sm">
+            {t.rows.filter((r) => r.over).map((r) => <li key={r.unit.id} role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-red-800">{r.open ? `${r.unit.name}: ${r.quota}대까지인데 ${r.cars.length}대를 골랐습니다.` : `${r.unit.name}: ${monthText(r.unit.until_month!)}까지만 쓸 수 있습니다. ${r.cars.map((v) => v.no).join(', ')}의 체크를 풀거나 호수를 바꿔 주세요.`}</li>)}
+            {t.unknown.length > 0 && <li role="alert" className="rounded-xl bg-red-50 px-4 py-2 text-red-800">주차를 신청할 수 있는 호수가 아닙니다: {t.unknown.map((v) => `${v.no}(${v.unit || '호수 없음'})`).join(', ')}</li>}
+            {t.short > 0 && <li className="rounded-xl bg-amber-50 px-4 py-2 text-amber-900">신청하지 않은 {t.rest}대 중 {t.short}대는 세울 자리가 없습니다.</li>}
+          </ul>
+        </>
+      )}
+      <details className="mt-2 text-sm" open={!units.length}><summary className="min-h-9 cursor-pointer py-2 text-stone-600">호수 넣기</summary>
+        <SaveForm action={pasteUnits} submitLabel="호수 저장" clear><label className={label}><span>한 줄에 하나씩: {UNIT_ORDER.join(' | ')}</span><textarea name="lines" required rows={3} placeholder={'100호 | 33,000 | 5 | 0 |'} className={`${input} py-2.5 font-normal`} /></label></SaveForm></details>
+    </section>
+  );
+}
+
+export function ParkingEditor({ month, initial, vehicles, before, formId, units, savedUnits, total }: {
+  month: string; initial: Input; vehicles: Vehicle[]; formId: string; units: Unit[]; /** 이미 지난 달에 저장한 것은 그때의 대수와 요금으로 보여준다. */ savedUnits?: Unit[]; total: number;
   /** 바로 앞에 저장한 달의 신청. */ before?: { month: string; vehicles: Pick<Vehicle, 'id' | 'no'>[] };
 }) {
   const [form, setForm] = useState(initial);
@@ -86,6 +161,7 @@ export function ParkingEditor({ month, initial, vehicles, before, formId }: {
           })}
           {!vehicles.length && <p className="mt-3 text-sm text-stone-600">등록한 차량이 없습니다. 아래에서 차량을 넣어 주세요.</p>}
         </section>
+        <Units units={savedUnits ?? units} all={units} month={month} chosen={chosen} total={total} />
         <section aria-label="신청서에 적을 내용" className={`${card} space-y-4`}>
           <h2 className="font-semibold">신청서에 적을 내용</h2>
           <fieldset><legend className="mb-1 text-sm font-medium">찍을 칸</legend>

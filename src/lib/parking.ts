@@ -18,12 +18,16 @@ const COMMON_KEYS = Object.keys(COMMON) as CommonKey[];
 
 export const VEHICLE_TYPES = ['회사 차량', '직원 차량', '주차등록'] as const;
 export type Vehicle = { id: string; no: string; type: string; driver: string; unit: string; model: string; mobile: string };
+/** 호수 하나. until은 쓸 수 있는 마지막 달이고, 없으면 계속 쓴다. */
+export type Unit = { id: string; name: string; fee: number; quota: number; indoor: number; until_month: string | null };
 export type Request = Record<CommonKey, string> & {
   kind: Kind; date: string; columns: Column[];
   /** 상호·전화번호·휴대폰번호를 첫 줄에만 적는다. */
   firstOnly: boolean; vehicles: Vehicle[];
+  /** 저장할 때의 호수별 대수와 요금. 나중에 요금이 바뀌어도 지난달의 계산은 그대로다. */
+  units?: Unit[];
 };
-export type Input = Omit<Request, 'vehicles'> & { ids: string[] };
+export type Input = Omit<Request, 'vehicles' | 'units'> & { ids: string[] };
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 export const toVehicle = (r: Pick<WorkRecord, 'id' | 'data' | 'title'>): Vehicle => ({
@@ -100,3 +104,49 @@ export function readPaste(text: string): { vehicles: Omit<Vehicle, 'id'>[]; bad:
   return { vehicles, bad };
 }
 export const cleanCarNo = compact;
+
+/** 'B201호'와 '201호'처럼 적는 방법이 달라도 같은 호수로 본다. */
+export const unitKey = (name: string) => compact(name).toUpperCase().replace(/^B(?=\d)/, '').replace(/호$/, '');
+const isOpen = (u: Unit, month: string) => !u.until_month || u.until_month >= month;
+export const won = (n: number) => n.toLocaleString('ko-KR');
+
+export type UnitRow = { unit: Unit; open: boolean; quota: number; cars: Vehicle[]; fee: number; over: boolean };
+/** 그 달에 쓸 수 있는 대수와 고른 차를 견준다. total은 사용 중인 차 전체의 수. */
+export function tally(units: Unit[], month: string, chosen: Vehicle[], total: number) {
+  const rows = units.map((unit): UnitRow => {
+    const open = isOpen(unit, month);
+    const cars = chosen.filter((v) => unitKey(v.unit) === unitKey(unit.name));
+    const quota = open ? unit.quota : 0;
+    return { unit, open, quota, cars, fee: cars.length * unit.fee, over: cars.length > quota };
+  // 뺀 호수는 두 달 동안만 알려주고, 고른 차가 남아 있으면 계속 보여준다.
+  }).filter((r) => r.open || r.cars.length > 0 || r.unit.until_month! >= addMonths(`${month}-01`, -2).slice(0, 7));
+  const unknown = chosen.filter((v) => !units.some((u) => unitKey(u.name) === unitKey(v.unit)));
+  const sum = (f: (r: UnitRow) => number) => rows.reduce((n, r) => n + f(r), 0);
+  const [quota, indoor, rest] = [sum((r) => r.quota), sum((r) => (r.open ? r.unit.indoor : 0)), Math.max(total - chosen.length, 0)];
+  return { rows, unknown, quota, count: chosen.length, fee: sum((r) => r.fee), fullFee: sum((r) => r.quota * r.unit.fee), indoor, rest, short: Math.max(rest - indoor, 0) };
+}
+
+export const UNIT_ORDER = ['호수', '한 대 월 요금', '주차 가능 대수', '상가에 주차 대수', '마지막 달'] as const;
+const count = (s: string) => { const n = s.replace(/[,\s원대]/g, ''); return n === '' ? 0 : /^\d{1,8}$/.test(n) ? Number(n) : NaN; };
+export function readUnit(cells: string[]): Omit<Unit, 'id'> | { error: string } {
+  const [name = '', fee = '', quota = '', indoor = '', until = ''] = cells.map((c) => c.trim());
+  if (!name || name.length > 30 || !unitKey(name)) return { error: '호수를 확인해 주세요.' };
+  const [f, q, i] = [count(fee), count(quota), count(indoor)];
+  if (!(f <= 10_000_000)) return { error: `${name}의 요금을 숫자로 적어 주세요.` };
+  if (!(q <= 100) || !(i <= 100)) return { error: `${name}의 대수를 숫자로 적어 주세요.` };
+  if (until && !/^20\d\d-(0[1-9]|1[0-2])$/.test(until)) return { error: `${name}의 마지막 달을 확인해 주세요. 예: 2026-12` };
+  return { name, fee: f, quota: q, indoor: i, until_month: until || null };
+}
+/** 한 줄에 하나씩 붙여 넣은 호수 목록. */
+export function readUnits(text: string): Omit<Unit, 'id'>[] | { error: string } {
+  const list: Omit<Unit, 'id'>[] = [];
+  for (const line of text.split('\n')) {
+    const cells = line.split(/[|\t]/);
+    if (!line.trim() || cells[0].trim() === '호수') continue;
+    const unit = readUnit(cells);
+    if ('error' in unit) return unit;
+    if (list.some((u) => unitKey(u.name) === unitKey(unit.name))) return { error: `${unit.name}이(가) 두 번 있습니다.` };
+    list.push(unit);
+  }
+  return list.length ? list : { error: '붙여 넣은 내용이 없습니다.' };
+}

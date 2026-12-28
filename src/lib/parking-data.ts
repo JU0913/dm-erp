@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Request } from '@/lib/parking';
+import type { Request, Unit } from '@/lib/parking';
 import type { createClient } from '@/lib/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -13,4 +13,9 @@ export async function readRequests(supabase: Client): Promise<{ month: string; r
   const { data, error } = await supabase.from('parking_requests').select('month, request').is('deleted_at', null).order('month', { ascending: false }).limit(60);
   if (error) throw new Error('주차증 신청서를 읽지 못했습니다.');
   return data as { month: string; request: Request }[];
+}
+export async function readUnitRows(supabase: Client): Promise<Unit[]> {
+  const { data, error } = await supabase.from('parking_units').select('id, name, fee, quota, indoor, until_month').is('deleted_at', null).order('created_at').order('name');
+  if (error) throw new Error('호수별 주차 대수를 읽지 못했습니다.');
+  return data;
 }

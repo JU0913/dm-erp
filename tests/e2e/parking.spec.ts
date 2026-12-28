@@ -14,8 +14,9 @@ test('차량을 넣고 고르면 건물 양식에 찍히고, 다음 달로 이�
   await page.getByRole('navigation', { name: / 탭$/ }).getByRole('link', { name: '주차증 신청서' }).click();
   await expect(page.getByRole('heading', { name: '주차증 신청서', level: 1 })).toBeVisible();
   const empty = page.getByRole('region', { name: '빈 양식' });
-  await empty.getByLabel(/빈 양식/).setInputFiles({ name: '양식.png', mimeType: 'image/png', buffer: FORM });
-  await empty.getByRole('button', { name: '양식 올리기' }).click();
+  await empty.getByLabel('빈 양식 고르기').setInputFiles({ name: '양식.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await expect(empty.getByRole('alert')).toContainText('만 올릴 수 있습니다');
+  await empty.getByLabel('빈 양식 고르기').setInputFiles({ name: '양식.png', mimeType: 'image/png', buffer: FORM });
   await expect(page.getByRole('region', { name: '미리보기' })).toBeVisible();
 
   const many = page.getByRole('region', { name: '여러 대 넣기' });
@@ -67,6 +68,30 @@ test('차량을 넣고 고르면 건물 양식에 찍히고, 다음 달로 이�
   await page.getByRole('link', { name: '지난달' }).filter({ visible: true }).click();
   await expect(page.getByText('저장한 신청서입니다.').filter({ visible: true })).toBeVisible();
   await expect(seen.getByRole('checkbox', { name: no(5) })).toBeChecked();
+
+  // 호수별 대수: 넘치면 알리고, 뺀 호수는 다음 달부터 빠진다.
+  const units = page.getByRole('region', { name: '호수별 주차 대수' }).filter({ visible: true });
+  await units.getByLabel(/한 줄에 하나씩/).fill(`100호 | 33,000 | 1 | 0 |\n100-1 | 55,000 | 1 | 2 |\n100-2 | 55,000 | 1 | 2 | 2098-12`);
+  await units.getByRole('button', { name: '호수 저장' }).click();
+  await expect(units.getByText('100호: 1대까지인데 2대를 골랐습니다.')).toBeVisible();
+  await expect(units.getByText(/주차를 신청할 수 있는 호수가 아닙니다: .*호수 없음/)).toBeVisible();
+  await units.getByRole('button', { name: '100호 고치기' }).click();
+  await units.getByLabel('주차 가능 대수', { exact: true }).fill('2');
+  await units.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(units.getByText(/1대까지인데/)).toHaveCount(0);
+  await expect(units.getByRole('row', { name: /^합계/ })).toContainText('4');
+  await units.getByRole('button', { name: '100-2 고치기' }).click();
+  await units.getByLabel('마지막 달 (뺄 때만)').fill('2026-12');
+  await units.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(units.getByText(/100-2: 2026년 12월까지만/)).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/parking-units.png', fullPage: true });
+
+  // 다시 붙여 넣으면 있는 차는 고친다.
+  const again = page.getByRole('region', { name: '여러 대 넣기' }).filter({ visible: true });
+  await again.getByLabel(/한 줄에 한 대씩/).fill(` | ${no(3)} | 박가상 | | |`);
+  await again.getByRole('button', { name: '모두 넣기' }).click();
+  await expect(again.getByText('이미 있던 1대를 고쳤습니다.')).toBeVisible();
+  await expect(seen.getByRole('listitem').filter({ hasText: no(3) })).toContainText('박가상 · 그랜저하이브리드프리미엄');
 
   // 차량 고치기와 같은 번호 막기
   const row = seen.getByRole('listitem').filter({ hasText: no(5) });
