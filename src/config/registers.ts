@@ -100,7 +100,7 @@ export const REGISTERS = {
   leads: task('영업·고객유입', '문의 내용', '다음 연락일', [pick('route', '들어온 경로', '네이버 플레이스', '블로그', '홈페이지', '소개', '보험사', '재방문', '기타'), text('person', '고객 이름'), text('phone', '전화', undefined, 50), must(date('on', '문의받은 날')), pick('outcome', '결과', '상담 중', '입고', '취소')], { column: 'route', lead: 3 }),
   // 06 총무·홍보
   supplies: ledger('비품·소모품', '물품 이름', [pick('type', '구분', '비품', '소모품'), text('amount_text', '수량', '예: 3개', 50), text('place', '둔 곳'), won('amount', '구입 금액'), date('on', '구입한 날')], { due: '다음 구입·점검일', column: 'type', lead: 14 }),
-  vehicles: ledger('주차·차량관리', '차량·주차 이름', [pick('type', '구분', '회사 차량', '주차등록'), text('car_no', '차량번호', undefined, 20), text('user', '쓰는 사람')], { due: '보험·등록 만료일', column: 'car_no' }),
+  vehicles: ledger('주차·차량관리', '차량·주차 이름', [pick('type', '구분', '회사 차량', '직원 차량', '주차등록'), text('car_no', '차량번호', undefined, 20), text('user', '운전자', undefined, 50), text('model', '차종', undefined, 50), text('unit', '주차 호수', '예: B100호', 50), text('mobile', '휴대폰번호', '비우면 신청서의 공통 번호를 씁니다', 50)], { due: '보험·등록 만료일', column: 'car_no' }),
   notices: task('사내공지·업무지원', '제목', '알릴 날', [long('content', '내용'), text('target', '대상', '예: 전 직원')], { column: 'target' }),
   promo: ledger('홍보물', '홍보물 이름', [pick('type', '구분', '간판·현수막', '인쇄물', '사진·영상', '기타'), text('place', '둔 곳'), date('on', '만든 날')], { column: 'type' }),
   channels: task('홈페이지·SNS·플레이스', '게시물·작업 내용', '게시 예정일', [pick('type', '채널', '홈페이지', '블로그', '인스타그램', '플레이스', '기타'), text('url', '주소'), date('on', '올린 날')], { column: 'type' }),

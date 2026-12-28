@@ -39,6 +39,8 @@ export const TABLE_LABEL: Record<string, string> = {
   msk_files: '근골격계 조사 파일',
   drive_links: '드라이브 바로가기',
   calendar_links: '구글 캘린더 연결',
+  parking_forms: '주차증 신청서 빈 양식',
+  parking_requests: '주차증 신청서',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
   work_records: '관리대장',
@@ -66,7 +68,7 @@ const FIELD_LABEL: Record<string, string> = {
   spot: '보이는 곳', person: '직원', dept: '부서', answers: '증상조사 답',
   menu: '메뉴', owner_id: '담당', paper: '종이 서류', paper_place: '서류 보관 위치', evidence_note: '확인한 내용', data: '내용',
   title: '제목', issued_on: '발행일', doc_no: '문서번호', void_reason: '폐기 사유', input: '문서 내용', size: '크기',
-  url: '주소', sent_at: '보낸 때', sent_count: '보낸 일정 수',
+  url: '주소', sent_at: '보낸 때', sent_count: '보낸 일정 수', month: '신청 월',
 };
 const HIDDEN = new Set(['id', 'user_id', 'created_at', 'created_by', 'updated_at', 'site_id', 'sort',
   'logo_file_id', 'seal_file_id', 'storage_bucket', 'sha256', 'snapshot', 'template_version_id',
@@ -89,7 +91,7 @@ function show(key: string, value: unknown) {
 
 /** 무엇에 대한 기록인지 알아볼 수 있는 이름. */
 export function targetName(table: string, row: Row | null): string {
-  const key = { drive_links: 'name', msk_files: 'name', profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name' }[table];
+  const key = { drive_links: 'name', msk_files: 'name', profiles: 'email', allowed_emails: 'email', sites: 'name', bank_accounts: 'purpose', company_profiles: 'legal_name', documents: 'title', tasks: 'title', employees: 'name', holidays: 'name', training_courses: 'name', training_sessions: 'held_on', training_plans: 'slot', accidents: 'occurred_on', work_records: 'title', work_files: 'name', parking_requests: 'month' }[table];
   return key ? String(row?.[key] ?? '') : '';
 }
 
@@ -99,6 +101,8 @@ const LEAVE_LINES = 5;
 /** 근골격계 조사는 내용이 길어서 바뀐 부분의 이름만 적는다. */
 const PARTS_OF_SURVEY: Record<string, string> = { year: '연도', kind: '조사구분', on: '조사일', investigator: '조사자', manager: '담당자', targets: '대상 직원', jobs: '작업·평가', compliance: '법규 이행', law: '법규 글', education: '예방교육' };
 const changedSteps = (before: unknown, after: unknown) => Object.entries(PARTS_OF_SURVEY).filter(([k]) => JSON.stringify((before as Row | null)?.[k]) !== JSON.stringify((after as Row | null)?.[k])).map(([, v]) => v).join(', ') || '바뀐 것 없음';
+
+const cars = (request: unknown) => ((request as { vehicles?: { no: string }[] } | null | undefined)?.vehicles ?? []).map((v) => v.no).join(', ');
 
 /** 변경 전후를 사람이 읽을 수 있는 줄로 바꾼다. */
 export function describeChange(before: Row | null, after: Row | null): string[] {
@@ -118,6 +122,7 @@ export function describeChange(before: Row | null, after: Row | null): string[] 
     .map((key) => {
       const label = FIELD_LABEL[key] ?? key;
       if (key === 'input') return '문서 내용이 바뀜';
+      if (key === 'request') return `신청 차량: ${cars(before?.[key]) ? `${cars(before?.[key])} → ` : ''}${cars(after?.[key]) || '없음'}`;
       if (key === 'answers') return '증상조사 답을 적거나 고침';
       if (key === 'content' && typeof (after ?? before)?.[key] === 'object') return `조사 내용: ${changedSteps(before?.[key], after?.[key])}`;
       if (before && after) return `${label}: ${show(key, before[key])} → ${show(key, after[key])}`;
