@@ -1,5 +1,6 @@
 // 메뉴마다 쓰는 관리대장의 칸. 화면과 저장 구조는 모두 같고 여기서 칸만 다르다.
 // 법정 주기나 기한은 여기에 적지 않는다. 확인되지 않은 규칙을 지어내지 않고, 기한은 사용자가 적는다.
+import { POSTING_ITEMS, POSTING_TYPES } from '@/config/postings';
 import { PAGE_RULES, type Rule } from '@/config/rules';
 import type { FieldDef } from '@/lib/company';
 
@@ -48,7 +49,7 @@ export const REGISTERS = {
   meetings: task('주주총회·이사회', '안건', '회의하는 날', [pick('type', '회의 구분', '정기주주총회', '임시주주총회', '이사회'), text('attendees', '참석자'), long('decision', '결정한 내용')], { column: 'type' }),
   contracts: ledger('계약', '계약 이름', [pick('type', '구분', '임대차', '공급·구매', '용역', '금융·리스', '기타'), text('partner', '상대방'), date('start_on', '시작일'), won('amount', '금액')], { due: '계약 끝나는 날', column: 'partner' }),
   disputes: task('법률분쟁', '사건·분쟁 이름', '다음 기일·기한', [text('partner', '상대방'), pick('stage', '단계', '내용증명', '협의', '조정', '소송', '종결'), text('agency', '법원·기관'), long('progress', '진행 내용')], { area: 'litigation', column: 'stage' }),
-  permits: ledger('인허가·증명서', '인허가·증명서 이름', [pick('type', '종류', '정비업 등록', '대기배출시설', '건물·토지', '소방·위험물', '영업·세무', '기타'), text('agency', '관할 기관', '예: 서초구청'), text('number', '번호'), date('issued_on', '발급받은 날')], { due: '갱신·만료일', column: 'agency', hint: { text: '등록한 뒤 파일을 올리면 바로 보고 인쇄할 수 있습니다. 사업자등록증, 등기부등본, 정비업 등록증은 법인서류에 있습니다.', links: [{ href: '/corp/papers', label: '법인서류 보기' }] } }),
+  permits: ledger('인허가·증명서', '인허가·증명서 이름', [pick('type', '종류', '정비업 등록', '대기배출시설', '수질오염원', '폐기물', '건물·토지', '소방·위험물', '영업·세무', '기타'), text('agency', '관할 기관', '예: 서초구청'), text('number', '번호'), date('issued_on', '발급받은 날'), text('from', '이전 사업자', '양도받은 것만'), date('taken_on', '양도받은 날')], { due: '갱신·만료일(없으면 비움)', column: 'agency', hint: { text: '갱신 기간이 없는 증명서는 갱신·만료일을 비워 두세요. 등록한 뒤 파일을 올리면 바로 보고 인쇄할 수 있습니다. 사업자등록증, 등기부등본, 정비업 등록증은 법인서류에 있습니다.', links: [{ href: '/corp/papers', label: '법인서류 보기' }] } }),
   // 02 인사·노무
   insurance: task('4대보험', '신고 내용', '신고 기한', [pick('type', '구분', '취득', '상실', '보수 변경', '기타'), text('person', '대상 직원'), text('agency', '신고한 곳')], { legal: true, column: 'type' }),
   // 03 재무·회계
@@ -101,6 +102,7 @@ export const REGISTERS = {
   // 06 총무·홍보
   supplies: ledger('비품·소모품', '물품 이름', [pick('type', '구분', '비품', '소모품'), text('amount_text', '수량', '예: 3개', 50), text('place', '둔 곳'), won('amount', '구입 금액'), date('on', '구입한 날')], { due: '다음 구입·점검일', column: 'type', lead: 14 }),
   vehicles: ledger('주차·차량관리', '차량·주차 이름', [pick('type', '구분', '회사 차량', '직원 차량', '주차등록'), text('car_no', '차량번호', undefined, 20), text('user', '운전자', undefined, 50), text('model', '차종', undefined, 50), text('unit', '주차 호수', '예: B100호', 50), text('mobile', '휴대폰번호', '비우면 신청서의 공통 번호를 씁니다', 50)], { due: '보험·등록 만료일', column: 'car_no' }),
+  postings: ledger('게시·비치 서류', '서류 이름', [pick('type', '구분', ...POSTING_TYPES), pick('item', '법정 서류', ...POSTING_ITEMS.map((i) => i.label)), text('place', '붙인 곳', '예: 휴게실 게시판'), date('on', '붙인 날'), text('year', '적용 연도', '최저임금만. 예: 2027', 4)], { due: '바꾸거나 뗄 날', column: 'place', lead: 14 }),
   notices: task('사내공지·업무지원', '제목', '알릴 날', [long('content', '내용'), text('target', '대상', '예: 전 직원')], { column: 'target' }),
   promo: ledger('홍보물', '홍보물 이름', [pick('type', '구분', '간판·현수막', '인쇄물', '사진·영상', '기타'), text('place', '둔 곳'), date('on', '만든 날')], { column: 'type' }),
   channels: task('홈페이지·SNS·플레이스', '게시물·작업 내용', '게시 예정일', [pick('type', '채널', '홈페이지', '블로그', '인스타그램', '플레이스', '기타'), text('url', '주소'), date('on', '올린 날')], { column: 'type' }),

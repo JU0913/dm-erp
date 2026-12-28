@@ -42,6 +42,7 @@ export const TABLE_LABEL: Record<string, string> = {
   parking_forms: '주차증 신청서 빈 양식',
   parking_requests: '주차증 신청서',
   parking_units: '호수별 주차 대수',
+  posting_docs: '비상연락망',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
   work_records: '관리대장',
@@ -123,6 +124,7 @@ export function describeChange(before: Row | null, after: Row | null): string[] 
     .map((key) => {
       const label = FIELD_LABEL[key] ?? key;
       if (key === 'input') return '문서 내용이 바뀜';
+      if (key === 'body') return '비상연락망을 적거나 고침';
       if (key === 'request') return `신청 차량: ${cars(before?.[key]) ? `${cars(before?.[key])} → ` : ''}${cars(after?.[key]) || '없음'}`;
       if (key === 'answers') return '증상조사 답을 적거나 고침';
       if (key === 'content' && typeof (after ?? before)?.[key] === 'object') return `조사 내용: ${changedSteps(before?.[key], after?.[key])}`;

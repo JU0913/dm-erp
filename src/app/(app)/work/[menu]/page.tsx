@@ -21,7 +21,9 @@ import { RISK_GUIDE, RISKS } from '@/lib/tasks';
 import {
   byUrgency, canRepeat, carryOver, checkOf, dayOf, EVIDENCES, fieldsOf, inPeriod, inState, isClosed, isPeriod, isRegisterKey, isState, matchesText, needsAction, PAPERS, PERIODS, showValue, STATES, workHref, workState, type WorkRecord,
 } from '@/lib/work';
+import { candidates, isCheckup, readRoster, rosterSummary } from '@/lib/checkup';
 import { newCheckHref } from '@/lib/checks';
+import { readPeople } from '@/lib/training-data';
 import { canSeeWork, readFileNames, readWork, readWorkFiles } from '@/lib/work-data';
 import { toggleGrant } from '../../settings/users/actions';
 import { CheckForm } from '../check-form';
@@ -85,7 +87,7 @@ async function WorkForm({ menu, register, record, source, due, equipment, people
           <label className={label}><span>보관 위치</span><input name="paper_place" maxLength={200} defaultValue={record?.paper_place} placeholder="받았으면 적기. 예: 안전 서류철 3번" className={input} /></label>
         </div>
         <label className={label}><span>특이사항</span><textarea name="note" maxLength={2000} rows={3} defaultValue={record?.note} className={`${input} py-2.5`} /></label>
-        <p className="text-sm text-stone-500">파일은 저장한 뒤 필요할 때만 올리면 됩니다.</p>
+        {menu === 'permits' && !record ? <MaskFileInput label="증명서 파일 (PDF나 사진, 20MB까지)" required={false} /> : <p className="text-sm text-stone-500">파일은 저장한 뒤 필요할 때만 올리면 됩니다.</p>}
       </SaveForm>
     </>
   );
@@ -163,6 +165,15 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
         </dl>
         {blank.length > 0 && <p className="mt-2 text-xs text-stone-500">비어 있는 칸: {blank.map((f) => f.label).join(', ')}</p>}
       </section>
+      {check && isCheckup(check) && (() => {
+        const roster = readRoster(record.data.roster);
+        const sum = rosterSummary(roster);
+        return (
+          <section aria-label="받을 직원"><h3 className={sectionTitle}>받을 직원 {sum.total > 0 && <span className="font-normal text-stone-600">{sum.total}명 중 {sum.done}명 받음</span>}</h3>
+            {roster.length ? <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">{[...roster].sort((a, b) => Number(Boolean(a.on)) - Number(Boolean(b.on))).map((r) => <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2"><span>{r.name}</span><span className={r.on ? 'text-stone-600' : 'font-semibold text-red-700'}>{r.on ? `${formatDay(r.on)} 받음` : '아직'}</span></li>)}</ul>
+              : <p className="text-sm text-stone-600">아직 명단이 없습니다. 위의 수정을 누르면 직원을 고를 수 있습니다.</p>}</section>
+        );
+      })()}
       {main?.files && (
         <section>
           <div className="mb-2 flex items-center justify-between gap-2"><h3 className={`${sectionTitle} !mb-0 truncate`}>{main.name}</h3><a href={`/api/work-files/${main.id}`} target="_blank" className={`${secondaryButton} shrink-0`}><Printer aria-hidden className="size-4" />크게 열기 · 인쇄</a></div>
@@ -261,23 +272,24 @@ async function Work({ params, searchParams }: Props) {
   const wanted = checks.find((c) => c === query.check);
   const active = selected && checkOf(selected);
   /** 새로 넣을 때는 지난번 같은 항목의 내용을 이어받아, 매번 같은 것을 다시 적지 않게 한다. */
-  const checkForm = (check: CheckKey, record?: WorkRecord) => {
+  const checkForm = async (check: CheckKey, record?: WorkRecord) => {
     const def = checkDef(check);
     const past = record ? [] : records.filter((r) => checkOf(r) === check).sort((a, b) => dayOf(b).localeCompare(dayOf(a)));
     const same = past[0] && past.every((r) => r.title === past[0].title && r.equipment_id === past[0].equipment_id);
     const values = record?.data ?? (past[0] ? { ...carryOver(def, past[0].data, true), owner_id: past[0].owner_id, ...(same && { title: past[0].title, equipment_id: past[0].equipment_id }) } : def.defaults ?? {});
+    const roster = isCheckup(check) ? await Promise.all([readPeople(supabase), supabase.from('employee_private').select('id, birth')]).then(([staff, births]) => candidates(check, staff, new Map(births.data?.map((b) => [b.id, b.birth])), records, today, record)) : undefined;
     return (
       <div key={`${check}-${record?.id ?? 'new'}-${query.done}`} className="space-y-4">
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{def.label}</h2>
           <span className="flex shrink-0 items-center gap-4 text-sm"><a href={`/print/work/${menu}?check=${check}`} target="_blank" className="inline-flex min-h-10 items-center gap-1 text-orange-700 hover:underline"><Printer aria-hidden className="size-4" />빈 양식 인쇄</a><Link href={record ? workHref(record) : registerPath(menu)} className="inline-flex min-h-10 items-center text-stone-600 hover:underline">닫기</Link></span></div>
         <Rules rules={def.rules} />
-        <CheckForm check={check} record={record} values={values} mode={query.done !== undefined ? 'did' : 'plan'} today={today} files={record ? attached.filter((f) => f.record_id === record.id).length : 0}
+        <CheckForm check={check} record={record} values={values} roster={roster} mode={query.done !== undefined ? 'did' : 'plan'} today={today} files={record ? attached.filter((f) => f.record_id === record.id).length : 0}
           equipment={equipment.map((e) => ({ id: e.id, name: [e.title, e.data.number, e.data.place].filter(Boolean).join(' · ') }))} people={people.filter((p) => !p.left_on || p.id === record?.owner_id)} />
       </div>
     );
   };
-  const detail = query.new !== undefined && checks.length ? checkForm(wanted ?? checks[0])
-    : active && selected && !isClosed(selected) && (query.done !== undefined || query.edit !== undefined) ? checkForm(active, selected)
+  const detail = query.new !== undefined && checks.length ? await checkForm(wanted ?? checks[0])
+    : active && selected && !isClosed(selected) && (query.done !== undefined || query.edit !== undefined) ? await checkForm(active, selected)
     : query.new !== undefined ? <WorkForm key={`new-${source?.id}-${query.due}`} {...form} source={source} due={query.due} />
     : !selected ? undefined
       : query.edit !== undefined && selected.status !== '완료' ? <WorkForm key={`edit-${selected.id}`} {...form} record={selected} />

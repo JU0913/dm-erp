@@ -69,7 +69,8 @@ export const menuGroups: MenuGroup[] = [
   ] },
   { id: 'partner', label: '거래처·고객관리', nodes: [reg('partners'), reg('insurers'), reg('customers'), reg('leads', '영업·고객유입 현황')] },
   { id: 'general', label: '총무·홍보관리', nodes: [
-    reg('supplies'), tabs('주차·차량관리', reg('vehicles', '차량 목록'), ready('parking', '주차증 신청서', '/work/vehicles/parking', ADMIN)), reg('notices'),
+    reg('supplies'), tabs('주차·차량관리', reg('vehicles', '차량 목록'), ready('parking', '주차증 신청서', '/work/vehicles/parking', ADMIN)),
+    tabs('게시·비치 서류', ready('posting-board', '게시 현황', '/postings', ADMIN), reg('postings', '전체 목록')), reg('notices'),
     tabs('로고·브랜드·홍보물', ready('corp-brand', '로고·브랜드', '/corp/brand', ADMIN), reg('promo')),
     reg('channels'),
   ] },
