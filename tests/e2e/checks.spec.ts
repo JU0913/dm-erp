@@ -170,7 +170,7 @@ test('폴더 이름을 누르면 메인화면이 열리고, 넉넉한 창에서�
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   }
   await nav.getByRole('link', { name: '안전보건관리', exact: true }).click();
-  await nav.getByRole('link', { name: '교육관리', exact: true }).click();
+  await nav.getByRole('link', { name: '교육(담당자·직원)', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: '교육 현황' })).toBeVisible();
   await page.setViewportSize({ width: 360, height: 780 });
   for (const path of ['/checks', '/area/safety', '/area/license', '/training', '/training?id=safety', '/training?id=safety&rec', '/training/files', '/work/msds', '/work/inspections?new&check=pressure']) {

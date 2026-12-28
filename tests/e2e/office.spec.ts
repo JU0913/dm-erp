@@ -45,7 +45,7 @@ test('모든 메뉴가 열리고, 로고를 누르면 홈으로 간다', async (
     };
     await open();
     if (name === '자동차정비사업') {
-      for (const folder of ['안전보건관리', '위험성평가', '안전점검', '교육관리', '근로자 건강관리', '환경관리', '시설·설비·법정검사', '정비업 인허가']) { await nav.getByRole('button', { name: new RegExp(`^${folder}( 하위 메뉴)?$`) }).click(); await open(); }
+      for (const folder of ['안전보건관리', '위험성평가', '교육\\(담당자·직원\\)', '건강·보건관리', '환경관리', '시설·설비·법정검사', '정비업 인허가']) { await nav.getByRole('button', { name: new RegExp(`^${folder}( 하위 메뉴)?$`) }).click(); await open(); }
     }
   }
   expect(hrefs.size).toBeGreaterThan(50);
@@ -65,12 +65,12 @@ test('모든 메뉴가 열리고, 로고를 누르면 홈으로 간다', async (
 test('메뉴 강조와 접기', async ({ page }) => {
   await page.goto('/work/tbm');
   const nav = page.getByRole('navigation', { name: '주 메뉴' });
-  await expect(nav.getByRole('link', { name: 'TBM 관리' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: '안전점검·TBM' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toHaveCount(0); // 메뉴 경로와 번호는 쓰지 않는다
   await expect(nav.getByText(/^0[1-6]$/)).toHaveCount(0);
   await shot(page, 'tbm-empty');
   await page.getByRole('button', { name: '사이드바 접기' }).click();
-  await expect(nav.getByRole('link', { name: 'TBM 관리' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: '안전점검·TBM' })).toHaveCount(0);
   await page.locator('aside').getByRole('link', { name: 'DM 로고, 전체 홈으로' }).click();
   await expect(page).toHaveURL(/localhost:3000\/$/);
   await page.getByRole('button', { name: '사이드바 펼치기' }).click();
@@ -143,7 +143,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await shot(page, 'finish');
   await page.getByRole('button', { name: '완료로 저장' }).click();
   await expect(detail.getByText(/완료 · 종이 서류 \(가상 안전 서류철\)/)).toBeVisible();
-  await expect(page.getByRole('region', { name: '관리대장' }).getByRole('link', { name: `가상조치${run}` })).toHaveCount(2); // 다음 차례
+  await expect(page.getByRole('region', { name: /^(예정|완료)$/ }).getByRole('link', { name: `가상조치${run}` })).toHaveCount(2); // 다음 차례
   await detail.getByRole('button', { name: '완료 취소' }).click();
   await expect(detail.getByRole('link', { name: '완료 처리' })).toBeVisible();
 
@@ -181,7 +181,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   // 정리
   await page.goto('/work/risk-actions');
   for (const url of [action, check]) await remove(page, url);
-  await page.goto('/work/risk-actions');
+  await page.goto('/work/risk-actions?view=list');
   await remove(page, (await page.getByRole('region', { name: '관리대장' }).getByRole('link', { name: `가상조치${run}` }).getAttribute('href'))!);
   await remove(page, equipment);
 });
@@ -191,6 +191,7 @@ test('검색, 기간, 상태로 거르고, 고친 내용이 남는다', async ({
   await expect(page.getByLabel('상세').getByText('1,234,000')).toBeVisible();
   const list = page.getByRole('region', { name: '관리대장' });
   const item = list.getByRole('link', { name: `가상세금${run}` });
+  await page.getByRole('navigation', { name: '보는 방법' }).getByRole('link', { name: '목록' }).click();
   await list.getByLabel('검색').fill(`가상세금${run}`);
   await list.getByRole('button', { name: '찾기' }).click();
   await expect(item).toHaveCount(1);

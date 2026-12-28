@@ -11,15 +11,17 @@ const stretch = 'fit:flex fit:flex-col fit:[&>*]:shrink-0 fit:[&>*:last-child]:g
  * 목록 + 오른쪽 상세 패널. 1024px 미만에서는 상세를 열면 목록 대신 전체 화면으로 보여준다.
  * 넉넉한 창에서는 페이지가 움직이지 않고 목록과 상세가 각자 창 높이를 채운다.
  */
-export function SplitView({ title, description, actions, top, list, detail, backHref, fit = true, wide = false, preset = false }: {
+export function SplitView({ title, description, actions, top, list, detail, backHref, fit = true, wide = false, preset = false, roomy = false }: {
   title?: string; description?: string; actions?: ReactNode; /** 목록 위에 놓는 것. 상세를 열기 전에는 목록을 오른쪽에 두고 넓게 쓴다. */ top?: ReactNode; list: ReactNode; detail?: ReactNode; backHref: string;
   /** 다른 화면 안에 넣을 때는 끈다. */ fit?: boolean;
   /** 목록을 좁히고 상세를 넓게 쓴다. */ wide?: boolean;
   /** 고르기 전에 미리 보여주는 상세. 좁은 화면에서는 목록을 먼저 보여준다. */ preset?: boolean;
+  /** 고르기 전에는 상세 자리를 비우지 않고 목록을 화면 가득 쓴다. */ roomy?: boolean;
 }) {
   const full = (classes: string) => (fit ? classes : '');
   const opened = Boolean(detail) && !preset;
   const columns = wide ? 'lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_30rem]';
+  const alone = roomy && !detail;
   const grid = `grid grid-cols-1 items-start gap-5 ${full('fit:min-h-0 fit:flex-1 fit:items-stretch fit:grid-rows-[minmax(0,1fr)] fit:gap-4')}`;
   return (
     <div className={full(fitPage)}>
@@ -38,17 +40,17 @@ export function SplitView({ title, description, actions, top, list, detail, back
           <div className={`min-w-0 space-y-6 ${full(`${pane} ${stretch}`)}`}>{list}</div>
         </div>
       ) : (
-        <div className={`${grid} ${columns}`}>
+        <div className={`${grid} ${alone ? '' : columns}`}>
           <div className={`min-w-0 space-y-6 ${full(`${pane} ${stretch}`)} ${opened ? 'hidden lg:block' : ''}`}>{top}{list}</div>
           {detail ? (
             // 다른 항목을 고르면 맨 위부터 보이게 새로 그린다.
             <section key={isValidElement(detail) ? detail.key : undefined} aria-label="상세" className={`${card} ${full(pane)} ${preset ? 'hidden lg:block' : ''}`}>
-              <Link href={backHref} className={`mb-3 inline-flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900 ${top ? '' : 'lg:hidden'}`}>
+              <Link href={backHref} className={`mb-3 inline-flex min-h-10 items-center gap-1 text-sm text-stone-600 hover:text-stone-900 ${top || roomy ? '' : 'lg:hidden'}`}>
                 <ArrowLeft aria-hidden className="size-4" /> 목록으로
               </Link>
               {detail}
             </section>
-          ) : (
+          ) : !alone && (
             <p className={`hidden rounded-2xl border border-dashed border-stone-300 p-8 text-center text-sm text-stone-500 lg:block ${full('fit:grid fit:place-items-center')}`}>왼쪽에서 항목을 고르면 여기에 상세가 나옵니다.</p>
           )}
         </div>

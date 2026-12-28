@@ -23,5 +23,5 @@ test('갱신 기간이 없고 양도받은 증명서를 파일과 함께 등록�
   await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
   await expect(page.getByRole('img', { name: '증명서.png' })).toBeVisible();
   await expect(page.getByText('가상 이전 사업자')).toBeVisible();
-  await expect(page.getByRole('row', { name: new RegExp(NAME) })).not.toContainText('기한 지남');
+  await expect(page.getByRole('listitem').filter({ has: page.getByRole('link', { name: new RegExp(NAME) }) }).first()).not.toContainText('기한 지남');
 });

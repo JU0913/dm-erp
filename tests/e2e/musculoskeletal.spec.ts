@@ -22,7 +22,7 @@ test('근골격계 조사를 순서대로 채우면 보고서 한 권이 된다'
   for (const [name, department, position] of [[NAMES.panel, '판금부', '기사'], [NAMES.paint, '도장부', '기사'], [NAMES.chief, '', '공장장']]) {
     await page.goto('/hr/employees?mode=new');
     await page.getByLabel('이름').fill(name);
-    await page.getByLabel('부서').fill(department);
+    await page.getByRole('textbox', { name: '부서' }).fill(department);
     await page.getByLabel('직위').fill(position);
     await page.getByLabel('입사일').fill('2023-03-01');
     await page.getByRole('button', { name: '저장' }).click();

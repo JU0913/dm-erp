@@ -15,11 +15,17 @@ import {
 import { extraFields, PAPER_COLUMNS, paperFields, settleBy, type Paper } from '@/lib/papers';
 import { formatDay } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
+import { contractState, readContracts } from '@/lib/hr-data';
+import { readEntries } from '@/lib/leave-data';
+import { readOfficeDocs } from '@/lib/office-docs';
+import { departmentOf, readStaffOrder } from '@/lib/staff';
+import { OrderForm } from './order-form';
+import { Counts, Departments, Ranks, StaffNotes } from './staff-view';
 import { addPay, cancelPay, deleteEmployee, deletePaper, importEmployees, saveEmployee, savePaper, savePayroll } from './actions';
 
 export const metadata: Metadata = { title: '직원명부·인사정보 | 디엠 ERP' };
 const PATH = '/hr/employees';
-type Params = Promise<{ id?: string; q?: string; left?: string; mode?: string; tab?: string; paper?: string }>;
+type Params = Promise<{ id?: string; q?: string; left?: string; mode?: string; tab?: string; paper?: string; view?: string; d?: string }>;
 const TABS = [['', '기본정보'], ['papers', '입퇴사'], ['pay', '급여'], ['severance', '퇴직금']] as const;
 type Area = 'payroll' | 'labor_contract';
 const hasGrant = async (area: Area) => Boolean((await (await createClient()).rpc('has_grant', { wanted: area })).data);
@@ -257,7 +263,7 @@ function Detail({ employee, isAdmin, mode, tab, paper }: { employee: Employee; i
 
 async function Employees({ searchParams }: { searchParams: Params }) {
   const user = await requireUser();
-  const { id, q = '', left = '', mode, tab: asked, paper } = await searchParams;
+  const { id, q = '', left = '', mode, tab: asked, paper, view: wanted, d = '' } = await searchParams;
   const tab = TABS.find(([key]) => key === asked)?.[0] ?? '';
   const isAdmin = user.role === 'admin';
   const supabase = await createClient();
@@ -268,11 +274,19 @@ async function Employees({ searchParams }: { searchParams: Params }) {
   const isLeft = (e: Employee) => Boolean(e.left_on && e.left_on < today);
   const shown = all.filter((e) => isLeft(e) === (left === '1') && `${e.name}${e.department}${e.position}${e.duty}`.includes(q.trim()));
   const selected = all.find((e) => e.id === id);
-  const keep = new URLSearchParams(Object.entries({ q, left }).filter(([, v]) => v));
+  // 찾거나 퇴직한 직원을 볼 때는 목록으로, 아니면 부서별이나 직급 순으로 보여준다.
+  const view = !isAdmin || q || left === '1' ? 'list' : wanted === 'rank' ? 'rank' : 'dept';
+  const keep = new URLSearchParams(Object.entries({ q, left, view: view === 'rank' ? 'rank' : '', d }).filter(([, v]) => v));
+  const working = all.filter((e) => !isLeft(e));
+  const [order, entries, kinds, contracts] = view === 'list' && mode !== 'order' ? [readStaffOrder(null), [], [], null] : await Promise.all([
+    readOfficeDocs(supabase, 'staff-order').then((docs) => readStaffOrder(docs[0]?.body)), readEntries(supabase, today, today), supabase.from('training_targets').select('id, work_kind').then(({ data: rows }) => rows ?? []), readContracts(supabase),
+  ]);
+  const off = new Map(entries.filter((e) => ['연', '반', '공', '조', '퇴', '결'].includes(e.code)).map((e) => [e.employee_id, e.code]));
   const href = (extra: Record<string, string> = {}) => { const p = new URLSearchParams([...keep, ...Object.entries(extra)]); return p.size ? `${PATH}?${p}` : PATH; };
 
   let detail;
-  if (isAdmin && mode === 'new') detail = <EmployeeForm key="new" />;
+  if (isAdmin && mode === 'order') detail = <div key="order"><h2 className="mb-3 text-lg font-bold">부서·직급 순서</h2><OrderForm {...order} /></div>;
+  else if (isAdmin && mode === 'new') detail = <EmployeeForm key="new" />;
   else if (isAdmin && mode === 'import') {
     detail = (
       <>
@@ -295,13 +309,19 @@ async function Employees({ searchParams }: { searchParams: Params }) {
     detail = isAdmin && mode === 'edit' && !tab ? <EmployeeForm key={selected.id} employee={selected} /> : <Detail key={`${selected.id}-${tab}-${mode}`} employee={selected} isAdmin={isAdmin} mode={mode} tab={tab} paper={paper} />;
   }
 
+  const shared = { order, today, selected: selected?.id, href, off, kinds: new Map(kinds.map((k) => [k.id, k.work_kind])) };
+  const missing = contracts && contracts.filter((c) => (!c.employee.left_on || c.employee.left_on >= today) && contractState(c, today) === '계약서 없음').map((c) => ({ id: c.employee.id, name: c.employee.name }));
+  const tabs = [['부서별', PATH, view === 'dept'], ['직급 순', `${PATH}?view=rank`, view === 'rank'], ['퇴직한 직원', `${PATH}?left=1`, left === '1']] as const;
   return (
     <SplitView
       title="직원명부·인사정보"
-      description={isAdmin ? '직원을 고르면 입퇴사, 급여, 퇴직금까지 한곳에서 봅니다.' : '본인 정보만 보입니다.'}
+      roomy={view !== 'list'}
+      description={isAdmin ? undefined : '본인 정보만 보입니다.'}
       actions={isAdmin && (
         <div className="flex flex-wrap gap-2">
+          <nav aria-label="보는 방법" className="inline-flex rounded-xl border border-stone-300 bg-white p-0.5 text-sm">{tabs.map(([name, to, active]) => <Link key={name} href={to} aria-current={active ? 'true' : undefined} className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 ${active ? 'bg-stone-800 font-semibold text-white' : 'text-stone-700 hover:bg-stone-100'}`}>{name}</Link>)}</nav>
           <DriveLinks spot="roster" /><DriveLinks spot="people" manage={false} />
+          <Link href={href({ mode: 'order' })} className={secondaryButton}>순서 정하기</Link>
           <Link href={href({ mode: 'import' })} className={secondaryButton}>엑셀로 등록</Link>
           <Link href={href({ mode: 'new' })} className={primaryButton}>직원 추가</Link>
         </div>
@@ -310,7 +330,7 @@ async function Employees({ searchParams }: { searchParams: Params }) {
       detail={detail}
       list={
         <>
-          {isAdmin && <Rules rules={PAGE_RULES.employees} />}
+          {view !== 'list' && <Counts staff={working} order={order} department={d || undefined} href={(extra) => { const p = new URLSearchParams({ ...(view === 'rank' && { view }), ...extra }); return p.size ? `${PATH}?${p}` : PATH; }} />}
           {isAdmin && (
             <form className="grid grid-cols-[1fr_auto_auto] gap-2" key={keep.toString()}>
               <input name="q" defaultValue={q} aria-label="검색" placeholder="이름, 부서 검색" className={input} />
@@ -318,7 +338,11 @@ async function Employees({ searchParams }: { searchParams: Params }) {
               <button className={secondaryButton}>찾기</button>
             </form>
           )}
-          {shown.length === 0 ? (
+          {view !== 'list' && all.length > 0 ? (<>
+            {view === 'rank' ? <Ranks {...shared} staff={working.filter((e) => !d || departmentOf(e, order) === d)} /> : <Departments {...shared} staff={working} department={d || undefined} />}
+            {!detail && !d && <StaffNotes {...shared} staff={working} missing={missing} />}
+            <Rules rules={PAGE_RULES.employees} />
+          </>) : shown.length === 0 ? (
             <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">
               {!isAdmin ? '연결된 직원 정보가 없습니다. 관리자에게 요청해 주세요.' : all.length === 0 ? '등록한 직원이 없습니다. 직원을 추가하거나 엑셀로 등록해 주세요.' : '조건에 맞는 직원이 없습니다.'}
             </p>

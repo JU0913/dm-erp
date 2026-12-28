@@ -67,7 +67,7 @@ test('비상연락망을 만들고, 건강진단 등록 화면에서 직원과 �
   await paper.pdf({ preferCSSPageSize: true, path: 'test-results/screens/contacts.pdf' });
   await paper.close();
 
-  await page.goto('/work/health-checks');
+  await page.goto('/work/health-checks?view=list');
   const grant = page.getByRole('button', { name: '내가 볼 수 있게 하기' });
   await expect(grant.or(page.getByRole('region', { name: '관리대장' }))).toBeVisible();
   if (await grant.isVisible()) { await grant.click(); await expect(page.getByRole('region', { name: '관리대장' })).toBeVisible(); }
