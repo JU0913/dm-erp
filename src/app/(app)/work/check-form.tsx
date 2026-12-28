@@ -12,7 +12,9 @@ import { newCheckHref } from '@/lib/checks';
 import { addMonths } from '@/lib/dates';
 import { RISK_GUIDE, RISKS } from '@/lib/tasks';
 import type { WorkData, WorkRecord } from '@/lib/work';
+import type { Candidate } from '@/lib/checkup';
 import { saveCheck } from './check-actions';
+import { RosterField } from './roster-field';
 
 const label = 'block space-y-1.5 text-sm font-medium';
 const Need = () => <span className="text-red-700"> (필수)</span>;
@@ -22,8 +24,8 @@ type Option = { id: string; name: string };
  * 점검·검사 한 건. 앞으로 할 검사를 예정으로 넣거나, 마친 검사를 결과와 증빙까지 한 번에 적는다.
  * 항목을 바꾸면 그 항목이 있는 메뉴의 등록 화면으로 옮겨 가고 칸도 달라진다.
  */
-export function CheckForm({ check, record, values, mode: first, today, files, equipment, people }: {
-  check: CheckKey; record?: WorkRecord; values: WorkData; mode: 'plan' | 'did'; today: string; /** 이미 올린 파일 수 */ files: number; equipment: Option[]; people: Option[];
+export function CheckForm({ check, record, values, mode: first, today, files, equipment, people, roster }: {
+  check: CheckKey; record?: WorkRecord; values: WorkData; mode: 'plan' | 'did'; today: string; /** 이미 올린 파일 수 */ files: number; equipment: Option[]; people: Option[]; /** 건강진단에서 고를 직원. */ roster?: Candidate[];
 }) {
   const router = useRouter();
   const def = checkDef(check);
@@ -36,7 +38,7 @@ export function CheckForm({ check, record, values, mode: first, today, files, eq
   const suggested = day && months > 0 && months <= 120 ? addMonths(day, months) : '';
   const hasCycle = def.fields.some((f) => f.key === 'cycle');
   // 예정으로 넣을 때는 결과처럼 마친 뒤에야 아는 칸을 묻지 않는다.
-  const shown = def.fields.filter((f) => !['on', 'cycle'].includes(f.key) && (did || !['result', 'hazard', 'number', 'reported_on', 'left', 'waste'].includes(f.key)));
+  const shown = def.fields.filter((f) => !['on', 'cycle', ...(roster ? ['people', 'result', 'left'] : [])].includes(f.key) && (did || !['result', 'hazard', 'number', 'reported_on', 'left', 'waste'].includes(f.key)));
   const wide = shown.filter((f) => f.type === 'textarea');
   const small = shown.filter((f) => f.type !== 'textarea');
   return (
@@ -65,6 +67,7 @@ export function CheckForm({ check, record, values, mode: first, today, files, eq
       </div></div>
       {did && <p className="text-sm text-stone-500">다음 예정일을 적으면 같은 내용으로 다음 검사가 할 일에 저절로 만들어집니다.{!cycle && hasCycle && ' 주기나 날짜는 성적서에 적힌 대로 적으세요.'}</p>}
       <Fields fields={wide} values={values} />
+      {roster && <RosterField list={roster} today={today} did={did} general={check === 'general'} />}
       {did && (
         <fieldset className="space-y-3 rounded-xl border border-stone-200 p-3.5">
           <legend className="px-1 text-sm font-medium">증빙<Need /> <span className="font-normal text-stone-500">셋 중 하나만 있으면 됩니다{files > 0 && ` · 이미 올린 파일 ${files}개`}</span></legend>

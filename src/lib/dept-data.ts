@@ -14,6 +14,7 @@ import type { Board } from '@/lib/tasks';
 import { yearGroups } from '@/lib/training';
 import { readTraining } from '@/lib/training-data';
 import { canSeeWork } from '@/lib/work-data';
+import { postingRows } from '@/lib/postings';
 import { inState, isClosed, needsAction, ofMenu, sum, workHref, type WorkRecord } from '@/lib/work';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -213,7 +214,7 @@ async function general({ today, records }: Context): Promise<DeptView> {
     special: { title: '채널별 게시', note: '완료한 것', href: path('channels', 'done'), empty: '아직 완료한 게시물이 없습니다.',
       rows: REGISTERS.channels.fields[0].options!.map((type) => ({ type, n: posts.filter((r) => r.data.type === type && isClosed(r)).length })).filter((x) => x.n)
         .map(({ type, n }) => ({ key: type, label: type, text: plural(n), percent: (n / posts.filter(isClosed).length) * 100, href: `${path('channels', 'done')}&q=${encodeURIComponent(type)}` })) },
-    checks: soon(active('vehicles'), today, 60).map((r) => ({ key: r.id, href: workHref(r), title: `${r.title} 보험·등록 만료`, right: r.due_on ?? undefined })),
+    checks: [...postingRows(records, today).filter((r) => r.state === 'missing').map((r) => ({ key: `post-${r.item.key}`, href: `/postings?item=${r.item.key}`, title: r.item.label, sub: '게시할 서류', badge: '아직' })), ...soon(active('vehicles'), today, 60).map((r) => ({ key: r.id, href: workHref(r), title: `${r.title} 보험·등록 만료`, right: r.due_on ?? undefined }))],
   };
 }
 

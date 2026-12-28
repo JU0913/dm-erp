@@ -79,7 +79,7 @@ export const byUrgency = (a: WorkRecord, b: WorkRecord) => Number(isClosed(a)) -
 /** 기한이 있는 기록을 할 일과 달력에 놓는다. */
 export function workItems(records: WorkRecord[]): Item[] {
   return records.flatMap((r): Item[] => (isClosed(r) || !r.due_on || r.status === '보류' ? [] : [{
-    ref: `work:${r.id}`, title: r.title, risk: r.risk, from: addDays(r.due_on, -leadOf(r.menu)), by: r.due_on, due: r.due_on, href: checkOf(r) ? `${workHref(r)}&done` : workHref(r), menu: r.menu,
+    ref: `work:${r.id}`, title: r.menu === 'postings' ? `게시물 바꾸거나 떼기: ${r.title}` : r.title, risk: r.risk, from: addDays(r.due_on, -leadOf(r.menu)), by: r.due_on, due: r.due_on, href: checkOf(r) ? `${workHref(r)}&done` : workHref(r), menu: r.menu,
   }]));
 }
 

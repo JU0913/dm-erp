@@ -9,6 +9,7 @@ import { isDate, readFields } from '@/lib/company';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
+import { isCheckup, readRoster, rosterSummary } from '@/lib/checkup';
 import { createClient } from '@/lib/supabase/server';
 import { RISKS } from '@/lib/tasks';
 import { carryOver, checkFinish, workHref } from '@/lib/work';
@@ -43,7 +44,19 @@ export async function saveCheck(_prev: ActionState, form: FormData): Promise<Act
   if (cycle > 120) return fail('주기는 120개월까지 적을 수 있습니다.');
   const [paper_place, note, evidence_note] = [text('paper_place'), text('note'), text('evidence_note')];
   if (paper_place.length > 200 || evidence_note.length > 500 || note.length > 2000) return fail('적은 내용이 너무 깁니다. 줄여 주세요.');
-  const data = { ...before?.data, check, ...values, ...(did && { on: done_on }) };
+  let roster: Record<string, string> = {};
+  if (isCheckup(check) && form.has('roster')) {
+    const picked = readRoster(form.get('roster'));
+    if (!picked.length) return fail('건강진단을 받을 직원을 한 명 이상 골라 주세요.');
+    if (picked.some((r) => r.on && r.on > today)) return fail('받은 날은 오늘보다 뒤일 수 없습니다.');
+    const { data: staff } = await supabase.from('employees').select('id, name').in('id', picked.map((r) => r.id)).is('deleted_at', null);
+    const names = new Map(staff?.map((x) => [x.id, x.name]));
+    if (picked.some((r) => !names.has(r.id))) return fail('명단에 지워진 직원이 있습니다. 화면을 새로고침해 주세요.');
+    const list = picked.map((r) => ({ ...r, name: names.get(r.id)! }));
+    const sum = rosterSummary(list);
+    roster = { roster: JSON.stringify(list), people: sum.people, result: sum.result, left: sum.leftText };
+  }
+  const data = { ...before?.data, check, ...values, ...roster, ...(did && { on: done_on }) };
   if ([title, note, paper_place, evidence_note, ...Object.values(values)].some((v) => typeof v === 'string' && hasResidentNo(v))) return fail(RESIDENT_NO_ERROR);
 
   const upload = did ? await readUpload(form) : null;

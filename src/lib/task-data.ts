@@ -11,8 +11,10 @@ import { accidentRoutines, cutRoutines } from '@/lib/accidents';
 import { readTraining, readYearChecks } from '@/lib/training-data';
 import { mskRoutines } from '@/lib/msk-tasks';
 import { technicianRoutines } from '@/lib/technicians';
+import { checkupRoutines } from '@/lib/checkup';
+import { postingRoutines } from '@/lib/postings';
 import { workItems, type WorkRecord } from '@/lib/work';
-import { readWork } from '@/lib/work-data';
+import { canSeeWork, readWork } from '@/lib/work-data';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -51,11 +53,12 @@ export async function readRepairStaff(supabase: Client): Promise<number> {
 
 export async function readRoutines(supabase: Client, today: string, work?: WorkRecord[]) {
   const year = Number(today.slice(0, 4));
-  const [rows, training, accidents, accidentYears, checks, records, required] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
-    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase)]);
+  const [rows, training, accidents, accidentYears, checks, records, required, health] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
+    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase), canSeeWork(supabase, 'health-checks')]);
   const holidays = new Set(rows.map((h) => h.day));
   return [...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...mskRoutines(records, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
-    ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
+    // 건강진단 기록을 볼 수 없는 사람에게는 있는지 없는지 알 수 없어 알리지 않는다.
+    ...(health ? checkupRoutines(records, today, holidays) : []), ...postingRoutines(records, today, holidays), ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
 }
 
 /** 할 일의 key로 통지서에 채울 값을 만든다. 직원을 찾지 못하면 undefined. */
