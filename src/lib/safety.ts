@@ -11,12 +11,12 @@ const cut = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
 export type Policy = { lead: string; items: { title: string; body: string }[] };
 export function readPolicy(raw: unknown): Policy | null {
   const v = (raw ?? {}) as { lead?: unknown; items?: unknown };
-  const items = (Array.isArray(v.items) ? v.items : []).map((i) => ({ title: cut(i?.title, 60), body: cut(i?.body, 300) })).filter((i) => i.title || i.body).slice(0, 10);
-  return items.length ? { lead: cut(v.lead, 400), items } : null;
+  const items = (Array.isArray(v.items) ? v.items : []).map((i) => ({ title: cut(i?.title, 60), body: cut(i?.body, 300) })).filter((i) => i.title || i.body).slice(0, 15);
+  return items.length ? { lead: cut(v.lead, 600), items } : null;
 }
 /** 바뀐 곳만 고르기. index가 -1이면 머리글이다. */
 export function policyChanges(before: Policy, after: Policy): { index: number; before: string; after: string }[] {
-  const line = (i?: { title: string; body: string }) => (i ? `${i.title}: ${i.body}` : '');
+  const line = (i?: { title: string; body: string }) => (i ? [i.title, i.body].filter(Boolean).join(': ') : '');
   const rows = Array.from({ length: Math.max(before.items.length, after.items.length) }, (_, index) => ({ index, before: line(before.items[index]), after: line(after.items[index]) }));
   return [{ index: -1, before: before.lead, after: after.lead }, ...rows].filter((r) => r.before !== r.after);
 }

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { NoAccess } from '@/components/no-access';
 import { Rules } from '@/components/ui/rules';
 import { ConfirmButton } from '@/components/ui/save-form';
+import { SiteLinks } from '@/components/ui/sites';
 import { listBox, ListLink, Loading, SplitView } from '@/components/ui/split-view';
 import { card, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { PAGE_RULES } from '@/config/rules';
@@ -86,6 +87,7 @@ async function Accidents({ searchParams }: { searchParams: Params }) {
       detail={detail}
       list={
         <>
+          <SiteLinks id="accidents" />
           <Rules rules={PAGE_RULES.accidents} />
           {accidents.length === 0 && <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">아직 적은 산업재해가 없습니다.</p>}
           {years.map((y) => {

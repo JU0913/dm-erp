@@ -49,6 +49,7 @@ export const VIEWS: Record<RegisterKey, View> = {
   'risk-actions': { kind: 'board', show: ['before', 'after'] },
   'risk-share': { kind: 'history', show: ['method', 'attendees'] },
   tbm: { kind: 'week' },
+  'tbm-topics': { kind: 'shelves', by: 'category', show: ['weekday', 'hazard'] },
   patrol: { kind: 'month' },
   'equipment-checks': { kind: 'clock', how: '점검' },
   'near-miss': { kind: 'board', show: ['place', 'on'] },

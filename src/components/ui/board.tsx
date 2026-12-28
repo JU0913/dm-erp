@@ -5,9 +5,9 @@ import { Badge } from './split-view';
 
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 fit:mb-3">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h1 className="text-xl font-bold">{title}</h1>{sub && <p className="text-sm text-stone-600">{sub}</p>}</div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 fit:mb-3 fit:flex-nowrap">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 fit:flex-nowrap"><h1 className="text-xl font-bold fit:shrink-0">{title}</h1>{sub && <p className="text-sm text-stone-600 fit:truncate">{sub}</p>}</div>
+      {actions && <div className="flex flex-wrap gap-2 fit:shrink-0">{actions}</div>}
     </div>
   );
 }

@@ -76,11 +76,24 @@ export const matchesText = (r: WorkRecord, q: string) => {
 export const byUrgency = (a: WorkRecord, b: WorkRecord) => Number(isClosed(a)) - Number(isClosed(b))
   || (isClosed(a) ? dayOf(b).localeCompare(dayOf(a)) : (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999')) || a.title.localeCompare(b.title);
 
+/** TBM은 날마다 적지만 서명지는 한 주에 한 장이다. 할 일에는 주마다 하나만 띄운다. */
+function tbmWeeks(records: WorkRecord[]): Item[] {
+  const weeks = new Map<string, WorkRecord[]>();
+  for (const r of records) {
+    if (r.menu !== 'tbm' || isClosed(r) || !r.due_on || r.status === '보류') continue;
+    const monday = addDays(r.due_on, -((new Date(`${r.due_on}T00:00:00Z`).getUTCDay() + 6) % 7));
+    weeks.set(monday, [...(weeks.get(monday) ?? []), r]);
+  }
+  return [...weeks].map(([monday, list]): Item => {
+    const due = list.map((r) => r.due_on!).sort().at(-1)!;
+    return { ref: `work:tbm-${monday}`, title: '주간 TBM 일지 서명받아 올리기', risk: '보통', from: due, by: due, due, href: `${registerPath('tbm')}?w=${monday}`, menu: 'tbm' };
+  });
+}
 /** 기한이 있는 기록을 할 일과 달력에 놓는다. */
 export function workItems(records: WorkRecord[]): Item[] {
-  return records.flatMap((r): Item[] => (isClosed(r) || !r.due_on || r.status === '보류' ? [] : [{
+  return [...tbmWeeks(records), ...records.flatMap((r): Item[] => (r.menu === 'tbm' || isClosed(r) || !r.due_on || r.status === '보류' ? [] : [{
     ref: `work:${r.id}`, title: r.menu === 'postings' ? `게시물 바꾸거나 떼기: ${r.title}` : r.title, risk: r.risk, from: addDays(r.due_on, -leadOf(r.menu)), by: r.due_on, due: r.due_on, href: checkOf(r) ? `${workHref(r)}&done` : workHref(r), menu: r.menu,
-  }]));
+  }]))];
 }
 
 /** 다음 차례에도 그대로 쓰는 칸. 날짜, 금액, 결과, 찾아낸 내용은 매번 달라서 비운다. */

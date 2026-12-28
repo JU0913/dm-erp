@@ -58,10 +58,11 @@ test('직원명부는 부서별로 나오고 인원을 센다', async ({ page })
 
 test('경영방침을 정하고 고치면 이전 방침이 남는다', async ({ page }) => {
   await page.goto('/safety/policy');
-  await expect(page.getByText('아직 방침이 아닙니다')).toBeVisible();
+  await expect(page.getByText('2026년 12월 14일(월)에 대표이사가 서명한 방침입니다.')).toBeVisible();
+  await expect(page.getByRole('article', { name: '경영방침' }).getByRole('listitem')).toHaveCount(8);
   await expect(page.getByRole('button', { name: '고친 글 보기' })).toBeDisabled(); // 시험 환경에는 AI 키가 없다
   await shot(page, 'policy-draft');
-  await page.getByRole('button', { name: '이 글로 정하기' }).click();
+  await page.getByRole('button', { name: '이 방침으로 정하기' }).click();
   await expect(page.getByRole('heading', { name: '지금까지의 방침 1건' })).toBeVisible();
   await page.getByRole('button', { name: '직접 고치기' }).click();
   await page.getByLabel('2번 내용').fill('위험을 찾으면 담당자를 정해 고친다.');
@@ -130,6 +131,48 @@ test('TBM 한 주를 만들고 서명지를 올리면 확인 완료가 된다', 
   await shot(page, 'tbm-print');
 });
 
+test('TBM은 요일마다 다른 주제가 저절로 들어가고 찾은 위험이 위험성평가로 이어진다', async ({ page }) => {
+  await page.goto('/work/tbm');
+  await page.goto(`/work/tbm?w=${day(7)}`); // 다음 주는 언제 시험해도 다섯 날이 모두 앞날이다
+  const week = page.getByRole('region', { name: '주간 TBM' });
+  const meeting = page.getByRole('region', { name: '회의 내용' });
+  await expect(week.getByText('리프트·중량물').or(week.getByText('용접·화재·전기')).first()).toBeVisible();
+  await expect(meeting.getByRole('heading', { name: '당일 확인사항' })).toBeVisible();
+  await shot(page, 'tbm-topics-week');
+  await meeting.getByText('다른 주제로 바꾸기').click();
+  await meeting.getByLabel('바꿀 주제').selectOption({ label: '잭과 안전 받침대' });
+  await meeting.getByRole('button', { name: '이 주제로 바꾸기' }).click();
+  await expect(meeting.getByRole('heading', { name: '잭과 안전 받침대' })).toBeVisible();
+  await meeting.getByLabel('새로 찾은 위험·개선할 것').fill(`가상잭 기름 샘${RUN}`);
+  await meeting.getByRole('button', { name: '회의 내용 저장' }).click();
+  await meeting.getByRole('link', { name: '위험성평가에 올리기' }).click();
+  await expect(seen(page).getByLabel('위험요인').first()).toHaveValue(`가상잭 기름 샘${RUN}`);
+  await page.goto('/work/tbm-topics');
+  await expect(page.getByRole('region', { name: '아차사고·개선' }).getByRole('link')).toHaveCount(8);
+  await shot(page, 'tbm-topics');
+});
+
+test('세부추진계획을 저장하고 실적을 적는다', async ({ page }) => {
+  await page.goto('/safety/goals/plan?y=2027');
+  const table = page.getByRole('region', { name: '세부추진계획' });
+  await expect(table.getByRole('row')).toHaveCount(24);
+  await page.getByRole('button', { name: '2027년 계획으로 저장' }).click();
+  await expect(page.getByText(/^2027년 23개/)).toBeVisible();
+  await page.getByRole('button', { name: '고치기' }).click();
+  await table.getByLabel('경영자 검토 4분기 실적').selectOption('함');
+  await table.getByLabel('안전보건 예산 집행 예산').fill('300');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(table.getByRole('row', { name: /경영자 검토/ })).toContainText('100%');
+  await expect(table.getByRole('row', { name: /예산 합계/ })).toContainText('300');
+  await shot(page, 'goal-plan');
+  // 목표를 저장해도 추진계획은 남는다.
+  await page.goto('/safety/goals?y=2027&mode=auto');
+  await page.getByRole('form', { name: '목표 정하기' }).getByRole('button', { name: /^체크한 목표 \d+개 저장$/ }).click();
+  await expect(page.getByRole('list', { name: '목표' })).toBeVisible();
+  await page.goto('/print/safety?doc=goal-plan&y=2027&o=l');
+  await expect(page.getByRole('cell', { name: '경영자 검토' })).toBeVisible();
+});
+
 test('메뉴마다 내용에 맞는 화면이 나온다', async ({ page }) => {
   const on = (menu: string) => page.goto(`/work/${menu}`);
   await add(page, 'risk-assessments', { '작업·공정': `가상용접${RUN}`, 위험요인: '불티 화재', '조치·재평가 기한': day(20) }, { 위험성: '높음' });
@@ -196,9 +239,9 @@ test('메뉴마다 내용에 맞는 화면이 나온다', async ({ page }) => {
 test('휴대폰에서도 모든 메뉴가 옆으로 넘치지 않는다', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/');
-  const { menus } = { menus: ['shareholders', 'officers', 'registry-changes', 'meetings', 'contracts', 'permits', 'insurance', 'cards', 'loans', 'sales', 'expenses', 'fixed-costs', 'taxes', 'closing', 'safety-policy', 'risk-rules', 'risk-training', 'risk-meetings', 'risk-assessments', 'risk-actions', 'risk-share', 'tbm', 'patrol', 'equipment-checks', 'near-miss', 'protective', 'emergency', 'opinions', 'contractors', 'work-safety', 'safety-budget', 'safety-review', 'training-files', 'work-environment', 'msds', 'env-manager', 'air-facility', 'air-log', 'air-measure', 'greenlink', 'filters', 'waste', 'equipment', 'inspections', 'maintenance', 'fire-electric', 'repair-changes', 'technicians', 'partners', 'insurers', 'customers', 'leads', 'supplies', 'vehicles', 'postings', 'notices', 'promo', 'channels'] };
+  const { menus } = { menus: ['shareholders', 'officers', 'registry-changes', 'meetings', 'contracts', 'permits', 'insurance', 'cards', 'loans', 'sales', 'expenses', 'fixed-costs', 'taxes', 'closing', 'safety-policy', 'risk-rules', 'risk-training', 'risk-meetings', 'risk-assessments', 'risk-actions', 'risk-share', 'tbm', 'tbm-topics', 'patrol', 'equipment-checks', 'near-miss', 'protective', 'emergency', 'opinions', 'contractors', 'work-safety', 'safety-budget', 'safety-review', 'training-files', 'work-environment', 'msds', 'env-manager', 'air-facility', 'air-log', 'air-measure', 'greenlink', 'filters', 'waste', 'equipment', 'inspections', 'maintenance', 'fire-electric', 'repair-changes', 'technicians', 'partners', 'insurers', 'customers', 'leads', 'supplies', 'vehicles', 'postings', 'notices', 'promo', 'channels'] };
   await page.setViewportSize({ width: 360, height: 780 });
-  for (const path of [...menus.map((m) => `/work/${m}`), '/hr/employees', '/hr/employees?view=rank', '/hr/employees?mode=order', '/safety/policy', '/safety/goals', '/safety/goals?mode=auto', '/safety/org', '/safety/org?mode=edit', '/safety/plan', '/safety/risk', '/area/safety']) {
+  for (const path of [...menus.map((m) => `/work/${m}`), '/hr/employees', '/hr/employees?view=rank', '/hr/employees?mode=order', '/safety/policy', '/safety/goals', '/safety/goals?mode=auto', '/safety/goals/plan', '/safety/org', '/safety/org?mode=edit', '/safety/plan', '/safety/risk', '/area/safety']) {
     await page.goto(path);
     await expect(seen(page).getByRole('heading').first()).toBeVisible();
     await expect(page.getByText(/Application error|읽지 못했습니다/)).toHaveCount(0);

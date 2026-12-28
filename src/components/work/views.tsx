@@ -14,8 +14,10 @@ import { addDays, addMonths, formatDay } from '@/lib/dates';
 import type { Unit } from '@/lib/parking';
 import { boardColumns, calendarDay, clocks, daysBetween, dday, missedDays, monthCells, periodAxis, periodBars, riskGroups, STATUS_COLUMNS, totalsOf, tradeOf, weekOf, weekRows, weekday } from '@/lib/views';
 import { checkOf, dayOf, isClosed, needsAction, ofMenu, showValue, sum, won, workHref, workState, type WorkRecord } from '@/lib/work';
-import { makeWeek, signWeek } from '@/app/(app)/work/tbm-actions';
+import { linesOf, linkedRisks, REVIEW } from '@/lib/tbm';
+import { changeTopic, makeWeek, noteTbm, signWeek } from '@/app/(app)/work/tbm-actions';
 import { MoveSelect } from './move';
+import { TbmAuto } from './tbm-auto';
 
 export type ViewProps = {
   menu: RegisterKey; view: View; records: WorkRecord[]; all: WorkRecord[]; today: string; selected?: string;
@@ -172,7 +174,42 @@ function Month({ menu, records, today, href, selected, month, holidays }: ViewPr
   );
 }
 
-function Week({ records, today, href, selected, week, holidays, files }: ViewProps) {
+const FLOW = [['hazard', '위험요인'], ['action', '예방대책'], ['checks', '당일 확인사항']] as const;
+/** 회의할 때 함께 보는 한 장. 대분류, 주제, 위험요인, 예방대책, 확인사항, 참석자, 개선조치 순서다. */
+function Meeting({ record: r, all, today }: { record: WorkRecord; all: WorkRecord[]; today: string }) {
+  const topics = ofMenu(all, 'tbm-topics').filter((t) => !isClosed(t));
+  const groups = [...new Set(topics.map((t) => String(t.data.category ?? '')))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const linked = linkedRisks(r, all);
+  const made = all.filter((a) => a.source_id === r.id);
+  const open = !isClosed(r);
+  const area = 'w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-normal';
+  return (
+    <section aria-label="회의 내용" className={box}>
+      <Head title={`${r.due_on === today ? '오늘 회의' : `${formatDay(r.due_on!).replace(/^\d+년 /, '')} 회의`}`} right={<span className="text-xs text-stone-600">5~10분이면 충분합니다</span>} />
+      <div className="space-y-4 p-4 text-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium text-orange-700">{r.data.category || '주제를 고르지 않았습니다'}</p><h3 className="text-xl font-bold">{r.title}</h3></div>
+          {open && topics.length > 0 && <details key={r.title} className="w-full rounded-xl border border-stone-200 px-3 @2xl:w-80"><summary className="flex min-h-10 cursor-pointer items-center font-medium text-orange-700">다른 주제로 바꾸기</summary><div className="pb-3"><SaveForm action={changeTopic} submitLabel="이 주제로 바꾸기"><input type="hidden" name="id" value={r.id} /><select name="topic" required defaultValue="" aria-label="바꿀 주제" className={`${area} min-h-10`}><option value="">주제 고르기</option>{groups.map((g) => <optgroup key={g} label={g || '구분 없음'}>{topics.filter((t) => String(t.data.category ?? '') === g).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>)}</select></SaveForm></div></details>}</div>
+        <div className="grid gap-3 @2xl:grid-cols-3">{FLOW.map(([key, name]) => { const lines = linesOf(r.data[key]); return (
+          <div key={key} className={`rounded-xl border p-3 ${key === 'checks' ? 'border-orange-300 bg-orange-50' : 'border-stone-200'}`}><h4 className="mb-1.5 text-xs font-semibold text-stone-600">{name}</h4>
+            {lines.length ? <ul className="space-y-1.5 text-[15px] leading-snug">{lines.map((l, i) => <li key={i} className="flex gap-2">{key === 'checks' ? <span aria-hidden className="mt-0.5 size-4 shrink-0 rounded border border-stone-400 bg-white" /> : <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-orange-500" />}<span>{l}</span></li>)}</ul> : <p className="text-stone-500">적지 않았습니다</p>}</div>); })}</div>
+        <div className="rounded-xl bg-stone-50 p-3"><h4 className="mb-1 text-xs font-semibold text-stone-600">우리 회사 기록에서 이어진 위험</h4>
+          {linked.length ? <ul className="space-y-1">{linked.map((l) => <li key={l.key}><Link href={l.href} className="flex flex-wrap items-baseline gap-x-2 hover:underline"><span className="shrink-0 text-xs font-semibold text-orange-700">{l.label}</span><span>{l.text}</span></Link></li>)}</ul> : <p className="text-stone-600">{r.data.category === REVIEW ? '최근 아차사고와 끝나지 않은 개선조치가 없습니다.' : '이 주제와 맞는 위험성평가가 아직 없습니다. 위험성평가에 적으면 여기에 나옵니다.'}</p>}</div>
+        {open ? (
+          <SaveForm key={r.id} action={noteTbm} submitLabel="회의 내용 저장"><input type="hidden" name="id" value={r.id} />
+            <div className="grid gap-3 @2xl:grid-cols-3">
+              <label className="space-y-1.5 font-medium"><span>오늘 할 작업·평소와 다른 작업</span><textarea name="today" rows={2} maxLength={2000} defaultValue={String(r.data.today ?? '')} placeholder="예: 전기차 1대 입고, 외부 업체 부스 수리" className={area} /></label>
+              <label className="space-y-1.5 font-medium"><span>참석자</span><textarea name="attendees" rows={2} maxLength={200} defaultValue={String(r.data.attendees ?? '')} placeholder="비워 두면 주간 일지에 현장직 이름이 모두 나옵니다" className={area} /></label>
+              <label className="space-y-1.5 font-medium"><span>새로 찾은 위험·개선할 것</span><textarea name="found" rows={2} maxLength={2000} defaultValue={String(r.data.found ?? '')} placeholder="없으면 비워 두기" className={area} /></label>
+            </div></SaveForm>
+        ) : <dl className="grid gap-3 @2xl:grid-cols-3">{(['today', 'attendees', 'found'] as const).map((k) => <div key={k}><dt className="text-xs font-semibold text-stone-600">{field('tbm', k)!.label}</dt><dd className="whitespace-pre-wrap">{r.data[k] || '-'}</dd></div>)}</dl>}
+        {(r.data.found || made.length > 0) && <div className="flex flex-wrap items-center gap-2 border-t border-stone-200 pt-3"><strong>개선조치</strong>{made.map((a) => <Link key={a.id} href={workHref(a)} className="inline-flex items-center gap-1.5 text-orange-700 underline">{a.title}<Badge>{workState(a, today)}</Badge></Link>)}
+          {r.data.found && <><Link href={`${registerPath('risk-actions')}?new&from=${r.id}`} className={secondaryButton}>개선조치 만들기</Link><Link href={`${registerPath('risk-assessments')}?new&from=${r.id}`} className={secondaryButton}>위험성평가에 올리기</Link></>}</div>}
+      </div>
+    </section>
+  );
+}
+
+function Week({ records, all, today, href, selected, week, holidays, files }: ViewProps) {
   const w = weekOf(records, week);
   const rows = weekRows(records).slice(0, 8);
   const mine = w.days.flatMap((d) => d.records);
@@ -181,28 +218,31 @@ function Week({ records, today, href, selected, week, holidays, files }: ViewPro
   const late = month.filter((r) => !isClosed(r) && r.due_on! < today).length;
   const signed = mine.length > 0 && mine.every((r) => filed.has(r.id));
   const numbers: [string, string, string, boolean][] = [['이번 달 실시 대상', `${month.length}`, '일', false], ['확인 완료', `${month.filter(isClosed).length}`, '일', false], ['실시 확인 안 한 날', `${late}`, '일', late > 0], ['서명지 없는 주', `${rows.filter((x) => x.done && !records.some((r) => filed.has(r.id) && r.due_on && r.due_on >= x.from && r.due_on <= addDays(x.from, 6))).length}`, '주', false]];
+  const meeting = mine.find((r) => r.id === selected) ?? mine.find((r) => r.due_on === today) ?? mine[0];
   const blank = w.days.filter((d) => !d.records.length && !holidays.has(d.day) && ![0, 6].includes(weekday(d.day)));
   return (
     <div className="space-y-4">
+      <TbmAuto />
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 @2xl:grid-cols-4">{numbers.map(([k, v, u, bad]) => <div key={k} className="bg-white px-4 py-2.5"><dt className="text-xs text-stone-600">{k}</dt><dd className={`text-2xl font-bold tabular-nums ${bad ? 'text-red-700' : ''}`}>{v}<span className="ml-0.5 text-sm font-medium text-stone-500">{u}</span></dd></div>)}</dl>
       <section aria-label="주간 TBM" className={box}>
         <Head title={`${w.from <= today && today <= addDays(w.from, 6) ? '이번 주 ' : ''}${formatDay(w.from).replace(/^\d+년 /, '')} ~ ${formatDay(w.to).replace(/^\d+년 /, '')}`} right={<span className="flex items-center gap-2"><Link href={href({ w: addDays(w.from, -7) })} aria-label="지난주" className={step}><ChevronLeft aria-hidden className="size-4" /></Link><Link href={href({ w: addDays(w.from, 7) })} aria-label="다음 주" className={step}><ChevronRight aria-hidden className="size-4" /></Link></span>} />
         <div className="space-y-3 p-4">
           <ul className="grid grid-cols-2 gap-2 @xl:grid-cols-5">
             {w.days.map((d) => { const r = d.records[0]; const off = holidays.get(d.day); const name = ['일', '월', '화', '수', '목', '금', '토'][weekday(d.day)]; const state = r ? (isClosed(r) ? '확인 완료' : d.day === today ? '오늘' : d.day < today ? '확인 전' : '예정') : off ? '쉬는 날' : '비어 있음'; return (
-              <li key={d.day}><Link href={r ? href({ id: r.id }) : `${registerPath('tbm')}?new&due=${d.day}`} scroll={false} aria-current={r && r.id === selected ? 'true' : undefined} className={`flex h-full min-h-32 flex-col items-center gap-1 rounded-xl border p-3 text-center text-sm ${r?.id === selected ? 'border-orange-600 ring-1 ring-orange-600' : d.day === today ? 'border-orange-500 bg-orange-50' : off && !r ? 'border-stone-200 bg-stone-50' : 'border-stone-200 hover:border-orange-400'}`}>
-                <strong className={d.day === today ? 'text-orange-800' : ''}>{name}</strong><span className="text-xs tabular-nums text-stone-600">{d.day.slice(5).replace('-', '.')}</span><span className="line-clamp-2 flex-1 font-medium">{r?.title ?? off ?? <Plus aria-hidden className="mx-auto size-4 text-stone-400" />}</span>
+              <li key={d.day}><Link href={r ? href({ id: r.id }) : `${registerPath('tbm')}?new&due=${d.day}`} scroll={false} aria-current={r && r.id === selected ? 'true' : undefined} className={`flex h-full min-h-32 flex-col items-center gap-1 rounded-xl border p-3 text-center text-sm ${r && r.id === selected ? 'border-orange-600 ring-1 ring-orange-600' : d.day === today ? 'border-orange-500 bg-orange-50' : off && !r ? 'border-stone-200 bg-stone-50' : 'border-stone-200 hover:border-orange-400'}`}>
+                <strong className={d.day === today ? 'text-orange-800' : ''}>{name}</strong><span className="text-xs tabular-nums text-stone-600">{d.day.slice(5).replace('-', '.')}</span>{r?.data.category && <span className="text-xs text-orange-700">{r.data.category}</span>}<span className="line-clamp-3 flex-1 font-medium">{r?.title ?? off ?? <Plus aria-hidden className="mx-auto size-4 text-stone-400" />}</span>
                 {d.records.length > 1 && <span className="text-xs text-stone-500">외 {d.records.length - 1}건</span>}
                 <Badge tone={state === '확인 완료' ? '완료' : state === '확인 전' ? '조치 필요' : state === '오늘' ? '예정' : state}>{state}</Badge></Link></li>); })}
           </ul>
           <div className="flex flex-wrap items-start gap-2">
-            {blank.length > 0 && <ConfirmButton action={makeWeek} id={w.from} tone="primary" label={`빈 ${blank.length}일 일지 만들기`} question={`${formatDay(w.from)} 주의 빈 ${blank.length}일에 일지를 만들까요? 지난 기록에서 같은 요일의 작업과 위험요인을 가져옵니다. 만든 뒤 고칠 수 있습니다.`} />}
+            {blank.length > 0 && <ConfirmButton action={makeWeek} id={w.from} tone="primary" label={`빈 ${blank.length}일 일지 만들기`} question={`${formatDay(w.from)} 주의 빈 ${blank.length}일에 일지를 만들까요? 오늘부터는 요일에 맞는 주제를 넣고, 지난 날은 실제로 한 내용을 적도록 비워 둡니다.`} />}
             {mine.length > 0 && <a href={`/print/safety?doc=tbm&w=${w.from}&o=l`} target="_blank" className={secondaryButton}><Printer aria-hidden className="size-4" />주간 일지 출력</a>}
           </div>
           {mine.some((r) => r.due_on! <= today) && <details key={`${w.from}-${mine.filter((r) => filed.has(r.id)).length}`} className="rounded-xl border border-dashed border-orange-300 bg-orange-50 px-4 text-sm"><summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium text-orange-800"><Upload aria-hidden className="size-4" />{signed ? '서명한 일지를 올렸습니다. 한 번 더 올리기' : '서명한 주간 일지 올리기'}</summary>
             <div className="pb-4"><SaveForm action={signWeek} submitLabel="올리고 확인 완료로 바꾸기"><input type="hidden" name="week" value={w.from} /><p className="text-stone-700">오늘까지의 일지 {mine.filter((r) => r.due_on! <= today).length}건에 이 파일을 붙이고, 아직 확인하지 않은 날은 완료로 바꿉니다. 실제로 하지 않은 날이 있으면 그 일지를 먼저 지우거나 날짜를 바꿔 주세요.</p><MaskFileInput label="서명한 일지 (PDF나 사진, 20MB까지)" /></SaveForm></div></details>}
         </div>
       </section>
+      {meeting && <Meeting record={meeting} all={all} today={today} />}
       {rows.length > 0 && <section aria-label="주간 관리대장" className={box}><Head title="주간 TBM 관리대장" />
         <ul className="divide-y divide-stone-100 text-sm">{rows.map((x) => { const has = records.some((r) => filed.has(r.id) && r.due_on && r.due_on >= x.from && r.due_on <= addDays(x.from, 6)); return <li key={x.from}><Link href={href({ w: x.from })} className={`grid min-h-11 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 ${x.from === w.from ? 'bg-orange-50' : 'hover:bg-stone-50'}`}><span className="tabular-nums">{x.from} ~ {x.to.slice(5)}</span><span className="tabular-nums text-stone-600">{x.done} / {x.total}일</span><Badge tone={x.done < x.total ? '진행 중' : has ? '완료' : '받을 예정'}>{x.done < x.total ? '진행 중' : has ? '완료' : '서명지 없음'}</Badge></Link></li>; })}</ul></section>}
     </div>
