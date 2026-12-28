@@ -26,8 +26,8 @@ describe('메뉴', () => {
   it('주소로 메뉴와 큰 메뉴를 찾는다', () => {
     expect(findScreen('/training/sessions')?.id).toBe('training-sessions');
     expect(findScreen('/hr/leave/balance')?.group?.id).toBe('hr');
-    expect(findScreen('/work/tbm')?.trail.map((t) => t.label)).toEqual(['안전보건관리', '안전점검']);
-    expect(findScreen('/work/near-miss')?.menu.label).toBe('재해관리·아차사고·재발방지');
+    expect(findScreen('/work/tbm')?.trail.map((t) => t.label)).toEqual(['안전보건관리', '안전점검·TBM']);
+    expect(findScreen('/work/near-miss')?.menu.label).toBe('사고·비상대응');
   });
   it('직원에게는 관리자 메뉴가 보이지 않는다', () => {
     const labels = (nodes: MenuNode[]): string[] => nodes.flatMap((n) => (isFolder(n) ? labels(n.nodes) : [n.label]));

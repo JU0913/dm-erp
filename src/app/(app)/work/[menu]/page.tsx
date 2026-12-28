@@ -11,13 +11,18 @@ import { Badge, Loading, SplitView } from '@/components/ui/split-view';
 import { card, input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { Rules } from '@/components/ui/rules';
 import { checkDef, checksOf, type CheckKey } from '@/config/checks';
+import { WorkView } from '@/components/work/views';
 import { registerScreen } from '@/config/menu';
+import { VIEW_LABEL, VIEWS } from '@/config/views';
 import { findRegister, registerPath, statusesOf, type Register, type RegisterKey } from '@/config/registers';
 import { requireUser } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
+import { readHolidays } from '@/lib/leave-data';
+import { readUnitRows } from '@/lib/parking-data';
 import { RISK_GUIDE, RISKS } from '@/lib/tasks';
+import { isDay, isMonth } from '@/lib/views';
 import {
   byUrgency, canRepeat, carryOver, checkOf, dayOf, EVIDENCES, fieldsOf, inPeriod, inState, isClosed, isPeriod, isRegisterKey, isState, matchesText, needsAction, PAPERS, PERIODS, showValue, STATES, workHref, workState, type WorkRecord,
 } from '@/lib/work';
@@ -30,7 +35,7 @@ import { CheckForm } from '../check-form';
 import { MsdsUpload } from '../msds-upload';
 import { addWorkFile, deleteWork, deleteWorkFile, finishWork, reopenWork, saveWork } from '../actions';
 
-type Query = { id?: string; q?: string; state?: string; period?: string; new?: string; edit?: string; done?: string; from?: string; due?: string; check?: string };
+type Query = { id?: string; q?: string; state?: string; period?: string; new?: string; edit?: string; done?: string; from?: string; due?: string; check?: string; view?: string; m?: string; w?: string };
 type Props = { params: Promise<{ menu: string }>; searchParams: Promise<Query> };
 type Person = { id: string; name: string; left_on: string | null };
 
@@ -253,14 +258,24 @@ async function Work({ params, searchParams }: Props) {
     );
   }
   const today = todayInSeoul();
-  const [all, attached, staff] = await Promise.all([readWork(supabase), checksOf(menu).length || menu === 'msds' || menu === 'permits' || menu === 'technicians' ? readFileNames(supabase) : [], supabase.from('employees').select('id, name, left_on').is('deleted_at', null).order('name')]);
+  const year = Number((isMonth(query.m) ? query.m : isDay(query.w) ? query.w : today).slice(0, 4));
+  const kind = VIEWS[menu].kind;
+  const [all, attached, holidayRows, units, staff] = await Promise.all([readWork(supabase), readFileNames(supabase), ['month', 'week'].includes(kind) ? readHolidays(supabase, `${year - 1}-12-01`, `${year + 1}-01-31`) : [], kind === 'slots' ? readUnitRows(supabase) : [], supabase.from('employees').select('id, name, left_on').is('deleted_at', null).order('name')]);
   const people: Person[] = staff.data ?? [];
+  const holidays = new Map(holidayRows.map((h) => [h.day, h.name]));
   const records = all.filter((r) => r.menu === menu).sort(byUrgency);
   const q = (query.q ?? '').trim().slice(0, 100);
   const state = isState(query.state) ? query.state : undefined;
   const period = isPeriod(query.period) ? query.period : undefined;
   const shown = records.filter((r) => inState(r, state, today, all) && inPeriod(dayOf(r), period, today) && matchesText(r, q));
   const keep = new URLSearchParams(Object.entries({ q, state: state ?? '', period: period ?? '' }).filter(([, v]) => v));
+  // 찾거나 조건을 고르면 목록으로, 아니면 그 메뉴에 맞는 화면으로 보여준다.
+  const asList = query.view === 'list' || keep.size > 0;
+  const view = asList ? undefined : VIEWS[menu];
+  // 금액이나 주간 숫자를 스스로 보여 주는 화면에는 건수 줄을 겹쳐 놓지 않는다.
+  const own = Boolean(view) && ['week', 'trade', 'totals'].includes(kind);
+  const stay = Object.entries({ m: query.m, w: query.w }).filter((e): e is [string, string] => Boolean(e[1]));
+  if (query.view === 'list') keep.set('view', 'list');
   const href = (extra: Record<string, string> = {}) => { const p = new URLSearchParams([...keep, ...Object.entries(extra)]); return p.size ? `${registerPath(menu)}?${p}` : registerPath(menu); };
   const selected = records.find((r) => r.id === query.id);
   const equipment = all.filter((r) => r.menu === 'equipment' && (r.status !== '종료' || r.id === selected?.equipment_id));
@@ -300,9 +315,11 @@ async function Work({ params, searchParams }: Props) {
   return (
     <SplitView
       title={title}
-      backHref={href()}
+      roomy={!asList}
+      backHref={asList ? href() : `${registerPath(menu)}${stay.length ? `?${new URLSearchParams(stay)}` : ''}`}
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <nav aria-label="보는 방법" className="inline-flex rounded-xl border border-stone-300 bg-white p-0.5 text-sm">{([[VIEW_LABEL[kind], registerPath(menu), !asList], ['목록', `${registerPath(menu)}?view=list`, asList]] as const).map(([name, to, active]) => <Link key={name} href={to} aria-current={active ? 'true' : undefined} className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 ${active ? 'bg-stone-800 font-semibold text-white' : 'text-stone-700 hover:bg-stone-100'}`}>{name}</Link>)}</nav>
           <a href={`/print/work/${menu}?${keep}`} target="_blank" className={secondaryButton}><Printer aria-hidden className="size-4" />관리대장 출력</a>
           <Link href={`${registerPath(menu)}?new`} className={primaryButton}><Plus aria-hidden className="size-4" />등록</Link>
         </div>
@@ -310,7 +327,7 @@ async function Work({ params, searchParams }: Props) {
       detail={detail}
       list={
         <>
-          <ul aria-label="업무 현황" className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+          {!own && <ul aria-label="업무 현황" className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-stone-200 bg-stone-200 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
             {cards.map((s) => {
               const count = records.filter((r) => inState(r, s, today, all)).length;
               return (
@@ -318,7 +335,7 @@ async function Work({ params, searchParams }: Props) {
                   <span className="block whitespace-nowrap text-xs text-stone-600">{s ? STATES[s] : '전체'}</span><strong className={`text-lg tabular-nums ${count && (s === 'overdue' || s === 'action') ? 'text-red-700' : ''}`}>{count}</strong><span className="text-xs text-stone-500">건</span></Link></li>
               );
             })}
-          </ul>
+          </ul>}
           {menu === 'msds' && <MsdsUpload products={records.filter((r) => !isClosed(r)).map((r) => ({ id: r.id, title: r.title, has: withFile.has(r.id) }))} />}
           {checks.length > 1 && <p className="flex flex-wrap gap-1.5">{checks.map((c) => <Link key={c} href={newCheckHref(c)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-stone-300 bg-white px-3 text-sm hover:bg-orange-50"><Plus aria-hidden className="size-3.5" />{checkDef(c).label}</Link>)}</p>}
           <Rules rules={register.rules} />
@@ -326,13 +343,16 @@ async function Work({ params, searchParams }: Props) {
             <p className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm text-stone-800">{register.hint.text}
               {register.hint.links?.map((l) => <Link key={l.href} href={l.href} className="ml-2 inline-flex items-center gap-1 font-medium text-orange-700 underline">{l.label}<ExternalLink aria-hidden className="size-3" /></Link>)}</p>
           )}
+          {view ? <div className="@container"><WorkView menu={menu} view={view} records={records} all={all} today={today} selected={selected?.id} href={(extra) => `${registerPath(menu)}?${new URLSearchParams({ ...Object.fromEntries(stay), ...extra })}`}
+            files={attached} people={people} holidays={holidays} units={units} month={isMonth(query.m) ? query.m : today.slice(0, 7)} week={isDay(query.w) ? query.w : today} /></div> : (
           <section aria-label="관리대장" className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
             <form key={keep.toString()} action={registerPath(menu)} className="flex flex-wrap items-center gap-2 border-b border-stone-200 p-3">
+              {query.view === 'list' && <input type="hidden" name="view" value="list" />}
               <input name="q" defaultValue={q} aria-label="검색" placeholder="이름, 내용, 보관 위치 검색" className={`${input} basis-40 sm:flex-1`} />
               <select name="period" defaultValue={period ?? ''} aria-label="기간" className={`${input} !w-auto flex-1 sm:flex-none`}><option value="">전체 기간</option>{Object.entries(PERIODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
               <select name="state" defaultValue={state ?? ''} aria-label="상태" className={`${input} !w-auto flex-1 sm:flex-none`}><option value="">전체 상태</option>{Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
               <button className={secondaryButton}>찾기</button>
-              {keep.size > 0 && <Link href={registerPath(menu)} className="px-1 text-sm text-stone-600 hover:underline">조건 지우기</Link>}
+              {(q || state || period) && <Link href={`${registerPath(menu)}?view=list`} className="px-1 text-sm text-stone-600 hover:underline">조건 지우기</Link>}
             </form>
             {shown.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-stone-600">{records.length ? '조건에 맞는 기록이 없습니다.' : '아직 등록한 기록이 없습니다. 오른쪽 위 등록을 누르세요.'}</p>
@@ -351,7 +371,7 @@ async function Work({ params, searchParams }: Props) {
                 </tbody>
               </table>
             )}
-          </section>
+          </section>)}
         </>
       }
     />

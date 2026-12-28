@@ -13,7 +13,6 @@ import { findArea, screensOf } from '@/config/menu';
 import { findRegister, registerPath, REGISTERS, type Register, type RegisterKey } from '@/config/registers';
 import { PAGE_RULES } from '@/config/rules';
 import { requireUser } from '@/lib/auth';
-import { readAccidentYears } from '@/lib/accident-data';
 import { isBad } from '@/lib/checks';
 import { CORP_PAPERS } from '@/lib/corp-papers';
 import { addDays, formatDay } from '@/lib/dates';
@@ -23,10 +22,10 @@ import { createClient } from '@/lib/supabase/server';
 import { readBoard, readRepairStaff } from '@/lib/task-data';
 import { byDday } from '@/lib/tasks';
 import { technicianState } from '@/lib/technicians';
-import { TRAINING_START, yearGroups } from '@/lib/training';
-import { readPeople, readTraining } from '@/lib/training-data';
+import { readPeople } from '@/lib/training-data';
 import { inState, isClosed, needsAction, ofMenu, showValue, workHref, type WorkRecord } from '@/lib/work';
 import { readCheckRows, readFileNames, readWork } from '@/lib/work-data';
+import { SafetyActions, SafetyBoard } from './safety';
 import { StaffForm } from './staff-form';
 
 type Props = { params: Promise<{ id: string }> };
@@ -108,15 +107,16 @@ async function Area({ params }: Props) {
   const screens = screensOf(id);
   const menus = screens.filter((s) => s.id in REGISTERS).map((s) => s.id as RegisterKey);
   const head = (sub?: string) => (
-    <PageHead title={node.label} sub={sub ?? formatDay(today)} actions={
+    <PageHead title={node.label} sub={sub ?? formatDay(today)} actions={<>{id === 'safety' && <SafetyActions />}
       <details className="relative"><summary className={`${primaryButton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}><Plus aria-hidden className="size-4" />등록</summary>
-        <ul className="thin-scroll absolute right-0 z-10 mt-1 max-h-80 w-64 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-1.5 shadow-lg">{menus.map((m) => <li key={m}><Link href={`${registerPath(m)}?new`} className="flex min-h-9 items-center rounded-xl px-3 text-sm hover:bg-orange-50">{REGISTERS[m].label}</Link></li>)}</ul></details>} />
+        <ul className="thin-scroll absolute right-0 z-10 mt-1 max-h-80 w-64 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-1.5 shadow-lg">{menus.map((m) => <li key={m}><Link href={`${registerPath(m)}?new`} className="flex min-h-9 items-center rounded-xl px-3 text-sm hover:bg-orange-50">{REGISTERS[m].label}</Link></li>)}</ul></details></>} />
   );
   if (id === 'license') return <div className={fitPage}>{head()}<License supabase={supabase} records={records} today={today} /></div>;
 
   const [board, checks] = await Promise.all([readBoard(supabase, today, records), readCheckRows(supabase, records)]);
   const ids = new Set(screens.map((s) => s.id));
   const mine = [...board.overdue, ...board.now, ...board.soon].filter((i) => ids.has(screenOf(i)?.id ?? '')).sort(byDday);
+  if (id === 'safety') return <div className={fitPage}>{head()}<SafetyBoard supabase={supabase} records={records} today={today} late={board.overdue.filter((i) => ids.has(screenOf(i)?.id ?? '')).length} /></div>;
   const rows = checks.filter((r) => r.group === id);
   const flagged = ofMenu(records, ...menus).filter((r) => needsAction(r, records));
   const due = rows.filter((r) => r.next && r.next <= addDays(today, 30)).length;
@@ -128,22 +128,8 @@ async function Area({ params }: Props) {
     { label: '30일 안 검사', value: due, unit: '건', alert: rows.some((r) => r.next && r.next < today), href: `/checks?g=${id}` },
     { label: '조치 필요', value: flagged.length + rows.filter(isBad).length, unit: '건', alert: true, href: '/work?dept=repair&state=action' },
   ];
-  let bars: BarRow[] = menus.filter((m) => (findRegister(m)?.kind === 'task') && ofMenu(records, m).length).map((m) => { const p = progressOfMenus(records, [m]); return { key: m, label: REGISTERS[m].label, text: `${p.done} / ${p.total}건`, percent: p.percent, href: path(m, 'open') }; });
-  let barTitle = '메뉴별 진행';
-  if (id === 'safety') {
-    const [years, training] = await Promise.all([readAccidentYears(supabase), readTraining(supabase)]);
-    const year = Math.max(Number(TRAINING_START.slice(0, 4)), Number(today.slice(0, 4)));
-    const courses = training.courses.filter((c) => c.is_active && c.cycle !== 'event').map((c) => {
-      const groups = yearGroups(c, training.people, training.sessions, year, today);
-      const now = c.cycle === 'half' ? groups.filter((g) => g.period.to >= today).slice(0, 1) : groups;
-      const list = now.flatMap((g) => g.rows);
-      return { c, done: list.filter((r) => r.done).length, total: list.length };
-    }).filter((x) => x.total);
-    metrics.push({ label: '이번 달 TBM', value: month('tbm'), unit: '회', href: `${path('tbm', 'done')}&period=month` }, { label: '개선조치 진행', value: active('risk-actions'), unit: '건', href: path('risk-actions', 'open') },
-      { label: '올해 산업재해', value: years.get(Number(today.slice(0, 4))) ?? 0, unit: '건', alert: true, href: '/safety/accidents' });
-    bars = courses.map(({ c, done, total }) => ({ key: c.code, label: c.name, text: `${done} / ${total}명`, percent: (done / total) * 100, href: `/training?y=${year}&id=${c.code}` }));
-    barTitle = `${year}년 교육 이수`;
-  } else if (id === 'environment') {
+  const bars: BarRow[] = menus.filter((m) => (findRegister(m)?.kind === 'task') && ofMenu(records, m).length).map((m) => { const p = progressOfMenus(records, [m]); return { key: m, label: REGISTERS[m].label, text: `${p.done} / ${p.total}건`, percent: p.percent, href: path(m, 'open') }; });
+  if (id === 'environment') {
     metrics.push({ label: '환경기술인', value: active('env-manager'), unit: '명', note: active('env-manager') ? undefined : '선임 확인', href: path('env-manager') }, { label: '이번 달 운영일지', value: month('air-log'), unit: '건', href: `${path('air-log', 'done')}&period=month` }, { label: '처리할 폐기물', value: active('waste'), unit: '건', href: path('waste', 'open') });
   } else {
     metrics.push({ label: '등록한 설비', value: active('equipment'), unit: '대', note: active('equipment') ? undefined : '설비대장 등록 필요', href: path('equipment') }, { label: '진행 중 수리', value: active('maintenance'), unit: '건', href: path('maintenance', 'open') });
@@ -159,7 +145,7 @@ async function Area({ params }: Props) {
         </Panel>
         <Panel title="메뉴 바로가기" note={`${links.length}개`}><Lines scroll base={20} empty="" items={links} /></Panel>
         <Panel className="md:col-span-2 fit:col-span-2" title="할 일" note="30일 안에 시작하는 일까지" more={{ href: '/tasks?f=open&dept=repair', label: '전체 보기' }}><TaskTable base={8} items={mine.slice(0, 16)} today={today} empty="30일 안에 할 일이 없습니다." /></Panel>
-        <Panel title={barTitle} note={id === 'safety' ? '마친 사람 / 대상' : '완료 / 전체'} more={id === 'safety' ? { href: '/training', label: '교육 현황' } : undefined}><BarRows rows={bars} empty="아직 등록한 업무가 없습니다." /></Panel>
+        <Panel title="메뉴별 진행" note="완료 / 전체"><BarRows rows={bars} empty="아직 등록한 업무가 없습니다." /></Panel>
       </div>
     </div>
   );

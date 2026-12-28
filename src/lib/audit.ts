@@ -43,6 +43,7 @@ export const TABLE_LABEL: Record<string, string> = {
   parking_requests: '주차증 신청서',
   parking_units: '호수별 주차 대수',
   posting_docs: '비상연락망',
+  office_docs: '회사 문서(방침·목표·조직도)',
   corp_papers: '법인서류',
   employee_papers: '근로계약·퇴사',
   work_records: '관리대장',
