@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buildCalendar, calendarDays } from '@/lib/calendar';
+import { buildCalendar, calendarDays, entriesOf } from '@/lib/calendar';
 import { attendanceText, codesFor, summarize } from '@/lib/leave';
 import { checkPaper, settleBy } from '@/lib/papers';
 import { buildBoard, type Task } from '@/lib/tasks';
@@ -34,4 +34,11 @@ it('계약직은 끝나는 날이 있어야 하고, 퇴직금은 14일 안에 �
   expect(checkPaper('contract', { contract_type: '정규직(기간 없음)', start_on: '2030-01-01' }, '2030-01-01')).toBeUndefined();
   expect(checkPaper('resign', { end_on: '2029-12-31' }, '2030-01-01')).toMatch('입사일');
   expect(settleBy('2030-01-31')).toBe('2030-02-14');
+});
+
+it('구글 일정은 걸친 날마다 보이고, 같은 날 같은 제목의 ERP 일이 있으면 숨긴다', () => {
+  const board = buildBoard([{ id: 't', source_key: null, employee_id: null, title: '소방점검', start_on: null, due_on: '2030-05-08', status: 'open', done_on: null, note: '', link: null, reply: null, risk: '보통', kind: 'task', at_time: null }], [], '2030-05-01');
+  const g = { id: 'g', title: '전시회', day: '2030-05-07', last: '2030-05-08', time: '10:00', mine: true };
+  const days = buildCalendar('2030-05', board, [], [g, { ...g, id: 'h', title: '소방점검', day: '2030-05-08' }]).filter((d) => d.items.length + d.google.length);
+  expect(days.map((d) => entriesOf(d).map((e) => [e.kind, e.title, e.time]))).toEqual([[['google', '전시회', '10:00']], [['task', '소방점검', undefined], ['google', '전시회', undefined]]]);
 });

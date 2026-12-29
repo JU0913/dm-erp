@@ -4,7 +4,7 @@ import { readBoard } from '@/lib/task-data';
 import type { createClient } from '@/lib/supabase/server';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
-type Reply = { ok: true; added?: number; removed?: number; left?: number } | { ok: false; error: string };
+type Reply = { ok: true; added?: number; removed?: number; left?: number; version?: number; events?: unknown } | { ok: false; error: string };
 export class CalendarError extends Error {}
 
 /** 보낼 일정 목록. 화면에서 보여주는 것과 실제로 보내는 것이 같다. */
@@ -37,6 +37,13 @@ async function post(url: string, body: object): Promise<Extract<Reply, { ok: tru
 
 /** 연결이 되는지 확인한다. 전용 캘린더도 이때 만들어진다. */
 export const checkCalendar = (url: string) => post(url, { check: true });
+
+/** 구글에 직접 넣은 일정을 읽는다. 구글의 일정은 바꾸지 않는다. */
+export async function pullEvents(url: string, ask: { from: string; to: string; mine: boolean; skip: string[] }): Promise<unknown> {
+  const reply = await post(url, { read: true, ...ask });
+  if (!Array.isArray(reply.events)) throw new CalendarError('구글 일정을 읽지 못했습니다. 구글에 붙여 넣은 코드가 새 코드인지 확인해 주세요.');
+  return reply.events;
+}
 
 const ROUNDS = 40;
 /** 구글 코드가 한 번에 조금씩만 바꾸므로 남은 것이 없을 때까지 이어서 보낸다. */

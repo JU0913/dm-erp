@@ -3,10 +3,13 @@ export const CALENDAR_NAME = '디엠 ERP 일정';
 /**
  * 관리자가 자기 구글 계정의 Apps Script에 붙여 넣는 코드.
  * ERP가 보낸 목록과 캘린더를 견주어 새 일은 넣고, 끝났거나 날짜가 바뀐 일은 지운다.
- * 자기가 만든 캘린더에서 ERP 표시가 있는 일정만 건드리고, 캘린더 내용은 ERP로 돌려주지 않는다.
+ * 자기가 만든 캘린더에서 ERP 표시가 있는 일정만 건드린다.
+ * ERP가 물으면(read) 직접 넣은 일정의 제목과 날짜만 돌려준다. 메모, 장소, 참석자는 돌려주지 않는다.
  */
-export const CALENDAR_SCRIPT = `// 디엠 ERP의 할 일을 구글 캘린더에 넣는 코드입니다. 고치지 말고 그대로 쓰세요.
+export const CALENDAR_SCRIPT = `// 디엠 ERP와 구글 캘린더를 잇는 코드입니다(2판). 고치지 말고 그대로 쓰세요.
 var NAME = '${CALENDAR_NAME}';
+var VERSION = 2;
+var MAX = 1500; // 한 번에 가져오는 일정 수
 var LIMIT = 20; // 한 번에 바꾸는 일정 수. 남으면 ERP가 이어서 다시 보냅니다.
 
 function doPost(e) {
@@ -48,7 +51,8 @@ function erpCalendar() {
 function sync(body) {
   if (Session.getScriptTimeZone() !== 'Asia/Seoul') return { ok: false, error: 'zone' };
   var calendar = erpCalendar();
-  if (body.check) return { ok: true };
+  if (body.check) return { ok: true, version: VERSION };
+  if (body.read) return read(body, calendar);
   var wanted = {};
   body.events.forEach(function (x) { wanted[x.key] = x; });
   var result = { ok: true, added: 0, removed: 0, left: 0 };
@@ -65,6 +69,32 @@ function sync(body) {
     result.added += 1;
   });
   return result;
+}
+
+function two(n) { return (n < 10 ? '0' : '') + n; }
+function dayText(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+
+// 직접 넣은 일정의 제목과 날짜를 ERP에 알려 줍니다. 아무것도 고치지 않습니다.
+function read(body, erp) {
+  var list = [];
+  var skip = body.skip || [];
+  var sources = [erp];
+  if (body.mine) sources.push(CalendarApp.getDefaultCalendar());
+  sources.forEach(function (calendar, n) {
+    calendar.getEvents(at(body.from), at(body.to)).forEach(function (event) {
+      if (list.length >= MAX) return;
+      var title = event.getTitle();
+      if (skip.some(function (word) { return title.indexOf(word) >= 0; })) return;
+      if (n === 0 && event.getTag('erp')) return; // ERP가 보낸 일정은 되돌려 보내지 않습니다.
+      if (String(event.getMyStatus()) === 'NO') return; // 거절한 초대
+      var all = event.isAllDayEvent();
+      var start = all ? event.getAllDayStartDate() : event.getStartTime();
+      var end = all ? event.getAllDayEndDate() : event.getEndTime();
+      var last = new Date(Math.max(start.getTime(), end.getTime() - 1));
+      list.push({ id: event.getId(), title: title, day: dayText(start), last: dayText(last), time: all ? null : two(start.getHours()) + ':' + two(start.getMinutes()), mine: n === 1 });
+    });
+  });
+  return { ok: true, events: list };
 }
 
 function add(calendar, x) {

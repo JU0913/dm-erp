@@ -18,16 +18,19 @@ import { trainingCode } from '@/lib/training';
 import { confirmMonth, RISK_GUIDE, RISKS, itemHref, urgency, whenText, type Item, type Notice, type Task } from '@/lib/tasks';
 import { isDate } from '@/lib/company';
 import { buildCalendar, calendarDays, isEvent, isMonth } from '@/lib/calendar';
+import { readGoogle } from '@/lib/calendar-sync';
+import { googleDayUrl, type GoogleEvent } from '@/lib/google-events';
 import { readHolidays } from '@/lib/leave-data';
 import { deptOf, FILTERS, isFilter, pickItems, type FilterKey } from '@/lib/office';
 import { menuGroups } from '@/config/menu';
 import { Calendar } from './calendar';
 import { closeTask, deleteTask, reopenTask, saveTask } from './actions';
+import { hideGoogle } from './calendar/actions';
 
 export const metadata: Metadata = { title: '할 일·일정 | 디엠 ERP' };
 const PATH = '/tasks';
 const STATUS = { open: '할 일', done: '완료', skipped: '필요 없음' };
-type Params = Promise<{ id?: string; new?: string; edit?: string; m?: string; day?: string; f?: string; dept?: string }>;
+type Params = Promise<{ id?: string; new?: string; edit?: string; m?: string; day?: string; f?: string; dept?: string; g?: string }>;
 
 async function getLinks() {
   const { data } = await (await createClient()).from('document_templates').select('key, name').eq('is_active', true).is('deleted_at', null).order('sort');
@@ -144,6 +147,22 @@ function EventDetail({ item }: { item: Item }) {
   );
 }
 
+/** 구글에서 온 일정은 보여주기만 한다. 고치는 것은 구글에서 한다. */
+function GoogleDetail({ event }: { event: GoogleEvent }) {
+  return (
+    <div className="space-y-5">
+      <h2 className="text-lg font-bold">{event.title}</h2>
+      <dl className="divide-y divide-stone-100 text-sm">
+        {[['언제', `${formatDay(event.day)}${event.last > event.day ? ` ~ ${formatDay(event.last)}` : ''}${event.time ? ` ${event.time}` : ''}`], ['가져온 곳', event.mine ? '구글 내 캘린더' : '구글 디엠 ERP 일정']].map(([name, value]) => <div key={name} className="grid grid-cols-[6rem_1fr] gap-3 py-2.5"><dt className="text-stone-600">{name}</dt><dd>{value}</dd></div>)}
+      </dl>
+      <div className="flex flex-wrap items-start gap-2">
+        <a href={googleDayUrl(event.day)} target="_blank" rel="noreferrer" className={secondaryButton}>구글 캘린더에서 고치기</a>
+        <ConfirmButton action={hideGoogle} id={event.title} label="ERP에서 숨기기" tone="secondary" question={`제목에 '${event.title}'이(가) 들어간 일정을 ERP 달력에서 숨길까요? 구글 캘린더에는 그대로 있습니다.`} />
+      </div>
+    </div>
+  );
+}
+
 function Detail({ item, today, late }: { item: Item; today: string; late: boolean }) {
   const { task, notice, routine } = item;
   const closed = task && task.status !== 'open';
@@ -253,11 +272,13 @@ async function Tasks({ searchParams }: { searchParams: Params }) {
   const board = await readBoard(supabase, today);
   const selected = Object.values(board).flat().find((i) => i.ref === params.id || (params.id && i.task?.source_key === params.id));
   const filter = isFilter(params.f) ? params.f : undefined;
-  const month = isMonth(params.m) ? params.m : (selected && !selected.task?.done_on ? selected.by : today).slice(0, 7);
+  const google = await readGoogle(supabase);
+  const event = params.g ? google.find((g) => g.id === params.g) : undefined;
+  const month = isMonth(params.m) ? params.m : (event ? event.day : selected && !selected.task?.done_on ? selected.by : today).slice(0, 7);
   const days = calendarDays(month);
-  const calendar = <Calendar month={month} today={today} selected={selected?.ref} days={buildCalendar(month, board, await readHolidays(supabase, days[0], days.at(-1)!))} />;
+  const calendar = <Calendar month={month} today={today} selected={selected?.ref ?? event?.id} days={buildCalendar(month, board, await readHolidays(supabase, days[0], days.at(-1)!), google)} />;
   const day = params.day && isDate(params.day) ? params.day : today;
-  const detail = params.new === 'event' ? <EventForm key={`event-${day}`} day={day} />
+  const detail = event ? <GoogleDetail key={event.id} event={event} /> : params.new === 'event' ? <EventForm key={`event-${day}`} day={day} />
     : params.new !== undefined ? <TaskForm key="new" today={today} />
     : selected && isEvent(selected) ? (params.edit !== undefined ? <EventForm key={`edit-${selected.ref}`} day={day} task={selected.task} /> : <EventDetail key={selected.ref} item={selected} />)
     : params.edit !== undefined && selected?.task?.status === 'open' ? <TaskForm key={`edit-${selected.ref}`} today={today} task={selected.task} /> : selected && <Detail key={selected.ref} item={selected} today={today} late={board.overdue.includes(selected)} />;
@@ -266,7 +287,7 @@ async function Tasks({ searchParams }: { searchParams: Params }) {
     <SplitView
       title="할 일·일정"
       description="달력에는 마감일과 일정이, 목록에는 급한 순서로 할 일이 나옵니다."
-      actions={<div className="flex flex-wrap gap-2"><Link href={`${PATH}/calendar`} className={secondaryButton}>구글 캘린더로 보내기</Link><Link href={`${PATH}?new=event`} className={secondaryButton}>일정 추가</Link><Link href={`${PATH}?new`} className={primaryButton}>할 일 추가</Link></div>}
+      actions={<div className="flex flex-wrap gap-2"><Link href={`${PATH}/calendar`} className={secondaryButton}>구글 캘린더 연동</Link><Link href={`${PATH}?new=event`} className={secondaryButton}>일정 추가</Link><Link href={`${PATH}?new`} className={primaryButton}>할 일 추가</Link></div>}
       top={filter ? undefined : calendar}
       backHref={PATH}
       detail={detail}

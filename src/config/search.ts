@@ -45,6 +45,7 @@ const EXTRA: (SearchHit & { roles?: readonly Role[] })[] = [
   { kind: '화면', label: '남은 연차', sub: '인사·노무관리 › 근태·연차·휴가', href: '/hr/leave/balance', words: '잔여 부여 이월 조정 월차 휴가 일수' },
   { kind: '화면', label: '공휴일·기준', sub: '인사·노무관리 › 근태·연차·휴가', href: '/hr/leave/settings', words: '휴일 임시공휴일 차감 조기퇴근 0.25', roles: ['admin'] },
   { kind: '화면', label: '할 일 추가', sub: '할 일·일정', href: '/tasks?new', words: '업무 등록', roles: ['admin'] },
+  { kind: '화면', label: '구글 캘린더 연동', sub: '할 일·일정', href: '/tasks/calendar', words: '구글캘린더 가져오기 보내기 휴대폰 동기화', roles: ['admin'] },
   { kind: '화면', label: '일정 추가', sub: '할 일·일정', href: '/tasks?new=event', words: '달력 약속 회의 방문', roles: ['admin'] },
   { kind: '화면', label: '교육 기록하기', sub: '자동차정비사업 › 교육(담당자·직원)', href: '/training/sessions?new', words: '교육 등록 예정 안전보건교육 법정의무교육', roles: ['admin'] },
   { kind: '화면', label: '직원 추가', sub: '인사·노무관리 › 직원명부·인사정보', href: '/hr/employees?mode=new', words: '사원 입사 등록', roles: ['admin'] },

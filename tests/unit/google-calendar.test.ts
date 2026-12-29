@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEvents, cleanTitle, scriptUrl, sendUntil, type CalendarEvent } from '@/lib/google-calendar';
+import { readGoogleEvents, skipWords } from '@/lib/google-events';
 import { buildBoard, type Item, type Notice, type Routine, type Task } from '@/lib/tasks';
 import { fakeGoogle } from '../fake-google';
 
@@ -81,10 +82,37 @@ describe('구글에 붙여 넣는 코드', () => {
     expect([b.start.getDate(), b.end.getDate(), b.allDay]).toEqual([6, 9, true]);
     expect([c.color, c.reminders]).toEqual(['11', [9540, 900]]);
   });
+  it('직접 넣은 일정만 읽어 주고, 읽는 동안 아무것도 바꾸지 않는다', () => {
+    const google = fakeGoogle();
+    send(google, events([task('ERP가 보낸 일', '2027-01-05')]));
+    const make = (title: string, start: Date, end: Date, allDay: boolean, tags = {}) => ({ title, start, end, allDay, tags, note: '비밀 메모', reminders: [] });
+    google.events().push(make('직접 넣은 회사 일', new Date(2027, 0, 6), new Date(2027, 0, 7), true));
+    google.mine.push(
+      make('방문', new Date(2027, 0, 8, 9, 5), new Date(2027, 0, 8, 10), false), make('연휴 여행', new Date(2027, 0, 9), new Date(2027, 0, 12), true),
+      make('[아이들] 저녁', new Date(2027, 0, 8, 20), new Date(2027, 0, 8, 21), false), make('안 가는 모임', new Date(2027, 0, 8), new Date(2027, 0, 9), true, { status: 'NO' }), make('작년 일', new Date(2026, 0, 8), new Date(2026, 0, 9), true));
+    const before = JSON.stringify([google.events(), google.mine]);
+    const ask = (mine: boolean) => JSON.parse(google.post(JSON.stringify({ read: true, from: '2026-06-01', to: '2027-12-25', mine, skip: ['아이들'] })));
+    expect(ask(true).events.map((e: { title: string; day: string; last: string; time: string | null; mine: boolean }) => [e.title, e.day, e.last, e.time, e.mine])).toEqual([
+      ['직접 넣은 회사 일', '2027-01-06', '2027-01-06', null, false], ['방문', '2027-01-08', '2027-01-08', '09:05', true], ['연휴 여행', '2027-01-09', '2027-01-11', null, true]]);
+    expect(ask(false).events).toHaveLength(1);
+    expect(JSON.stringify(ask(true))).not.toContain('비밀');
+    expect(JSON.stringify([google.events(), google.mine])).toBe(before);
+    expect(JSON.parse(google.post('{"check":true}'))).toEqual({ ok: true, version: 2 });
+  });
   it('시간대가 다르거나 중간에 실패하면 반쯤 만든 일정을 남기지 않고 알린다', () => {
     expect(JSON.parse(fakeGoogle({ zone: 'America/New_York' }).post('{"check":true}'))).toEqual({ ok: false, error: 'zone' });
     const google = fakeGoogle({ failAdd: true });
     expect(JSON.parse(google.post(JSON.stringify({ today: TODAY, until: sendUntil(TODAY), events: events([task('일', TODAY)]) }))).ok).toBe(false);
     expect(google.events()).toEqual([]);
+  });
+});
+
+describe('구글에서 온 일정', () => {
+  const at = { id: 'a@google.com', title: '방문', day: '2027-01-05', last: '2027-01-05', time: '09:00', mine: true };
+  it('모양이 틀린 것과 숨긴 말은 버리고, 주민등록번호는 가린다', () => {
+    expect(readGoogleEvents([at, at, null, 'x', { ...at, day: '2027-13-01' }, { ...at, id: 'b', last: '2027-01-01' }, { ...at, id: 'c', title: '아이들 책' }, { ...at, id: 'd', title: '900101-1234567 서류', time: '25:00' }], ['아이들'])).toEqual([
+      { ...at, id: 'a@google.com|2027-01-05|09:00' }, { ...at, id: 'd|2027-01-05', title: '(번호) 서류', time: null }]);
+    expect(readGoogleEvents({ x: 1 })).toEqual([]);
+    expect(skipWords(' 아이들, 병원,,\n가족 , 병원')).toEqual(['아이들', '병원', '가족']);
   });
 });

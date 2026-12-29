@@ -9,7 +9,8 @@ import { Loading } from '@/components/ui/split-view';
 import { fitPage, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { REGISTERS, type Register } from '@/config/registers';
 import { requireUser } from '@/lib/auth';
-import { buildCalendar, calendarDays, isMonth } from '@/lib/calendar';
+import { buildCalendar, calendarDays, entriesOf, isMonth } from '@/lib/calendar';
+import { readGoogle } from '@/lib/calendar-sync';
 import { isDate } from '@/lib/company';
 import { addDays, addMonths, formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
@@ -40,15 +41,18 @@ async function AdminHome({ name, params }: { name: string; params: Awaited<Param
   const month = isMonth(params.m) ? params.m : day.slice(0, 7);
   const days = calendarDays(month);
   const holidays = await readHolidays(supabase, days[0], days.at(-1)!);
+  const google = await readGoogle(supabase);
   // 달력 아래에 놓을 앞으로 한 달의 휴일, 일정, 마감. 오늘 것은 '오늘의 주요 업무'에 있다.
   const until = addDays(today, 31);
   const [ahead, off] = [[today.slice(0, 7), addMonths(`${today.slice(0, 7)}-01`, 1).slice(0, 7)], await readHolidays(supabase, today, until)];
-  const upcoming = ahead.flatMap((m) => buildCalendar(m, board, off)).filter((d) => d.inMonth && d.day > today && d.day <= until).flatMap((d) => {
+  const upcoming = ahead.flatMap((m) => buildCalendar(m, board, off, google)).filter((d) => d.inMonth && d.day > today && d.day <= until).flatMap((d) => {
     const right = `${Number(d.day.slice(5, 7))}.${Number(d.day.slice(8))}`;
-    return [...(d.holiday ? [{ key: `${d.day}-off`, href: `/?day=${d.day}`, title: `${d.holiday} (쉬는 날)`, right }] : []), ...d.items.map((i) => ({ key: `${d.day}-${i.ref}`, href: itemHref(i), title: i.title, right }))];
+    return [...(d.holiday ? [{ key: `${d.day}-off`, href: `/?day=${d.day}`, title: `${d.holiday} (쉬는 날)`, right }] : []), ...entriesOf(d).map((e) => ({ key: `${d.day}-${e.key}`, href: e.href, title: e.title, right }))];
   }).slice(0, LINES);
   const count = (f: Parameters<typeof pickItems>[1]) => pickItems(board, f, today).length;
   const main = [...board.overdue, ...board.now].sort(byDday);
+  // 시작일이 안 된 일은 숫자에 세지 않고, 자리가 남을 때만 아래에 이어서 보여준다.
+  const next = main.length < TOP - 1 ? [...board.soon, ...board.later].slice(0, Math.min(8, TOP - 1 - main.length)) : [];
   const legal = [...board.overdue, ...board.now, ...board.soon, ...board.later].filter((i) => isLegal(i, LEGAL)).sort((a, b) => a.by.localeCompare(b.by)).slice(0, LINES);
   const papers = records.filter((r) => r.paper === '받을 예정').sort(byUrgency);
   const tbm = records.find((r) => r.menu === 'tbm' && r.due_on === today && !isClosed(r));
@@ -66,7 +70,7 @@ async function AdminHome({ name, params }: { name: string; params: Awaited<Param
             { label: '이번 달 완료율', value: rate.percent ?? '-', unit: rate.percent === null ? '' : '%', note: `${rate.done} / ${rate.total}건`, percent: rate.percent ?? 0, href: '/tasks?f=done' },
           ]} />
           <Panel className="fit:flex-1" title="오늘의 주요 업무" note={`${main.length}건 · 기한 순서`} more={{ href: '/tasks?f=open', label: '전체 업무 보기' }}>
-            <TaskTable items={main.slice(0, TOP)} today={today} empty="지금 할 일이 없습니다." dept />
+            <TaskTable items={main.slice(0, TOP)} next={next} today={today} empty="지금 할 일이 없습니다." dept />
           </Panel>
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 fit:min-h-0 fit:grid-cols-1 fit:grid-rows-3 fit:gap-3">
@@ -81,7 +85,7 @@ async function AdminHome({ name, params }: { name: string; params: Awaited<Param
           </Panel>
         </div>
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 fit:flex fit:min-h-0 fit:flex-col fit:items-stretch fit:gap-3">
-          <MonthCard className="fit:flex-1 tall:flex-none" month={month} day={day} today={today} days={buildCalendar(month, board, holidays)} />
+          <MonthCard className="fit:flex-1 tall:flex-none" month={month} day={day} today={today} days={buildCalendar(month, board, holidays, google)} />
           <Panel title="다가오는 일정" note="한 달 안" className="fit:hidden tall:flex tall:flex-1" more={{ href: '/tasks', label: '전체 보기' }}>
             <Lines base={5} empty="한 달 안에 잡힌 일정이 없습니다." items={upcoming} />
           </Panel>

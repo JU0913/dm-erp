@@ -5,10 +5,14 @@ type FakeEvent = { title: string; start: Date; end: Date; allDay: boolean; tags:
 export function fakeGoogle({ zone = 'Asia/Seoul', failAdd = false } = {}) {
   const calendars = new Map<string, { name: string; events: FakeEvent[] }>();
   const store: Record<string, string> = {};
+  /** 사용자의 기본 캘린더. 코드가 읽기만 해야 한다. */
+  const mine: FakeEvent[] = [];
   const wrap = (list: FakeEvent[], e: FakeEvent) => ({
     getTag: (k: string) => e.tags[k] ?? null, setTag: (k: string, v: string) => { e.tags[k] = v; }, setDescription: (v: string) => { e.note = v; },
     setColor: (v: string) => { e.color = v; }, removeAllReminders: () => { e.reminders = []; },
     addPopupReminder: (m: number) => { if (failAdd || m < 5 || m > 40320) throw new Error('reminder'); e.reminders.push(m); },
+    getTitle: () => e.title, getId: () => `${e.title}@google.com`, getMyStatus: () => e.tags.status ?? 'OWNER', isAllDayEvent: () => e.allDay,
+    getAllDayStartDate: () => e.start, getAllDayEndDate: () => e.end, getStartTime: () => e.start, getEndTime: () => e.end,
     deleteEvent: () => { list.splice(list.indexOf(e), 1); },
   });
   const open = (id: string) => {
@@ -24,6 +28,7 @@ export function fakeGoogle({ zone = 'Asia/Seoul', failAdd = false } = {}) {
   };
   const CalendarApp = {
     EventColor: { RED: '11' }, getCalendarById: open,
+    getDefaultCalendar: () => ({ getEvents: (from: Date, to: Date) => mine.filter((e) => e.start < to && e.end > from).map((e) => wrap(mine, e)) }),
     createCalendar: (name: string) => { const id = `c${calendars.size + 1}`; calendars.set(id, { name, events: [] }); return open(id); },
   };
   const out = (text: string) => ({ text, setMimeType() { return this; } });
@@ -32,5 +37,5 @@ export function fakeGoogle({ zone = 'Asia/Seoul', failAdd = false } = {}) {
     { getScriptProperties: () => ({ getProperty: (k: string) => store[k] ?? null, setProperty: (k: string, v: string) => { store[k] = v; } }) },
     { MimeType: { JSON: 'json' }, createTextOutput: out }, { getScriptTimeZone: () => zone },
   ) as (e: object) => { text: string };
-  return { calendars, post: (body: string) => doPost({ postData: { contents: body } }).text, events: () => [...calendars.values()].at(-1)?.events ?? [] };
+  return { calendars, mine, post: (body: string) => doPost({ postData: { contents: body } }).text, events: () => [...calendars.values()].at(-1)?.events ?? [] };
 }
