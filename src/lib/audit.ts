@@ -37,7 +37,7 @@ export const TABLE_LABEL: Record<string, string> = {
   msk_surveys: '근골격계 조사',
   msk_answers: '근골격계 증상조사',
   msk_files: '근골격계 조사 파일',
-  drive_links: '드라이브 바로가기',
+  drive_links: '파일 바로가기',
   calendar_links: '구글 캘린더 연결',
   parking_forms: '주차증 신청서 빈 양식',
   parking_requests: '주차증 신청서',

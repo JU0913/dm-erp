@@ -146,6 +146,6 @@ it('조사 두 달 전부터 증상조사표를 나눠 주게 알린다', () => 
 });
 it('드라이브 주소만 받는다', () => {
   const { links, bad } = readLines('직원명부 | 가상명부 | https://drive.google.com/file/d/a/view\n\n급여 | x | https://evil.example\n없는곳 | x | https://drive.google.com/x\n급여 | y | javascript:alert(1)');
-  expect(links).toEqual([{ spot: 'roster', name: '가상명부', url: 'https://drive.google.com/file/d/a/view' }]);
+  expect(links).toEqual([{ spot: 'roster', name: '가상명부', url: 'https://drive.google.com/file/d/a/view', path: null }]);
   expect(bad).toEqual([3, 4, 5]);
 });

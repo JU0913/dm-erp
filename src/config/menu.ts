@@ -41,7 +41,7 @@ export const menuGroups: MenuGroup[] = [
     ready('leave', '근태·연차·휴가', '/hr/leave'),
     ready('hr-pay', '급여·수당·퇴직금', '/hr/pay', ADMIN),
     reg('insurance'),
-    ready('hr-links', '개인정보 서류(드라이브)', '/hr/links', ADMIN),
+    ready('hr-links', '개인정보 서류', '/hr/links', ADMIN),
     { ...ready('hr-training', '법정의무교육 현황', '/training', ADMIN), alias: true },
   ] },
   { id: 'finance', label: '재무·회계관리', nodes: [

@@ -195,11 +195,22 @@ test('드라이브 주소를 붙여 넣으면 인사 화면에서 바로 열 수
   await page.screenshot({ path: 'test-results/screens/l1.png' });
   await page.goto('/hr/links');
   await page.screenshot({ path: 'test-results/screens/l2.png' });
+  // C드라이브 위치를 넣으면 같은 이름의 연결이 바뀌고, 단추가 드라이브 대신 파일을 연다. 시험 서버는 회사 PC가 아니라 위치만 알려 준다.
+  await page.getByLabel(/한 줄에 하나씩/).fill(`근로계약 | 가상계약서${RUN} | "C:\\가상 폴더\\계약서${RUN}.xlsx"`);
+  await page.getByRole('button', { name: '모두 연결' }).click();
+  await expect(page.getByText('1개가 이제 C드라이브에서 열립니다.')).toBeVisible();
+  await page.goto('/hr/papers');
+  await expect(page.getByRole('main').getByRole('link', { name: `가상계약서${RUN}` })).toHaveCount(0);
+  await page.getByRole('main').getByRole('button', { name: `가상계약서${RUN}` }).click();
+  await expect(page.getByText('회사 PC에서 켠 ERP에서만 열립니다.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/screens/l3.png' });
+  await page.goto('/hr/links');
+  await page.screenshot({ path: 'test-results/screens/l4.png' });
   for (const name of [`가상계약서${RUN}`, `가상명부${RUN}`]) {
     await page.goto('/hr/links');
     await page.getByRole('listitem').filter({ hasText: name }).getByRole('link', { name: '고치기' }).click();
     page.once('dialog', (d) => void d.accept());
     await page.getByRole('button', { name: '연결 지우기' }).click();
-    await expect(page.getByRole('main').getByRole('link', { name }).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: name })).toHaveCount(0);
   }
 });

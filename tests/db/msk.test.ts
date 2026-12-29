@@ -35,3 +35,11 @@ it('드라이브가 아닌 주소는 저장되지 않는다', async () => {
   for (const url of ['https://evil.example/drive.google.com/x', 'javascript:alert(1)', 'https://drive.google.com.evil.example/x']) await rejects(`insert into public.drive_links (spot, name, url) values ('other', 'x', $1)`, [url], /url_check/);
   expect(await count(`insert into public.drive_links (spot, name, url) values ('other', 'x', 'https://drive.google.com/file/d/zz-test/view')`)).toBe(1);
 });
+it('C드라이브 위치만 있어도 되지만, 둘 다 없거나 이상한 위치는 막는다', async () => {
+  await actAs(users.admin);
+  const add = `insert into public.drive_links (spot, name, path) values ('other', 'x', $1)`;
+  for (const path of ['\\\\server\\a.xlsx', 'C:\\a\\..\\b.xlsx', 'C:\\a"b.xlsx', '/etc/passwd']) await rejects(add, [path], /path_check/);
+  await rejects(add, [null], /drive_links_place/);
+  await db.query(add, ['C:\\가상 폴더\\1.가상(시험), 표.xlsx']);
+  await rejects(add, ['C:\\가상 폴더\\1.가상(시험), 표.XLSX'], /drive_links_path_key/);
+});
