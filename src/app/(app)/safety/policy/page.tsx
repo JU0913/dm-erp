@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { NoAccess } from '@/components/no-access';
 import { Loading } from '@/components/ui/split-view';
-import { POLICY_DRAFT } from '@/config/safety';
+import { POLICY_SIGNED, POLICY_SIGNED_ON } from '@/config/safety';
 import { aiReady } from '@/lib/ai';
 import { requireUser } from '@/lib/auth';
 import { corpName } from '@/lib/doc-engine/render';
@@ -20,6 +20,6 @@ async function Policy() {
   const [docs, companies] = await Promise.all([readOfficeDocs(supabase, 'policy'), supabase.from('company_profiles').select('legal_name, ceo_name, effective_from').is('deleted_at', null)]);
   const company = pickEffective(companies.data ?? [], today);
   const versions = docs.flatMap((d) => { const policy = readPolicy(d.body); return policy ? [{ id: d.id, on: d.effective_on, policy }] : []; });
-  return <PolicyEditor key={versions[0]?.id ?? 'draft'} versions={versions} draft={POLICY_DRAFT} company={corpName(company?.legal_name ?? '')} ceo={company?.ceo_name ?? ''} today={today} ai={aiReady()} />;
+  return <PolicyEditor key={versions[0]?.id ?? 'draft'} versions={versions} signed={{ on: POLICY_SIGNED_ON, policy: POLICY_SIGNED }} company={corpName(company?.legal_name ?? '')} ceo={company?.ceo_name ?? ''} today={today} ai={aiReady()} />;
 }
 export default function PolicyPage() { return <Loading><Policy /></Loading>; }

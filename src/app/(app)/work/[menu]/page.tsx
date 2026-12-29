@@ -10,6 +10,7 @@ import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Badge, Loading, SplitView } from '@/components/ui/split-view';
 import { card, input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { Rules } from '@/components/ui/rules';
+import { SiteLinks } from '@/components/ui/sites';
 import { checkDef, checksOf, type CheckKey } from '@/config/checks';
 import { WorkView } from '@/components/work/views';
 import { registerScreen } from '@/config/menu';
@@ -29,6 +30,7 @@ import {
 import { candidates, isCheckup, readRoster, rosterSummary } from '@/lib/checkup';
 import { newCheckHref } from '@/lib/checks';
 import { readPeople } from '@/lib/training-data';
+import { sharedIn } from '@/lib/tbm';
 import { canSeeWork, readFileNames, readWork, readWorkFiles } from '@/lib/work-data';
 import { toggleGrant } from '../../settings/users/actions';
 import { CheckForm } from '../check-form';
@@ -52,7 +54,7 @@ async function WorkForm({ menu, register, record, source, due, equipment, people
   const field = register.fields.filter((f) => f.required);
   const more = register.fields.filter((f) => !f.required);
   // 이어 만드는 개선조치는 원래 기록의 위험요인과 설비를 그대로 받는다.
-  const values = record?.data ?? (source ? { hazard: source.data.hazard ?? null } : {});
+  const values = record?.data ?? (source ? { hazard: source.data[findRegister(source.menu)?.hazard ?? 'hazard'] ?? null } : {});
   const statuses = statusesOf(register);
   return (
     <>
@@ -216,8 +218,13 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
           <h3 className={sectionTitle}>개선조치</h3>
           {actions.length > 0 && <ul className="mb-2 divide-y divide-stone-100 text-sm">{actions.map((a) => <li key={a.id} className="flex items-center justify-between gap-3 py-2">{linked(a)}<Badge>{workState(a, today)}</Badge></li>)}</ul>}
           <Link href={`${registerPath('risk-actions')}?new&from=${record.id}`} className={secondaryButton}>개선조치 만들기</Link>
+          {record.menu === 'tbm' && record.data.found && <Link href={`${registerPath('risk-assessments')}?new&from=${record.id}`} className={`ml-2 ${secondaryButton}`}>위험성평가에 올리기</Link>}
         </section>
       )}
+      {record.menu === 'risk-assessments' && (() => { const shared = sharedIn(record, all); return (
+        <section><h3 className={sectionTitle}>TBM에서 나눈 날 {shared.length}번</h3>
+          {shared.length ? <ul className="divide-y divide-stone-100 text-sm">{shared.slice(0, 5).map((t) => <li key={t.id} className="flex items-center justify-between gap-3 py-2">{linked(t)}<span className="tabular-nums text-stone-600">{dayOf(t)}</span></li>)}</ul> : <p className="text-sm text-stone-600">이 위험과 맞는 주제로 TBM을 마치면 여기에 쌓입니다.</p>}</section>
+      ); })()}
       {record.menu === 'equipment' && (
         <section>
           <h3 className={sectionTitle}>점검·수리 이력 {history.length}건</h3>
@@ -338,10 +345,11 @@ async function Work({ params, searchParams }: Props) {
           </ul>}
           {menu === 'msds' && <MsdsUpload products={records.filter((r) => !isClosed(r)).map((r) => ({ id: r.id, title: r.title, has: withFile.has(r.id) }))} />}
           {checks.length > 1 && <p className="flex flex-wrap gap-1.5">{checks.map((c) => <Link key={c} href={newCheckHref(c)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-stone-300 bg-white px-3 text-sm hover:bg-orange-50"><Plus aria-hidden className="size-3.5" />{checkDef(c).label}</Link>)}</p>}
+          <SiteLinks id={menu} />
           <Rules rules={register.rules} />
           {register.hint && (
             <p className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm text-stone-800">{register.hint.text}
-              {register.hint.links?.map((l) => <Link key={l.href} href={l.href} className="ml-2 inline-flex items-center gap-1 font-medium text-orange-700 underline">{l.label}<ExternalLink aria-hidden className="size-3" /></Link>)}</p>
+              {register.hint.links?.map((l) => <Link key={l.href} href={l.href} target={l.href.startsWith('http') ? '_blank' : undefined} className="ml-2 inline-flex items-center gap-1 font-medium text-orange-700 underline">{l.label}<ExternalLink aria-hidden className="size-3" /></Link>)}</p>
           )}
           {view ? <div className="@container"><WorkView menu={menu} view={view} records={records} all={all} today={today} selected={selected?.id} href={(extra) => `${registerPath(menu)}?${new URLSearchParams({ ...Object.fromEntries(stay), ...extra })}`}
             files={attached} people={people} holidays={holidays} units={units} month={isMonth(query.m) ? query.m : today.slice(0, 7)} week={isDay(query.w) ? query.w : today} /></div> : (

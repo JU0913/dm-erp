@@ -9,7 +9,9 @@ import { isDate } from '@/lib/company';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
-import { addOfficeDoc, type OfficeDocKey } from '@/lib/office-docs';
+import { readPlan, type GoalPlan } from '@/lib/goal-plan';
+import { planFromHwpx } from '@/lib/hwpx';
+import { addOfficeDoc, readOfficeDocs, type OfficeDocKey } from '@/lib/office-docs';
 import { readGoals, readOrg, readPolicy, type Policy } from '@/lib/safety';
 import { createClient } from '@/lib/supabase/server';
 
@@ -25,7 +27,7 @@ async function store(doc: { key: OfficeDocKey; year?: number; effective_on: stri
 export async function savePolicy(raw: unknown, effectiveOn: string): Promise<ActionState> {
   if (!(await admin())) return fail(NO_PERMISSION);
   const body = readPolicy(raw);
-  if (!body || body.items.some((i) => !i.title || !i.body)) return fail('방침의 제목과 내용을 모두 적어 주세요.');
+  if (!body || body.items.some((i) => !i.body)) return fail('방침의 내용을 모두 적어 주세요.');
   if (!isDate(effectiveOn)) return fail('정한 날을 확인해 주세요.');
   return store({ key: 'policy', effective_on: effectiveOn, body }, '경영방침을 저장했습니다. 이전 방침도 남아 있습니다.');
 }
@@ -44,16 +46,39 @@ export async function askPolicy(raw: unknown, request: string): Promise<PolicyDr
   try {
     const made = await rewritePolicy(policy, wish);
     const next = readPolicy(made);
-    return next && next.items.every((i) => i.title && i.body) ? { ok: true, policy: next, note: String(made.note ?? '').slice(0, 300) } : no('AI가 글을 만들지 못했습니다. 다시 눌러 주세요.');
+    return next && next.items.every((i) => i.body) ? { ok: true, policy: next, note: String(made.note ?? '').slice(0, 300) } : no('AI가 글을 만들지 못했습니다. 다시 눌러 주세요.');
   } catch (error) { return no(error instanceof AiError ? error.message : 'AI가 답하지 못했습니다. 다시 눌러 주세요.'); }
+}
+
+/** 목표와 세부추진계획은 한 해에 한 벌이다. 한쪽을 저장할 때 다른 쪽을 잃지 않는다. */
+const savedGoals = async (year: number) => ((await readOfficeDocs(await createClient(), 'goals', year))[0]?.body ?? {}) as object;
+const goodYear = (year: number) => Number.isInteger(year) && year >= 2026 && year <= 2100;
+export async function saveGoalPlan(raw: unknown, year: number): Promise<ActionState> {
+  if (!(await admin())) return fail(NO_PERMISSION);
+  if (!goodYear(year)) return fail('연도를 확인해 주세요.');
+  const plan = readPlan(raw);
+  if (!plan) return fail('추진계획을 하나 이상 적어 주세요.');
+  return store({ key: 'goals', year, effective_on: todayInSeoul(), body: { ...(await savedGoals(year)), plan } }, `${year}년 세부추진계획을 저장했습니다.`);
+}
+export type PlanFile = { ok: true; plan: GoalPlan } | { ok: false; message: string };
+/** 한글 파일의 표를 읽어 돌려준다. 저장은 사람이 보고 누른다. */
+export async function readPlanFile(form: FormData): Promise<PlanFile> {
+  const no = (message: string): PlanFile => ({ ok: false, message });
+  if (!(await admin())) return no(NO_PERMISSION);
+  const file = form.get('file');
+  if (!(file instanceof File) || !file.size) return no('파일을 골라 주세요.');
+  if (file.size > 5 * 1024 * 1024) return no('5MB보다 큰 파일은 읽지 않습니다.');
+  if (!/\.hwpx$/i.test(file.name)) return no('.hwpx 파일만 읽을 수 있습니다. 한글에서 다른 이름으로 저장을 눌러 HWPX로 바꿔 주세요.');
+  const plan = planFromHwpx(new Uint8Array(await file.arrayBuffer()));
+  return plan ? { ok: true, plan } : no('이 파일에서 세부추진계획 표를 찾지 못했습니다. 별지 3 양식인지 확인해 주세요.');
 }
 
 export async function saveGoals(raw: unknown, year: number): Promise<ActionState> {
   if (!(await admin())) return fail(NO_PERMISSION);
-  if (!Number.isInteger(year) || year < 2026 || year > 2100) return fail('연도를 확인해 주세요.');
+  if (!goodYear(year)) return fail('연도를 확인해 주세요.');
   const items = readGoals({ items: raw });
   if (!items.length) return fail('목표를 하나 이상 골라 주세요.');
-  return store({ key: 'goals', year, effective_on: todayInSeoul(), body: { items } }, `${year}년 목표 ${items.length}개를 저장했습니다.`);
+  return store({ key: 'goals', year, effective_on: todayInSeoul(), body: { ...(await savedGoals(year)), items } }, `${year}년 목표 ${items.length}개를 저장했습니다.`);
 }
 
 export async function saveOrg(_prev: ActionState, form: FormData): Promise<ActionState> {

@@ -6,14 +6,14 @@ export type SafetyKey = 'policy' | 'org' | 'training' | 'join' | 'risk' | 'patro
 const reg = (label: string, key: RegisterKey): SafetyLink => ({ label, href: `/work/${key}` });
 export const SAFETY_MAP: { title: string; items: { key: SafetyKey; label: string; links: SafetyLink[] }[] }[] = [
   { title: '운영 기반', items: [
-    { key: 'policy', label: '목표 및 경영방침', links: [{ label: '경영방침', href: '/safety/policy' }, { label: '목표', href: '/safety/goals' }, { label: '연간계획', href: '/safety/plan' }, reg('예산', 'safety-budget')] },
+    { key: 'policy', label: '목표 및 경영방침', links: [{ label: '경영방침', href: '/safety/policy' }, { label: '목표', href: '/safety/goals' }, { label: '추진계획', href: '/safety/goals/plan' }, { label: '연간계획', href: '/safety/plan' }, reg('예산', 'safety-budget')] },
     { key: 'org', label: '조직 및 담당자', links: [{ label: '조직도', href: '/safety/org' }, { label: '업무분장', href: '/safety/org#duties' }] },
-    { key: 'training', label: '안전보건교육', links: [{ label: '직원교육', href: '/training' }, reg('담당자 교육', 'risk-training'), { label: '교육일정표', href: '/training/plan' }] },
+    { key: 'training', label: '안전보건교육', links: [{ label: '직원교육', href: '/training' }, reg('평가담당자 교육', 'risk-training'), { label: '교육일정표', href: '/training/plan' }] },
     { key: 'join', label: '참여 및 소통', links: [reg('의견·회의', 'opinions'), { label: '게시 서류', href: '/postings' }] },
   ] },
   { title: '현장 실행', items: [
     { key: 'risk', label: '위험성평가', links: [{ label: '전체 단계', href: '/safety/risk' }, reg('위험요인', 'risk-assessments'), reg('개선대책', 'risk-actions')] },
-    { key: 'patrol', label: '안전점검·TBM', links: [reg('TBM', 'tbm'), reg('순회점검', 'patrol'), reg('설비별 점검', 'equipment-checks'), reg('보호구', 'protective')] },
+    { key: 'patrol', label: '안전점검·TBM', links: [reg('TBM', 'tbm'), reg('TBM 주제', 'tbm-topics'), reg('순회점검', 'patrol'), reg('설비별 점검', 'equipment-checks'), reg('보호구', 'protective')] },
     { key: 'equipment', label: '설비 및 작업안전', links: [reg('설비대장', 'equipment'), reg('법정검사', 'inspections'), reg('작업 안전수칙', 'work-safety')] },
     { key: 'health', label: '건강·보건관리', links: [reg('건강진단', 'health-checks'), reg('작업환경측정', 'work-environment'), reg('근골격 조사', 'musculoskeletal'), reg('MSDS', 'msds')] },
   ] },
@@ -43,17 +43,51 @@ export const GOAL_METRICS: GoalMetric[] = [
 ];
 export const metricOf = (key: string) => GOAL_METRICS.find((m) => m.key === key);
 
-/** 저장한 방침이 없을 때 보여주는 초안. 우리 회사 작업에 맞춰 쓴 예시이고, 사용자가 정해야 방침이 된다. */
-export const POLICY_DRAFT = {
-  lead: '우리는 직원의 생명과 건강을 어떤 일정과 매출보다 앞에 두며, 다음 다섯 가지를 지킨다.',
+/** 대표이사가 서명한 우리 회사 방침([별지 2], 2026-12-28 사용자가 보냄). 대표자 이름은 법인정보에서 가져온다. */
+export const POLICY_SIGNED_ON = '2026-12-14';
+export const POLICY_SIGNED = {
+  lead: '㈜디엠공업사는 경영활동 전반에 전 사원의 안전과 보건을 기업의 최우선 가치로 인식하고, 법규 및 기준을 준수하는 안전보건관리체계를 구축하여 전 직원이 안전하고 쾌적한 환경에서 근무할 수 있도록 최선을 다한다.\n\n이를 위해 다음과 같은 안전보건 활동을 통해 지속적으로 안전보건환경을 개선한다.',
   items: [
-    { title: '법을 지키는 일터', body: '안전보건 법령과 회사 규정을 작업의 첫 번째 기준으로 삼는다.' },
-    { title: '위험을 먼저 찾는 일터', body: '판금, 도장, 정비 작업의 위험을 직원과 함께 찾고, 찾은 위험은 기한을 정해 고친다.' },
-    { title: '배우고 나누는 일터', body: '모든 직원이 필요한 교육을 받고, 작업 전에 그날의 위험을 서로 나눈다.' },
-    { title: '건강을 지키는 일터', body: '유기용제, 분진, 소음으로부터 직원의 건강을 지키고 검진과 측정을 빠뜨리지 않는다.' },
-    { title: '멈출 수 있는 일터', body: '위험하다고 느끼면 누구나 작업을 멈출 수 있고, 그 일로 불이익을 받지 않는다.' },
-  ],
+    '경영책임자는 ‘근로자의 생명 보호’와 ‘안전한 작업환경 조성’을 기업경영 활동의 최우선 목표로 삼는다.',
+    '경영책임자는 사업장에 안전보건관리체계를 구축하여 사업장의 위험요인 제거·통제를 위한 충분한 인적·물적 자원을 제공한다.',
+    '안전보건 목표를 설정하고, 이를 달성하기 위한 세부적인 실행계획을 수립하여 이행한다.',
+    '안전보건 관계 법령 및 관련 규정을 준수하는 내부규정을 수립하여 충실히 이행한다.',
+    '근로자의 참여를 통해 위험요인을 파악하고, 파악된 위험요인은 반드시 개선하고, 교육을 통해 공유한다.',
+    '모든 구성원이 자신의 직무와 관련된 위험요인을 알도록 하고, 위험요인 제거·대체 및 통제기법에 관해 교육·훈련을 실시한다.',
+    '모든 공급자와 계약자가 우리의 안전보건 방침과 안전 요구사항을 준수하도록 한다.',
+    '모든 구성원은 안전보건활동에 대한 책임과 의무를 성실히 준수토록 한다.',
+  ].map((body) => ({ title: '', body })),
 };
+
+/** 안전보건활동 목표/세부추진계획([별지 3], 2026-12-28 사용자가 보냄). plan은 1~4분기 계획 표시. 회사 사정을 적은 '실적·부진사유'는 넣지 않고 파일에서 읽는다. */
+export type PlanItem = { key: string; title: string; plan: string; metric: string; owner: string };
+const item = (key: string, title: string, plan: string, metric: string, owner: '전부서' | '안전'): PlanItem => ({ key, title, plan, metric, owner });
+export const PLAN_AIM = '산재사고 Zero 또는 근로손실일수 Zero';
+export const GOAL_PLAN: PlanItem[] = [
+  item('risk-regular', '최초·정기 위험성평가', '0010', '1회/년 이상', '전부서'),
+  item('risk-occasional', '수시 위험성평가', '0000', '발생 시(산업재해 등)', '전부서'),
+  item('risk-high', '고위험 개선', '1111', '개선이행', '전부서'),
+  item('opinions', '근로자 의견 청취(아차사고수집)', '0001', '1회/년간', '안전'),
+  item('edu-hire', '채용시안전보건교육', '1111', '8시간/년간', '전부서'),
+  item('edu-regular', '정기안전보건교육', '1111', '6시간/분기', '전부서'),
+  item('edu-supervisor', '관리감독자 정기교육', '0001', '16시간/년간', '안전'),
+  item('edu-special', '특별안전보건교육', '1111', '16시간/발생시', '안전'),
+  item('committee', '산업안전보건위원회', '0000', '1회/분기', '안전'),
+  item('standards', '작업표준 제·개정', '0000', '변경시', '안전'),
+  item('inspection', '안전검사', '0001', '2년 주기', '안전'),
+  item('fire', '소방시설 정기점검', '0000', '1회/월', '안전'),
+  item('joint-check', '합동안전점검', '0000', '1회/월', '안전'),
+  item('health-general', '일반 건강검진', '0100', '1회/년', '안전'),
+  item('health-special', '특수 건강검진', '0100', '1회/년', '안전'),
+  item('health-placement', '배치전 건강검진', '1111', '해당시', '안전'),
+  item('health-follow', '유소견자 사후관리', '1111', '해당시', '안전'),
+  item('drill', '비상조치훈련', '0001', '1회/분기', '전부서'),
+  item('permit', '작업허가서 발부', '1111', '단위 작업별', '전부서'),
+  item('tbm', 'TBM 실시', '1111', '단위 작업별', '전부서'),
+  item('budget', '안전보건 예산 집행', '0101', '수립 예산 이행', '전부서'),
+  item('corrective', '시정조치 이행', '1111', '수시', '전부서'),
+  item('review', '경영자 검토', '0001', '1회/년', '안전'),
+];
 
 export const DUTY_LEVELS = ['책임', '실행', '확인', '참여', '-'] as const;
 export type DutyLevel = (typeof DUTY_LEVELS)[number];

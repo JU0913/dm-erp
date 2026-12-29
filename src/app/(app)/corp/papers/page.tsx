@@ -4,9 +4,10 @@ import { NoAccess } from '@/components/no-access';
 import { MaskFileInput } from '@/components/ui/mask-file';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Loading } from '@/components/ui/split-view';
+import { SiteLinks } from '@/components/ui/sites';
 import { card, input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
-import { CORP_PAPER_COLUMNS, CORP_PAPERS, findCorpPaper, type CorpPaper } from '@/lib/corp-papers';
+import { CORP_PAPER_COLUMNS, CORP_PAPERS, type CorpPaper } from '@/lib/corp-papers';
 import { formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { createClient } from '@/lib/supabase/server';
@@ -19,7 +20,7 @@ type Params = Promise<{ kind?: string; id?: string }>;
 async function Papers({ searchParams }: { searchParams: Params }) {
   if ((await requireUser()).role !== 'admin') return <NoAccess />;
   const params = await searchParams;
-  const kind = findCorpPaper(params.kind) ?? CORP_PAPERS[0];
+  const kind = CORP_PAPERS.find((k) => k.key === params.kind) ?? CORP_PAPERS[0];
   const { data, error } = await (await createClient()).from('corp_papers').select(CORP_PAPER_COLUMNS).is('deleted_at', null).order('dated_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) throw new Error('법인서류를 읽지 못했습니다.');
   const papers = data as unknown as CorpPaper[];
@@ -31,6 +32,7 @@ async function Papers({ searchParams }: { searchParams: Params }) {
     <div>
       <h1 className="text-xl font-bold">정관·법인서류</h1>
       <p className="mt-1 text-sm text-stone-600">최신 서류가 바로 보입니다. 새로 바뀌면 다시 올리세요. 예전 서류도 남습니다.</p>
+      <div className="mt-3"><SiteLinks id="corp-papers" /></div>
       <nav aria-label="서류 종류" className="mb-6 mt-4 flex gap-1 overflow-x-auto border-b border-stone-200">
         {CORP_PAPERS.map((k) => (
           <Link key={k.key} href={`${PATH}?kind=${k.key}`} aria-current={k.key === kind.key ? 'page' : undefined}

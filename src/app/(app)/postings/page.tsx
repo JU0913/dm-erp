@@ -81,7 +81,7 @@ function ItemDetail({ row, today }: { row: PostingRow; today: string }) {
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{item.label}</h2><p className="text-sm text-stone-600">{item.type} · {item.who}이 보는 곳</p></div><span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${tone}`}>{name}</span></div>
-      <div className="space-y-2 rounded-xl bg-stone-50 px-4 py-3 text-sm"><p>{item.why}</p>{item.law && <p className="text-xs text-stone-500">{item.law} · {CHECKED_ON} 확인</p>}</div>
+      <div className="space-y-2 rounded-xl bg-stone-50 px-4 py-3 text-sm"><p>{item.why}</p>{item.law && <p className="text-xs text-stone-600">{item.lawHref ? <a href={item.lawHref} target="_blank" rel="noreferrer" className="text-orange-700 underline">{item.law}</a> : item.law} · {CHECKED_ON} 확인</p>}</div>
       <section className="space-y-3 text-sm"><h3 className={sectionTitle}>준비하는 방법</h3><p>{item.how}</p>
         <div className="flex flex-wrap gap-2">
           {item.print === 'wage' && <WagePrint year={wageYear(today)} />}

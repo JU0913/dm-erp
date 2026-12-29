@@ -25,6 +25,11 @@ test('꼭 붙일 서류를 보고, 최저임금을 인쇄하고 붙인 기록을
   await expect(page.getByRole('heading', { name: '지금 붙어 있는 것' })).toBeVisible();
   await expect(page.getByRole('region', { name: '기간·때에 맞춰 게시' }).getByRole('link', { name: /최저임금/ })).toContainText('게시함');
   await page.screenshot({ path: 'test-results/screens/postings-wage.png', fullPage: true });
+  await page.goto('/postings?item=labor-law');
+  await expect(page.getByRole('link', { name: '근로기준법 보기·인쇄' })).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('link', { name: '근로기준법 보기·인쇄' })).toHaveAttribute('href', 'https://www.law.go.kr/법령/근로기준법');
+  await page.goto('/work/insurance');
+  await expect(page.getByRole('navigation', { name: '사이트 바로가기' }).getByRole('link', { name: /정보연계센터/ })).toHaveAttribute('href', 'https://www.4insure.or.kr');
   await page.goto('/tasks');
   await expect(page.getByRole('link', { name: /최저임금 안내문 붙이기/ }).filter({ visible: true })).toHaveCount(0);
   await page.goto('/postings?item=wage');

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { MonthCard } from '@/components/office/month-card';
 import { QuickAdd } from '@/components/office/quick-add';
 import { TaskTable } from '@/components/office/task-table';
+import { TbmAuto } from '@/components/work/tbm-auto';
 import { Lines, Metrics, PageHead, Panel } from '@/components/ui/board';
 import { Loading } from '@/components/ui/split-view';
 import { fitPage, primaryButton, secondaryButton } from '@/components/ui/styles';
@@ -10,14 +11,14 @@ import { REGISTERS, type Register } from '@/config/registers';
 import { requireUser } from '@/lib/auth';
 import { buildCalendar, calendarDays, isMonth } from '@/lib/calendar';
 import { isDate } from '@/lib/company';
-import { formatDay } from '@/lib/dates';
+import { addDays, addMonths, formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { readHolidays } from '@/lib/leave-data';
 import { isLegal, monthRate, pickItems, recentDone, screenOf } from '@/lib/office';
 import { createClient } from '@/lib/supabase/server';
 import { readBoard } from '@/lib/task-data';
 import { byDday, dday, itemHref } from '@/lib/tasks';
-import { byUrgency, workHref } from '@/lib/work';
+import { byUrgency, isClosed, workHref } from '@/lib/work';
 import { readWork } from '@/lib/work-data';
 
 const TOP = 18; // 큰 화면에서 카드에 들어갈 수 있는 최대 줄 수
@@ -39,14 +40,23 @@ async function AdminHome({ name, params }: { name: string; params: Awaited<Param
   const month = isMonth(params.m) ? params.m : day.slice(0, 7);
   const days = calendarDays(month);
   const holidays = await readHolidays(supabase, days[0], days.at(-1)!);
+  // 달력 아래에 놓을 앞으로 한 달의 휴일, 일정, 마감. 오늘 것은 '오늘의 주요 업무'에 있다.
+  const until = addDays(today, 31);
+  const [ahead, off] = [[today.slice(0, 7), addMonths(`${today.slice(0, 7)}-01`, 1).slice(0, 7)], await readHolidays(supabase, today, until)];
+  const upcoming = ahead.flatMap((m) => buildCalendar(m, board, off)).filter((d) => d.inMonth && d.day > today && d.day <= until).flatMap((d) => {
+    const right = `${Number(d.day.slice(5, 7))}.${Number(d.day.slice(8))}`;
+    return [...(d.holiday ? [{ key: `${d.day}-off`, href: `/?day=${d.day}`, title: `${d.holiday} (쉬는 날)`, right }] : []), ...d.items.map((i) => ({ key: `${d.day}-${i.ref}`, href: itemHref(i), title: i.title, right }))];
+  }).slice(0, LINES);
   const count = (f: Parameters<typeof pickItems>[1]) => pickItems(board, f, today).length;
   const main = [...board.overdue, ...board.now].sort(byDday);
   const legal = [...board.overdue, ...board.now, ...board.soon, ...board.later].filter((i) => isLegal(i, LEGAL)).sort((a, b) => a.by.localeCompare(b.by)).slice(0, LINES);
   const papers = records.filter((r) => r.paper === '받을 예정').sort(byUrgency);
+  const tbm = records.find((r) => r.menu === 'tbm' && r.due_on === today && !isClosed(r));
   const rate = monthRate(board, records, today);
   return (
     <div className={fitPage}>
-      <PageHead title={`${name} 님, ${greeting()}`} sub={<>{formatDay(today)} · 오늘 할 일 <strong>{count('today')}건</strong>{board.overdue.length > 0 && <>, <Link href="/tasks?f=overdue" className="hover:underline">기한 초과 <strong className="text-red-700">{board.overdue.length}건</strong></Link>을 먼저 확인하세요</>}</>}
+      <TbmAuto />
+      <PageHead title={`${name} 님, ${greeting()}`} sub={<>{formatDay(today)} · 오늘 할 일 <strong>{count('today')}건</strong>{board.overdue.length > 0 && <> · <Link href="/tasks?f=overdue" className="hover:underline">기한 초과 <strong className="text-red-700">{board.overdue.length}건</strong></Link></>}{tbm && <> · 오늘 TBM <Link href="/work/tbm" className="font-semibold text-orange-700 hover:underline">{tbm.title}</Link></>}</>}
         actions={<><Link href="/tasks" className={secondaryButton}><CalendarDays aria-hidden className="size-4" />일정 보기</Link><Link href="/tasks?new" className={primaryButton}><Plus aria-hidden className="size-4" />업무 등록</Link></>} />
       <div className="grid grid-cols-1 gap-4 fit:min-h-0 fit:flex-1 fit:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_20rem] fit:grid-rows-[minmax(0,1fr)] fit:gap-3 2xl:fit:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_23rem]">
         <div className="min-w-0 space-y-4 fit:flex fit:min-h-0 fit:flex-col fit:space-y-0">
@@ -71,7 +81,10 @@ async function AdminHome({ name, params }: { name: string; params: Awaited<Param
           </Panel>
         </div>
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 fit:flex fit:min-h-0 fit:flex-col fit:items-stretch fit:gap-3">
-          <MonthCard className="fit:flex-1" month={month} day={day} today={today} days={buildCalendar(month, board, holidays)} />
+          <MonthCard className="fit:flex-1 tall:flex-none" month={month} day={day} today={today} days={buildCalendar(month, board, holidays)} />
+          <Panel title="다가오는 일정" note="한 달 안" className="fit:hidden tall:flex tall:flex-1" more={{ href: '/tasks', label: '전체 보기' }}>
+            <Lines base={5} empty="한 달 안에 잡힌 일정이 없습니다." items={upcoming} />
+          </Panel>
           <Panel title="빠른 업무등록" className="fit:shrink-0"><QuickAdd today={today} /></Panel>
           <Panel title="중요 이메일" note="메일 연결 전" className="fit:shrink-0" more={{ href: '/tasks?new', label: '할 일로 등록' }}>
             <div className="space-y-1 px-4 py-3 text-sm fit:hidden"><p>회사 메일을 아직 연결하지 않아 보여줄 메일이 없습니다.</p>

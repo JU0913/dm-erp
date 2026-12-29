@@ -18,8 +18,8 @@ export function MonthCard({ month, day, today, days, className }: { month: strin
         <Link href={move(1)} scroll={false} aria-label="다음 달" className={arrow}>›</Link>
       </div>
     }>
-      <div className="px-3 pb-3 pt-1 fit:flex fit:pb-2 fit:h-full fit:flex-col">
-        <div className="grid grid-cols-7 text-center text-xs fit:min-h-0 fit:flex-[3] fit:auto-rows-[minmax(1.25rem,1fr)] fit:grid-rows-[auto]" data-part="days">
+      <div className="px-3 pb-3 pt-1 fit:flex fit:pb-2 fit:h-full fit:flex-col tall:h-auto">
+        <div className="grid grid-cols-7 text-center text-xs fit:min-h-0 fit:flex-[3] fit:auto-rows-[minmax(1.25rem,1fr)] fit:grid-rows-[auto] tall:flex-none tall:auto-rows-[2rem]" data-part="days">
           {[...'일월화수목금토'].map((w, i) => <span key={w} className={`py-1 fit:py-0.5 ${i === 0 ? 'text-red-700' : i === 6 ? 'text-sky-800' : 'text-stone-500'}`}>{w}</span>)}
           {days.map((d, i) => (
             <Link key={d.day} href={`/?m=${month}&day=${d.day}`} scroll={false} aria-current={d.day === day ? 'date' : undefined}
@@ -30,11 +30,11 @@ export function MonthCard({ month, day, today, days, className }: { month: strin
             </Link>
           ))}
         </div>
-        <div className="mt-2 rounded-xl bg-stone-50 px-3 py-2 fit:mt-1 fit:flex fit:min-h-[3.25rem] fit:flex-1 fit:flex-col fit:py-0.5">
+        <div className="mt-2 rounded-xl bg-stone-50 px-3 py-2 fit:mt-1 fit:flex fit:min-h-[3.25rem] fit:flex-1 fit:flex-col fit:py-0.5 tall:flex-none">
           <div className="flex shrink-0 items-center justify-between gap-2 text-sm"><p className="font-semibold">{formatDay(day)}{holiday && <span className="ml-1.5 font-normal text-red-700">{holiday}</span>}</p>
             <Link href={`/tasks?new=event&day=${day}&m=${month}`} className="inline-flex min-h-9 items-center text-xs font-medium text-orange-700 hover:underline fit:min-h-6">일정 추가</Link></div>
           {items.length === 0 ? <p className="pb-1 text-sm text-stone-500">일정이 없습니다.</p> : (
-            <ul className="thin-scroll max-h-40 space-y-0.5 overflow-y-auto text-sm fit:max-h-none fit:min-h-0 fit:flex-1 fit:space-y-0">
+            <ul className="thin-scroll max-h-40 space-y-0.5 overflow-y-auto text-sm fit:max-h-none fit:min-h-0 fit:flex-1 fit:space-y-0 tall:max-h-24 tall:flex-none">
               {items.map((i) => <li key={i.ref}><Link href={itemHref(i)} className="flex min-h-8 items-center gap-2 hover:underline fit:min-h-6"><i aria-hidden className={`size-1.5 shrink-0 rounded-full ${isEvent(i) ? 'bg-sky-600' : 'bg-orange-500'}`} /><span className="truncate">{isEvent(i) && i.task!.at_time ? `${i.task!.at_time.slice(0, 5)} ` : ''}{i.title}{!isEvent(i) && ' (마감)'}</span></Link></li>)}
             </ul>
           )}

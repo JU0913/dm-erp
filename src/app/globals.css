@@ -11,6 +11,9 @@
   @media not screen, (max-width: 79.99rem), (max-height: 37.99rem) { @slot; }
 }
 
+/* 한 화면 맞춤에서 세로로 넉넉한 창. 홈 달력은 늘리지 않고 남는 자리에 다가오는 일정을 놓는다. */
+@custom-variant tall (@media screen and (min-width: 80rem) and (min-height: 50rem));
+
 @theme {
   --color-stone-50: #faf8f5;
   --color-stone-100: #f3efe9;

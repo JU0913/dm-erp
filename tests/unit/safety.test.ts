@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allMenuItems } from '@/config/menu';
-import { GOAL_METRICS, POLICY_DRAFT, SAFETY_MAP } from '@/config/safety';
+import { GOAL_METRICS, POLICY_SIGNED, SAFETY_MAP } from '@/config/safety';
 import { flowOf, goalState, orgChart, policyChanges, readGoals, readings, readOrg, readPolicy, riskSteps, stepState, suggestGoals } from '@/lib/safety';
 import { DEFAULT_ORDER } from '@/lib/staff';
 import type { Person } from '@/lib/training';
@@ -22,11 +22,12 @@ it('체계도의 12개 업무가 모두 있는 화면으로 이어진다', () =>
 });
 describe('경영방침', () => {
   it('바뀐 곳만 고른다', () => {
-    const next = { ...POLICY_DRAFT, items: POLICY_DRAFT.items.map((x, i) => (i === 1 ? { ...x, body: '새 글' } : x)) };
-    expect(policyChanges(POLICY_DRAFT, next).map((c) => c.index)).toEqual([1]);
-    expect(policyChanges(POLICY_DRAFT, POLICY_DRAFT)).toEqual([]);
-    expect(policyChanges(POLICY_DRAFT, { ...POLICY_DRAFT, items: POLICY_DRAFT.items.slice(0, 4) })).toEqual([expect.objectContaining({ index: 4, after: '' })]);
+    const next = { ...POLICY_SIGNED, items: POLICY_SIGNED.items.map((x, i) => (i === 1 ? { ...x, body: '새 글' } : x)) };
+    expect(policyChanges(POLICY_SIGNED, next).map((c) => c.index)).toEqual([1]);
+    expect(policyChanges(POLICY_SIGNED, POLICY_SIGNED)).toEqual([]);
+    expect(policyChanges(POLICY_SIGNED, { ...POLICY_SIGNED, items: POLICY_SIGNED.items.slice(0, 7) })).toEqual([expect.objectContaining({ index: 7, after: '' })]);
   });
+  it('제목이 없는 방침도 글자 하나 잃지 않고 저장한다', () => { expect(readPolicy(POLICY_SIGNED)).toEqual(POLICY_SIGNED); expect(POLICY_SIGNED.items).toHaveLength(8); });
   it('모양이 다른 값은 받지 않는다', () => { expect([readPolicy(null), readPolicy({ items: 'x' }), readPolicy({ items: [{ title: '', body: '' }] })]).toEqual([null, null, null]); });
 });
 describe('목표', () => {
