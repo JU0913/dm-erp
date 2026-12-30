@@ -82,38 +82,43 @@ const Locked = ({ what }: { what: string }) => (
   <p className="text-sm text-stone-600">{what} 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p>
 );
 
-/** 퇴사 뒤처리를 어디까지 했는지. 남은 것은 할 일에도 나온다. */
+const CHECK_TEXT = { insurance: ['신고했으면 체크하기', '신고함', '신고한 날'], join: ['신고했으면 체크하기', '신고함', '신고한 날'], pay: ['모두 줬으면 체크하기', '지급함', '준 날'] } as Record<string, [string, string, string]>;
+/** 입사·퇴사 뒤처리를 어디까지 했는지. 남은 것은 할 일에도 나온다. */
 async function Leaving({ employee }: { employee: Employee }) {
-  const steps = (await readLeaving(await createClient(), [employee])).get(employee.id) ?? [];
-  if (!steps.length) return null;
+  const all = (await readLeaving(await createClient(), [employee])).get(employee.id) ?? [];
   const today = todayInSeoul();
-  const left = steps.filter((s) => !s.done).length;
-  return (
-    <section aria-label="퇴사 처리" className="rounded-xl border border-stone-200">
-      <h3 className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3 font-semibold">퇴사 처리<Badge tone={left ? '입력 필요' : '완료'}>{left ? `${left}개 남음` : '모두 마침'}</Badge></h3>
-      <ul className="divide-y divide-stone-100 text-sm">
-        {steps.map((s) => (
-          <li key={s.key} className="space-y-3 px-4 py-3">
-            <div className="flex items-start gap-3">
-              {s.done ? <CircleCheck aria-label="했음" className="mt-0.5 size-5 shrink-0 text-green-700" /> : <Circle aria-label="아직" className="mt-0.5 size-5 shrink-0 text-stone-400" />}
-              <div className="min-w-0 flex-1"><strong className="font-medium">{s.label}</strong><p className={s.done ? 'text-stone-600' : s.due < today ? 'font-medium text-red-800' : 'text-stone-600'}>{s.done ?? `${formatDay(s.by)}까지${s.due < today ? ' · 기한 지남' : ''}`}</p></div>
-              {s.taskId && <ConfirmButton action={reopenTask} id={s.taskId} label="취소" tone="secondary" question="처리 기록을 취소하고 다시 할 일로 되돌릴까요?" />}
-            </div>
-            {!s.done && s.step !== 'letter' && (
-              <details className="pl-8"><summary className="min-h-9 cursor-pointer py-1.5 font-medium text-orange-800">{s.step === 'insurance' ? '신고했으면 체크하기' : '모두 줬으면 체크하기'}</summary>
-                <div className="space-y-3 pt-2"><p className="text-stone-600">{s.guide}</p>
-                  {s.step === 'insurance' && <a href={INSURANCE_SITE.href} target="_blank" rel="noreferrer" className={secondaryButton}>{INSURANCE_SITE.label}</a>}
-                  <SaveForm action={closeTask} submitLabel={s.step === 'insurance' ? '신고함' : '지급함'}>
-                    <input type="hidden" name="ref" value={s.key} /><input type="hidden" name="status" value="done" /><input type="hidden" name="stay" value="1" />
-                    <label className="block space-y-1.5 font-medium"><span>{s.step === 'insurance' ? '신고한 날' : '준 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
-                  </SaveForm></div></details>
-            )}
-            {!s.done && s.step === 'letter' && <p className="pl-8 text-stone-600">서명을 받은 뒤 아래 퇴사·사직서에 &lsquo;사직서 받은 날&rsquo;을 적으면 체크됩니다.</p>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return (['hire', 'leaving'] as const).map((kind) => {
+    const steps = all.filter((s) => s.key.startsWith(`${kind}:`));
+    if (!steps.length) return null;
+    const title = kind === 'hire' ? '입사 처리' : '퇴사 처리';
+    const left = steps.filter((s) => !s.done).length;
+    return (
+      <section key={kind} aria-label={title} className="rounded-xl border border-stone-200">
+        <h3 className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3 font-semibold">{title}<Badge tone={left ? '입력 필요' : '완료'}>{left ? `${left}개 남음` : '모두 마침'}</Badge></h3>
+        <ul className="divide-y divide-stone-100 text-sm">
+          {steps.map((s) => (
+            <li key={s.key} className="space-y-3 px-4 py-3">
+              <div className="flex items-start gap-3">
+                {s.done ? <CircleCheck aria-label="했음" className="mt-0.5 size-5 shrink-0 text-green-700" /> : <Circle aria-label="아직" className="mt-0.5 size-5 shrink-0 text-stone-400" />}
+                <div className="min-w-0 flex-1"><strong className="font-medium">{s.label}</strong><p className={s.done ? 'text-stone-600' : s.due < today ? 'font-medium text-red-800' : 'text-stone-600'}>{s.done ?? `${formatDay(s.by)}까지${s.due < today ? ' · 기한 지남' : ''}`}</p></div>
+                {s.taskId && <ConfirmButton action={reopenTask} id={s.taskId} label="취소" tone="secondary" question="처리 기록을 취소하고 다시 할 일로 되돌릴까요?" />}
+              </div>
+              {!s.done && s.clears && <p className="pl-8 text-stone-600">{s.clears} 체크됩니다.{s.step === 'car' && <> <Link href="/work/vehicles" className="font-medium text-orange-700 underline">차량 목록</Link></>}</p>}
+              {!s.done && !s.clears && (
+                <details className="pl-8"><summary className="min-h-9 cursor-pointer py-1.5 font-medium text-orange-800">{CHECK_TEXT[s.step][0]}</summary>
+                  <div className="space-y-3 pt-2"><p className="text-stone-600">{s.guide}</p>
+                    {s.step !== 'pay' && <a href={INSURANCE_SITE.href} target="_blank" rel="noreferrer" className={secondaryButton}>{INSURANCE_SITE.label}</a>}
+                    <SaveForm action={closeTask} submitLabel={CHECK_TEXT[s.step][1]}>
+                      <input type="hidden" name="ref" value={s.key} /><input type="hidden" name="status" value="done" /><input type="hidden" name="stay" value="1" />
+                      <label className="block space-y-1.5 font-medium"><span>{CHECK_TEXT[s.step][2]}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
+                    </SaveForm></div></details>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  });
 }
 
 async function Papers({ employee, mode, paper }: { employee: Employee; mode?: string; paper?: string }) {

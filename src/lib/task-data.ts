@@ -14,7 +14,10 @@ import { mskRoutines } from '@/lib/msk-tasks';
 import { technicianRoutines } from '@/lib/technicians';
 import { checkupRoutines } from '@/lib/checkup';
 import { postingRoutines } from '@/lib/postings';
+import { followUps, SINCE, type Profile } from '@/lib/follow-ups';
+import { planSources, readPlan } from '@/lib/goal-plan';
 import { leavingRoutines, leavingSteps } from '@/lib/leaving';
+import { readOfficeDocs } from '@/lib/office-docs';
 import type { Paper } from '@/lib/papers';
 import { workItems, type WorkRecord } from '@/lib/work';
 import { canSeeWork, readWork } from '@/lib/work-data';
@@ -54,29 +57,39 @@ export async function readRepairStaff(supabase: Client): Promise<number> {
   return data?.value ?? 0;
 }
 
-/** 퇴사 처리에 필요한 기록. 사직서는 볼 수 있게 지정받은 사람만 읽는다. */
-async function readResigns(supabase: Client): Promise<Pick<Paper, 'employee_id' | 'kind' | 'reason' | 'signed_on'>[] | null> {
+/** 입사·퇴사 처리에 필요한 기록. 근로계약서와 사직서는 볼 수 있게 지정받은 사람만 읽는다. */
+type Papers = Pick<Paper, 'id' | 'employee_id' | 'kind' | 'reason' | 'contract_type' | 'signed_on' | 'delivered_on' | 'start_on' | 'end_on'>[];
+async function readPapers(supabase: Client): Promise<Papers | null> {
   if (!(await supabase.rpc('has_grant', { wanted: 'labor_contract' })).data) return null;
-  const { data, error } = await supabase.from('employee_papers').select('employee_id, kind, reason, signed_on').eq('kind', 'resign').is('deleted_at', null).order('created_at', { ascending: false }).limit(1000);
-  if (error) throw new Error('퇴사 기록을 읽지 못했습니다.');
-  return data as Pick<Paper, 'employee_id' | 'kind' | 'reason' | 'signed_on'>[];
+  const { data, error } = await supabase.from('employee_papers').select('id, employee_id, kind, reason, contract_type, signed_on, delivered_on, start_on, end_on').is('deleted_at', null).order('start_on', { ascending: false }).order('created_at', { ascending: false }).limit(1000);
+  if (error) throw new Error('근로계약 기록을 읽지 못했습니다.');
+  return data as Papers;
 }
-/** 직원마다 퇴사 처리가 어디까지 됐는지. 퇴직일이 없으면 빈 목록이다. */
-export async function readLeaving(supabase: Client, people: { id: string; name: string; left_on: string | null }[]) {
-  const leavers = people.filter((p) => p.left_on);
+/** 직원마다 입사·퇴사 처리가 어디까지 됐는지. 챙길 것이 없으면 빈 목록이다. */
+export async function readLeaving(supabase: Client, people: { id: string; name: string; left_on: string | null; hired_on: string; position: string }[]) {
+  const leavers = people.filter((p) => p.left_on || p.hired_on >= SINCE);
   if (!leavers.length) return new Map<string, ReturnType<typeof leavingSteps>>();
-  const days = leavers.map((p) => p.left_on!).sort();
-  const [papers, tasks, records, holidays] = await Promise.all([readResigns(supabase), readTasks(supabase), readWork(supabase), readHolidays(supabase, days[0], addDays(days.at(-1)!, 31))]);
+  const days = leavers.flatMap((p) => [p.hired_on, ...(p.left_on ? [p.left_on] : [])]).filter((d) => d >= SINCE).sort();
+  if (!days.length) return new Map<string, ReturnType<typeof leavingSteps>>();
+  const [papers, tasks, records, holidays] = await Promise.all([readPapers(supabase), readTasks(supabase), readWork(supabase), readHolidays(supabase, days[0], addDays(days.at(-1)!, 31))]);
   const sources = { papers, tasks, records, holidays: new Set(holidays.map((h) => h.day)) };
   return new Map(leavers.map((p) => [p.id, leavingSteps(p, sources)]));
 }
 
+async function readProfiles(supabase: Client): Promise<Profile[]> {
+  const { data, error } = await supabase.from('company_profiles').select('id, effective_from, legal_name, hq_address, ceo_name').is('deleted_at', null).order('effective_from');
+  if (error) throw new Error('회사 정보를 읽지 못했습니다.');
+  return data;
+}
+
 export async function readRoutines(supabase: Client, today: string, work?: WorkRecord[], saved?: Task[]) {
   const year = Number(today.slice(0, 4));
-  const [rows, training, accidents, accidentYears, checks, records, required, health, papers, tasks] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
-    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase), canSeeWork(supabase, 'health-checks'), readResigns(supabase), saved ?? readTasks(supabase)]);
+  const [rows, training, accidents, accidentYears, checks, records, required, health, papers, tasks, profiles, goals] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
+    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase), canSeeWork(supabase, 'health-checks'), readPapers(supabase), saved ?? readTasks(supabase), readProfiles(supabase), readOfficeDocs(supabase, 'goals', year)]);
   const holidays = new Set(rows.map((h) => h.day));
-  return [...leavingRoutines(training.people, { papers, tasks, records, holidays }), ...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...mskRoutines(records, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
+  const plan = readPlan((goals[0]?.body as { plan?: unknown } | undefined)?.plan);
+  const follow = followUps({ records, accidents, profiles, people: training.people, papers, today, holidays, plan: plan && { year, plan, sources: planSources(records, training, year, health) } });
+  return [...follow, ...leavingRoutines(training.people, { papers, tasks, records, holidays }), ...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...mskRoutines(records, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
     // 건강진단 기록을 볼 수 없는 사람에게는 있는지 없는지 알 수 없어 알리지 않는다.
     ...(health ? checkupRoutines(records, today, holidays) : []), ...postingRoutines(records, today, holidays), ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
 }

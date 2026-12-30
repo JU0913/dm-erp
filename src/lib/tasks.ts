@@ -83,24 +83,33 @@ export type Routine = {
   key: string; title: string; guide: string; risk: Risk; from: string; by: string; due: string; href: string; label: string;
   /** 해당 화면에 기록하면 저절로 처리되는 일. 할 일에서는 '필요 없음'만 적을 수 있다. */
   recorded?: boolean;
+  /** 무엇을 적으면 사라지는지. '…하면'으로 끝나는 말. */
+  clears?: string;
+  /** 법정업무 기한에 보여줄지. 정하지 않으면 recorded를 따른다. */
+  legal?: boolean;
+  /** 속한 메뉴. 정하지 않으면 href로 찾는다. */
+  menu?: string;
 };
 const CONFIRM_DUE_DAY = 5;
+/** 이 달부터 서명을 챙긴다. 2026년 기록은 엑셀에 있다. */
+const LEDGER_FROM = '2026-12-01';
 const CONFIRM_KEY = /^confirm:(\d{4}-(?:0[1-9]|1[0-2]))$/;
 /** 'confirm:2027-01'에서 '2027-01'을 꺼낸다. */
 export const confirmMonth = (key: string) => key.match(CONFIRM_KEY)?.[1];
 
-/** 월별 연차 확인서 서명. 다음 달 첫 평일에 시작해 5일(쉬는 날이면 앞 평일)까지. 최근 1년과 다음 달치까지만 만든다. */
+/** 월별 연차대장(확인서) 서명. 그 달의 마지막 평일에 시작해 다음 달 5일(쉬는 날이면 앞 평일)까지. 최근 1년과 다음 달치까지만 만든다. */
 export function monthlyConfirms(today: string, holidays: Holidays): Routine[] {
   const thisMonth = `${today.slice(0, 7)}-01`;
-  return Array.from({ length: 14 }, (_, i) => addMonths(thisMonth, i - 12)).filter((first) => first >= `${FIRST_YEAR}-01-01`).map((first) => {
+  return Array.from({ length: 14 }, (_, i) => addMonths(thisMonth, i - 12)).filter((first) => first >= LEDGER_FROM).map((first) => {
     const next = addMonths(first, 1);
     const due = addDays(next, CONFIRM_DUE_DAY - 1);
     const by = workday(due, -1, holidays);
-    const from = workday(next, 1, holidays);
+    const from = workday(addDays(next, -1), -1, holidays);
     const month = first.slice(0, 7);
+    const excel = first < `${FIRST_YEAR}-01-01`;
     return {
-      key: `confirm:${month}`, title: `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월 연차 확인서 서명 받기`, risk: '보통', from: from > by ? by : from, by, due, href: `/documents/new?leave=${month}`, label: '확인서 만들기',
-      guide: '월별 기록이 실제와 맞는지 확인하고 확인서를 만들어 전 직원 서명을 받습니다. 확인일은 발행일로 찍히니 서명받는 날에 발행하세요.',
+      key: `confirm:${month}`, title: `${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월 연차대장(확인서) 서명 받기`, risk: '보통', from: from > by ? by : from, by, due, href: excel ? '/hr/links' : `/documents/new?leave=${month}`, label: excel ? '연차 파일 열기' : '확인서 만들기',
+      guide: excel ? '2026년 근태는 ERP에 없습니다. 쓰던 엑셀 연차대장을 인쇄해 직원마다 확인하고 서명을 받으세요.' : '월별 기록이 실제와 맞는지 확인하고 확인서를 만들어 전 직원 서명을 받습니다. 확인일은 발행일로 찍히니 서명받는 날에 발행하세요.',
     };
   });
 }

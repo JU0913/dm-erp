@@ -80,8 +80,11 @@ test('직원의 검색에는 권한이 없는 자료가 나오지 않는다', as
 test('월별 확인서 서명이 할 일에 나오고, 확인서 만들기로 이어진다', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept());
   await login(page, 'admin@example.test');
+  await page.goto('/tasks?id=confirm%3A2026-12');
+  await expect(page.getByRole('heading', { name: '2026년 12월 연차대장(확인서) 서명 받기' })).toBeVisible();
+  await expect(page.getByLabel('상세').getByRole('link', { name: '연차 파일 열기' })).toHaveAttribute('href', '/hr/links');
   await page.goto('/tasks?id=confirm%3A2027-01');
-  await expect(page.getByRole('heading', { name: '2027년 1월 연차 확인서 서명 받기' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '2027년 1월 연차대장(확인서) 서명 받기' })).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/n3.png' });
   const open = page.getByRole('link', { name: '작성 중인 확인서 열기' });
   if (await page.getByRole('link', { name: '확인서 만들기' }).waitFor({ timeout: 5000 }).then(() => true, () => false)) {

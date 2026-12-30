@@ -29,7 +29,7 @@ test('퇴사를 등록하면 확인 목록과 할 일이 생기고, 체크하면
   await page.goto('/tasks');
   for (const title of ['사직서 받기', '4대보험 상실신고', '남은 급여와 퇴직금 주기']) await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`${title} · ${name}`) }).first()).toBeVisible();
   await page.goto('/hr/papers');
-  await expect(page.getByRole('region', { name: '남은 퇴사 처리' })).toContainText(name);
+  await expect(page.getByRole('region', { name: '남은 입사·퇴사 처리' })).toContainText(name);
   await page.screenshot({ path: 'test-results/screens/leaving-list.png' });
 
   // 사직서는 직원 정보로 채워지고, 적은 사유는 저장하지 않는다.

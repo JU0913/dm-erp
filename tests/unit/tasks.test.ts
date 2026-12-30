@@ -75,18 +75,19 @@ it('3일 안에 마감인 일, 위험도, 마감일 순서로 매긴다', () => 
 
 describe('월별 확인서 서명', () => {
   const at = (today: string, off = new Set(['2027-05-03', '2027-05-05'])) => monthlyConfirms(today, off).map((r) => [r.key, r.from, r.by, r.due]);
-  it('2027년 1월분부터, 다음 달 첫 평일에 시작해 5일까지', () => {
-    expect(at('2026-12-23')).toEqual([['confirm:2027-01', '2027-02-01', '2027-02-05', '2027-02-05']]);
+  it('2026년 12월분부터, 그 달 마지막 평일에 시작해 다음 달 5일까지', () => {
+    expect(at('2026-12-23')).toEqual([['confirm:2026-12', '2026-12-31', '2027-01-05', '2027-01-05'], ['confirm:2027-01', '2027-01-29', '2027-02-05', '2027-02-05']]);
+    expect(monthlyConfirms('2026-12-31', new Set()).map((r) => r.href)).toEqual(['/hr/links', '/documents/new?leave=2027-01']); // 2026년 기록은 엑셀에 있다
   });
   it('5일이 쉬는 날이면 앞 평일까지', () => {
     const list = at('2027-05-01');
-    expect(list.find(([key]) => key === 'confirm:2027-04')).toEqual(['confirm:2027-04', '2027-05-04', '2027-05-04', '2027-05-05']);
+    expect(list.find(([key]) => key === 'confirm:2027-04')).toEqual(['confirm:2027-04', '2027-04-30', '2027-05-04', '2027-05-05']);
     expect(list.find(([key]) => key === 'confirm:2027-05')?.[2]).toBe('2027-06-04'); // 6월 5일은 토요일
   });
   it('처리한 달은 다시 나오지 않고, 놓친 달은 기한 지남으로 남는다', () => {
     const done: Task = { id: 'd', source_key: 'confirm:2027-01', employee_id: null, title: 'x', start_on: null, due_on: '2027-02-05', status: 'done', done_on: '2027-02-03', note: '', link: null, reply: null, risk: '보통', kind: 'task' as const, at_time: null };
     const board = buildBoard([done], [], '2027-03-10', monthlyConfirms('2027-03-10', new Set()));
-    expect(board.overdue.map((i) => i.ref)).toEqual(['confirm:2027-02']);
+    expect(board.overdue.map((i) => i.ref)).toEqual(['confirm:2026-12', 'confirm:2027-02']);
     expect(board.soon.map((i) => i.ref)).toEqual(['confirm:2027-03']);
     expect(board.closed.map((i) => i.ref)).toEqual(['d']);
   });

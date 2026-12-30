@@ -104,7 +104,9 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(seen(page).getByRole('link', { name: `가상점검${run}` })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('list', { name: '오늘의 숫자' }).getByRole('link')).toHaveText([/^오늘 할 일/, /^긴급 업무/, /^이번 달 완료율/]);
-  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`가상점검${run}`) })).toContainText('D+1');
+  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`(?<!· )가상점검${run}`) })).toContainText('D+1');
+  // 조치가 필요하다고 적으면 개선조치를 만들 때까지 할 일이 하나 더 나온다.
+  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`조치하기 · 가상점검${run}`) })).toHaveCount(1);
   const card = seen(page).getByRole('link', { name: /^기한 초과 \d+건/ });
   const shown = Number((await card.innerText()).match(/\d+/)![0]);
   await shot(page, 'home');
@@ -263,8 +265,12 @@ test('빠른 업무등록과 홈 달력', async ({ page }) => {
   await page.getByLabel('상세').getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goto('/');
-  await quick.getByLabel('업무 이름').fill(`가상순회${run}`);
-  await quick.getByLabel('분류').selectOption({ label: '작업장 순회점검' });
+  // 이름을 보고 목록을 고르고, 사람이 바꾸면 그대로 둔다.
+  await quick.getByLabel('업무 이름').fill(`가상 원천세 납부 ${run}`);
+  await expect(quick.getByLabel('넣을 목록')).toHaveValue('taxes');
+  await quick.getByLabel('넣을 목록').selectOption('patrol');
+  await quick.getByLabel('업무 이름').fill(`가상순회 부가세${run}`);
+  await expect(quick.getByLabel('넣을 목록')).toHaveValue('patrol');
   await quick.getByRole('button', { name: '등록' }).click();
   await expect(page).toHaveURL(/\/work\/patrol\?id=/);
   await remove(page, page.url());

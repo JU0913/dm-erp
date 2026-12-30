@@ -37,7 +37,7 @@ import { CheckForm } from '../check-form';
 import { MsdsUpload } from '../msds-upload';
 import { addWorkFile, deleteWork, deleteWorkFile, finishWork, reopenWork, saveWork } from '../actions';
 
-type Query = { id?: string; q?: string; state?: string; period?: string; new?: string; edit?: string; done?: string; from?: string; due?: string; check?: string; view?: string; m?: string; w?: string };
+type Query = { id?: string; q?: string; state?: string; period?: string; new?: string; edit?: string; done?: string; from?: string; due?: string; title?: string; check?: string; view?: string; m?: string; w?: string };
 type Props = { params: Promise<{ menu: string }>; searchParams: Promise<Query> };
 type Person = { id: string; name: string; left_on: string | null };
 
@@ -48,8 +48,8 @@ const label = 'block space-y-1.5 text-sm font-medium';
 const pair = 'grid grid-cols-1 gap-4 sm:grid-cols-2';
 const Need = () => <span className="text-red-700"> (필수)</span>;
 
-async function WorkForm({ menu, register, record, source, due, equipment, people }: {
-  menu: RegisterKey; register: Register; record?: WorkRecord; source?: WorkRecord; due?: string; equipment: WorkRecord[]; people: Person[];
+async function WorkForm({ menu, register, record, source, due, title, equipment, people }: {
+  menu: RegisterKey; register: Register; record?: WorkRecord; source?: WorkRecord; due?: string; title?: string; equipment: WorkRecord[]; people: Person[];
 }) {
   const field = register.fields.filter((f) => f.required);
   const more = register.fields.filter((f) => !f.required);
@@ -68,7 +68,7 @@ async function WorkForm({ menu, register, record, source, due, equipment, people
         <h3 className={sectionTitle}>기본정보</h3>
         {register.person ? (
           <label className={label}><span>{register.person}<Need /></span><select name="owner_id" required defaultValue={record?.owner_id ?? ''} className={input}><option value="">직원명부에서 고르기</option>{people.filter((p) => !p.left_on || p.id === record?.owner_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        ) : <label className={label}><span>{register.title}<Need /></span><input name="title" required maxLength={200} defaultValue={record?.title ?? ''} className={input} /></label>}
+        ) : <label className={label}><span>{register.title}<Need /></span><input name="title" required maxLength={200} defaultValue={record?.title ?? title ?? ''} className={input} /></label>}
         <div className={pair}>
           {register.due && <label className={label}><span>{register.due}{register.kind === 'task' && <Need />}</span><input name="due_on" type="date" required={register.kind === 'task'} defaultValue={record?.due_on ?? due ?? ''} className={input} /></label>}
           <label className={label}><span>상태</span><select name="status" defaultValue={record?.status ?? statuses[0]} className={input}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -305,14 +305,14 @@ async function Work({ params, searchParams }: Props) {
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{def.label}</h2>
           <span className="flex shrink-0 items-center gap-4 text-sm"><a href={`/print/work/${menu}?check=${check}`} target="_blank" className="inline-flex min-h-10 items-center gap-1 text-orange-700 hover:underline"><Printer aria-hidden className="size-4" />빈 양식 인쇄</a><Link href={record ? workHref(record) : registerPath(menu)} className="inline-flex min-h-10 items-center text-stone-600 hover:underline">닫기</Link></span></div>
         <Rules rules={def.rules} />
-        <CheckForm check={check} record={record} values={values} roster={roster} mode={query.done !== undefined ? 'did' : 'plan'} today={today} files={record ? attached.filter((f) => f.record_id === record.id).length : 0}
+        <CheckForm check={check} record={record} values={!record && query.title ? { ...values, title: query.title.slice(0, 200) } : values} due={!record && isDay(query.due) ? query.due : undefined} roster={roster} mode={query.done !== undefined ? 'did' : 'plan'} today={today} files={record ? attached.filter((f) => f.record_id === record.id).length : 0}
           equipment={equipment.map((e) => ({ id: e.id, name: [e.title, e.data.number, e.data.place].filter(Boolean).join(' · ') }))} people={people.filter((p) => !p.left_on || p.id === record?.owner_id)} />
       </div>
     );
   };
   const detail = query.new !== undefined && checks.length ? await checkForm(wanted ?? checks[0])
     : active && selected && !isClosed(selected) && (query.done !== undefined || query.edit !== undefined) ? await checkForm(active, selected)
-    : query.new !== undefined ? <WorkForm key={`new-${source?.id}-${query.due}`} {...form} source={source} due={query.due} />
+    : query.new !== undefined ? <WorkForm key={`new-${source?.id}-${query.due}`} {...form} source={source} due={isDay(query.due) ? query.due : undefined} title={query.title?.slice(0, 200)} />
     : !selected ? undefined
       : query.edit !== undefined && selected.status !== '완료' ? <WorkForm key={`edit-${selected.id}`} {...form} record={selected} />
         : query.done !== undefined && register.kind === 'task' && !isClosed(selected) ? <FinishForm key={`done-${selected.id}`} record={selected} register={register} today={today} files={(await readWorkFiles(supabase, selected.id)).length} />
