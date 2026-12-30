@@ -9,10 +9,12 @@ const COMWEL: Site = { href: 'https://total.comwel.or.kr', label: '고용·산�
 const KOSHA: Site = { href: 'https://portal.kosha.or.kr', label: '산업안전포털', what: '안전보건 자료, 위험성평가 도움' };
 const CAR: Site = { href: 'https://biz.ecar.go.kr', label: '자동차민원 사업자포털', what: '정비 이력 보내기' };
 
+export const INSURANCE_SITE: Site = { href: 'https://www.4insure.or.kr', label: '4대사회보험 정보연계센터', what: '입사·퇴사 신고, 가입자명부 떼기' };
+
 export const SITES: Partial<Record<RegisterKey | 'accidents' | 'corp-papers', Site[]>> = {
   'corp-papers': [{ href: 'https://www.iros.go.kr', label: '인터넷등기소', what: '법인등기부등본 떼기' }, { ...HOMETAX, what: '사업자등록증명 떼기' }, { href: 'https://www.gov.kr', label: '정부24', what: '각종 증명서 떼기' }],
   'registry-changes': [{ href: 'https://www.iros.go.kr', label: '인터넷등기소', what: '등기 신청과 열람' }],
-  insurance: [{ href: 'https://www.4insure.or.kr', label: '4대사회보험 정보연계센터', what: '입사·퇴사 신고, 가입자명부 떼기' }, COMWEL, { href: 'https://edi.nhis.or.kr', label: '건강보험 EDI', what: '건강보험 신고' }],
+  insurance: [INSURANCE_SITE, COMWEL, { href: 'https://edi.nhis.or.kr', label: '건강보험 EDI', what: '건강보험 신고' }],
   taxes: [HOMETAX, { href: 'https://etax.seoul.go.kr', label: '서울시 이택스', what: '지방소득세·주민세' }],
   sales: [{ ...HOMETAX, what: '세금계산서 발행과 조회' }],
   accidents: [COMWEL, LABOR],

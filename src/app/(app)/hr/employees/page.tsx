@@ -1,3 +1,4 @@
+import { Circle, CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DriveLinks } from '@/components/drive-links';
@@ -16,6 +17,9 @@ import { extraFields, PAPER_COLUMNS, paperFields, settleBy, type Paper } from '@
 import { formatDay } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 import { contractState, readContracts } from '@/lib/hr-data';
+import { INSURANCE_SITE } from '@/config/sites';
+import { readLeaving } from '@/lib/task-data';
+import { closeTask, reopenTask } from '@/app/(app)/tasks/actions';
 import { readEntries } from '@/lib/leave-data';
 import { readOfficeDocs } from '@/lib/office-docs';
 import { departmentOf, readStaffOrder } from '@/lib/staff';
@@ -78,8 +82,42 @@ const Locked = ({ what }: { what: string }) => (
   <p className="text-sm text-stone-600">{what} 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p>
 );
 
+/** 퇴사 뒤처리를 어디까지 했는지. 남은 것은 할 일에도 나온다. */
+async function Leaving({ employee }: { employee: Employee }) {
+  const steps = (await readLeaving(await createClient(), [employee])).get(employee.id) ?? [];
+  if (!steps.length) return null;
+  const today = todayInSeoul();
+  const left = steps.filter((s) => !s.done).length;
+  return (
+    <section aria-label="퇴사 처리" className="rounded-xl border border-stone-200">
+      <h3 className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3 font-semibold">퇴사 처리<Badge tone={left ? '입력 필요' : '완료'}>{left ? `${left}개 남음` : '모두 마침'}</Badge></h3>
+      <ul className="divide-y divide-stone-100 text-sm">
+        {steps.map((s) => (
+          <li key={s.key} className="space-y-3 px-4 py-3">
+            <div className="flex items-start gap-3">
+              {s.done ? <CircleCheck aria-label="했음" className="mt-0.5 size-5 shrink-0 text-green-700" /> : <Circle aria-label="아직" className="mt-0.5 size-5 shrink-0 text-stone-400" />}
+              <div className="min-w-0 flex-1"><strong className="font-medium">{s.label}</strong><p className={s.done ? 'text-stone-600' : s.due < today ? 'font-medium text-red-800' : 'text-stone-600'}>{s.done ?? `${formatDay(s.by)}까지${s.due < today ? ' · 기한 지남' : ''}`}</p></div>
+              {s.taskId && <ConfirmButton action={reopenTask} id={s.taskId} label="취소" tone="secondary" question="처리 기록을 취소하고 다시 할 일로 되돌릴까요?" />}
+            </div>
+            {!s.done && s.step !== 'letter' && (
+              <details className="pl-8"><summary className="min-h-9 cursor-pointer py-1.5 font-medium text-orange-800">{s.step === 'insurance' ? '신고했으면 체크하기' : '모두 줬으면 체크하기'}</summary>
+                <div className="space-y-3 pt-2"><p className="text-stone-600">{s.guide}</p>
+                  {s.step === 'insurance' && <a href={INSURANCE_SITE.href} target="_blank" rel="noreferrer" className={secondaryButton}>{INSURANCE_SITE.label}</a>}
+                  <SaveForm action={closeTask} submitLabel={s.step === 'insurance' ? '신고함' : '지급함'}>
+                    <input type="hidden" name="ref" value={s.key} /><input type="hidden" name="status" value="done" /><input type="hidden" name="stay" value="1" />
+                    <label className="block space-y-1.5 font-medium"><span>{s.step === 'insurance' ? '신고한 날' : '준 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
+                  </SaveForm></div></details>
+            )}
+            {!s.done && s.step === 'letter' && <p className="pl-8 text-stone-600">아래 퇴사·사직서에 &lsquo;사직서 받은 날&rsquo;을 적으면 체크됩니다.</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 async function Papers({ employee, mode, paper }: { employee: Employee; mode?: string; paper?: string }) {
-  if (!(await hasGrant('labor_contract'))) return <Locked what="근로계약서와 사직서는" />;
+  if (!(await hasGrant('labor_contract'))) return <div className="space-y-6"><Leaving employee={employee} /><Locked what="근로계약서와 사직서는" /></div>;
   const { data, error } = await (await createClient()).from('employee_papers').select(PAPER_COLUMNS).eq('employee_id', employee.id).is('deleted_at', null).order('start_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) throw new Error('근로계약 기록을 읽지 못했습니다.');
   const papers = data as Paper[];
@@ -123,6 +161,7 @@ async function Papers({ employee, mode, paper }: { employee: Employee; mode?: st
   return (
     <div className="space-y-6">
       <p className="text-sm text-stone-700">입사 {formatDay(employee.hired_on)}{employee.left_on && ` · 퇴직 ${formatDay(employee.left_on)}`}</p>
+      <Leaving employee={employee} />
       {list('contract', '근로계약서', '적어 둔 근로계약서가 없습니다.')}
       {list('resign', '퇴사·사직서', '퇴사할 때 적습니다.')}
     </div>

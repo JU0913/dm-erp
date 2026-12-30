@@ -20,7 +20,9 @@ import { isDate } from '@/lib/company';
 import { buildCalendar, calendarDays, isEvent, isMonth } from '@/lib/calendar';
 import { readGoogle } from '@/lib/calendar-sync';
 import { googleDayUrl, type GoogleEvent } from '@/lib/google-events';
+import { INSURANCE_SITE } from '@/config/sites';
 import { readHolidays } from '@/lib/leave-data';
+import { leavingHref, leavingKey } from '@/lib/leaving';
 import { deptOf, FILTERS, isFilter, pickItems, type FilterKey } from '@/lib/office';
 import { menuGroups } from '@/config/menu';
 import { Calendar } from './calendar';
@@ -100,6 +102,13 @@ async function GoTo({ item }: { item: Item }) {
       </div>
     );
   }
+  const leaving = leavingKey(routine?.key ?? task?.source_key ?? '');
+  if (leaving) return (
+    <div className="flex flex-wrap gap-2">
+      <Link href={leavingHref(leaving.employeeId)} className={routine ? primaryButton : secondaryButton}>퇴사 처리 보기</Link>
+      {leaving.step === 'insurance' && routine && <a href={INSURANCE_SITE.href} target="_blank" rel="noreferrer" className={secondaryButton}>{INSURANCE_SITE.label}</a>}
+    </div>
+  );
   if (routine) return <Link href={routine.href} className={primaryButton}>{routine.label}</Link>;
   const code = trainingCode(task?.source_key ?? '');
   if (code) return <Link href={`/training?id=${code}`} className={secondaryButton}>교육 현황 보기</Link>;
@@ -202,7 +211,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           {routine?.recorded ? (
             <>
               <input type="hidden" name="status" value="skipped" />
-              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{routine.key.startsWith('posting:') ? '게시 현황에서 붙인 날을 기록하면' : routine.key.startsWith('checkup:') ? '일반건강진단 기록을 만들면' : routine.key.startsWith('technician:') ? '자격인력 기록에 신고한 날을 적거나 상태를 종료로 바꾸면' : accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : cutYear(routine.key) ? '감면을 켜면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
+              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{routine.key.startsWith('leaving:') ? '직원의 퇴사 기록에 사직서 받은 날을 적으면' : routine.key.startsWith('posting:') ? '게시 현황에서 붙인 날을 기록하면' : routine.key.startsWith('checkup:') ? '일반건강진단 기록을 만들면' : routine.key.startsWith('technician:') ? '자격인력 기록에 신고한 날을 적거나 상태를 종료로 바꾸면' : accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : cutYear(routine.key) ? '감면을 켜면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
             </>
           ) : (
           <label className="block space-y-1.5 text-sm font-medium"><span>처리 결과</span>
@@ -215,8 +224,8 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
             </select>
           </label>
           )}
-          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine && !routine.recorded ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? routine.key.startsWith('posting:') ? '예: 직원마다 안내문을 나눠 줌' : routine.key.startsWith('technician:') ? '예: 조합에서 신고가 필요 없다고 확인함' : accidentId(routine.key) ? '예: 병원 소견이 3일 미만' : cutYear(routine.key) ? '예: 원래 시간대로 교육하기로 함' : '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine && confirmMonth(routine.key) ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? routine.key.startsWith('leaving:') ? '예: 문자로 퇴사 의사를 받음' : routine.key.startsWith('posting:') ? '예: 직원마다 안내문을 나눠 줌' : routine.key.startsWith('technician:') ? '예: 조합에서 신고가 필요 없다고 확인함' : accidentId(routine.key) ? '예: 병원 소견이 3일 미만' : cutYear(routine.key) ? '예: 원래 시간대로 교육하기로 함' : '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
       )}
       {task && !task.source_key && (
