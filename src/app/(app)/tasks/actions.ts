@@ -9,19 +9,18 @@ import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { parseNoticeKey } from '@/lib/notices';
-import { accidentId, cutYear } from '@/lib/accidents';
+import { leavingHref, leavingKey } from '@/lib/leaving';
 import { createClient } from '@/lib/supabase/server';
 import { readNotices, readRoutines } from '@/lib/task-data';
 import { isTaskLink } from '@/lib/task-links';
-import { confirmMonth, RISKS } from '@/lib/tasks';
-import { trainingCode } from '@/lib/training';
+import { RISKS } from '@/lib/tasks';
 
 const PATH = '/tasks';
 const REPLIES: Record<string, { reply: 'full' | 'partial' | 'none'; label: string }> = {
   reply_full: { reply: 'full', label: '모두 냄' }, reply_partial: { reply: 'partial', label: '일부만 냄' }, reply_none: { reply: 'none', label: '안 냄' },
 };
 const isAdmin = async () => (await requireUser()).role === 'admin';
-const refresh = () => { revalidatePath(PATH); revalidatePath('/'); };
+const refresh = () => { revalidatePath(PATH); revalidatePath('/'); revalidatePath('/hr', 'layout'); };
 
 export async function saveTask(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await isAdmin())) return fail(NO_PERMISSION);
@@ -78,18 +77,21 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
       start_on: notice.start, due_on: notice.due, status: reply ? 'done' : status, done_on, note, reply: reply?.reply ?? null, risk: notice.risk,
     });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
-  } else if (confirmMonth(ref) || trainingCode(ref) || accidentId(ref) || cutYear(ref)) {
+  } else if (ref.includes(':')) {
+    // 저장된 할 일의 번호에는 ':'이 없다. 나머지는 모두 계산한 일이다.
     const routine = (await readRoutines(supabase, today)).find((r) => r.key === ref);
-    if (!routine || reply) return fail(SAVE_FAILED);
+    if (!routine || reply) return fail('이미 처리했거나 바뀐 일입니다. 화면을 새로 고쳐 주세요.');
     if (routine.recorded && status !== 'skipped') return fail('해당 기록 화면에 적으면 저절로 처리됩니다.');
-    const { error } = await supabase.from('tasks').insert({ source_key: ref, title: routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
+    const { error } = await supabase.from('tasks').insert({ source_key: ref, employee_id: leavingKey(ref)?.employeeId ?? null, title: routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {
     const { data, error } = await supabase.from('tasks').update({ status, done_on, note }).eq('id', ref).eq('kind', 'task').eq('status', 'open').is('deleted_at', null).select('id');
     if (error || !data.length) return fail(SAVE_FAILED);
   }
   refresh();
-  redirect(PATH);
+  // 직원의 퇴사 처리 화면에서 눌렀으면 그 화면에 머문다.
+  const leaving = form.get('stay') ? leavingKey(ref) : undefined;
+  redirect(leaving ? leavingHref(leaving.employeeId) : PATH);
 }
 
 /** 잘못 처리한 것을 되돌린다. 계산한 기한은 처리 기록을 취소하면 다시 나온다. */
@@ -105,7 +107,8 @@ export async function reopenTask(_prev: ActionState, form: FormData): Promise<Ac
     : await supabase.from('tasks').update({ status: 'open', done_on: null }).eq('id', id);
   if (error) return fail(SAVE_FAILED);
   refresh();
-  redirect(PATH);
+  const leaving = leavingKey(task.source_key ?? '');
+  redirect(leaving ? leavingHref(leaving.employeeId) : PATH);
 }
 
 export async function deleteTask(_prev: ActionState, form: FormData): Promise<ActionState> {

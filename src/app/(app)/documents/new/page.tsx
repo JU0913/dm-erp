@@ -53,6 +53,12 @@ async function NewDocument({ searchParams }: { searchParams: Params }) {
             </ul>
           </section>
         ))}
+        {user.role === 'admin' && (
+          <section>
+            <h2 className="mb-3 font-semibold">인사 서류</h2>
+            <ul className={listBox}><li><a href="/print/resignation" target="_blank" className="flex min-h-14 items-center justify-between px-5 text-sm font-medium hover:bg-stone-50">사직서<span className="font-normal text-stone-500">저장하지 않고 바로 인쇄</span></a></li></ul>
+          </section>
+        )}
       </div>
     );
   }

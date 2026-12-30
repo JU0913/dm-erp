@@ -12,6 +12,7 @@ export function screenOf(item: Item): Screen | undefined {
   if (item.menu) return allMenuItems.find((s) => s.id === item.menu);
   const key = item.notice?.key ?? item.routine?.key ?? item.task?.source_key ?? '';
   if (key.startsWith('leave:') || key.startsWith('confirm:')) return screenAt('/hr/leave');
+  if (key.startsWith('leaving:')) return screenAt('/hr/papers');
   if (key.startsWith('training')) return screenAt('/training');
   if (key.startsWith('technician:')) return screenAt('/work/technicians');
   if (key.startsWith('accident:')) return screenAt('/safety/accidents');
@@ -20,7 +21,7 @@ export function screenOf(item: Item): Screen | undefined {
 }
 export const deptOf = (item: Item) => screenOf(item)?.group?.id;
 /** 법에서 정한 기한이 있는 일. */
-export const isLegal = (item: Item, legalMenus: ReadonlySet<string>) => Boolean(item.notice || item.routine?.recorded || (item.menu && legalMenus.has(item.menu)));
+export const isLegal = (item: Item, legalMenus: ReadonlySet<string>) => Boolean(item.notice || item.routine?.recorded || /^leaving:(insurance|pay):/.test(item.routine?.key ?? '') || (item.menu && legalMenus.has(item.menu)));
 
 export const FILTERS = { today: '오늘 할 일', urgent: '긴급 업무', overdue: '기한 초과', week: '7일 안 일정·마감', open: '미완료 업무', done: '이번 달 완료' } as const;
 export type FilterKey = keyof typeof FILTERS;

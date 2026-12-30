@@ -16,6 +16,7 @@ type Props = { staff: Employee[]; order: StaffOrder; today: string; selected?: s
 const Today = ({ e, off, today, plain }: { e: Employee; off: Props['off']; today: string; plain?: boolean }) => {
   const code = off.get(e.id);
   if (code) return <Badge tone="진행 중">{CODE_LABEL[code]}</Badge>;
+  if (e.left_on) return <Badge tone="예정">퇴사 예정</Badge>;
   if (e.hired_on.slice(0, 7) === today.slice(0, 7)) return <Badge tone="예정">새 직원</Badge>;
   return plain ? <span className="shrink-0 text-xs text-stone-500">{tenure(e.hired_on, today)}</span> : <Badge tone="완료">근무</Badge>;
 };
