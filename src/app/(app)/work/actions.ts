@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { findRegister, registerPath, statusesOf } from '@/config/registers';
+import { findRegister, registerPath, statusesOf, type RegisterKey } from '@/config/registers';
 import { fail, NO_PERMISSION, SAVE_FAILED, type ActionState } from '@/lib/action-state';
 import { requireUser } from '@/lib/auth';
 import { isDate, readFields } from '@/lib/company';
@@ -10,8 +10,9 @@ import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { createClient } from '@/lib/supabase/server';
-import { RISKS } from '@/lib/tasks';
-import { canRepeat, carryOver, checkFinish, hasCardNo, isRegisterKey, PAPERS, QUICK_MENUS, workHref } from '@/lib/work';
+import { isQuick, openHref } from '@/lib/quick';
+import { RISKS, type Risk } from '@/lib/tasks';
+import { canRepeat, carryOver, checkFinish, hasCardNo, isRegisterKey, PAPERS, workHref } from '@/lib/work';
 import { canSeeWork, readWorkFiles, readWorkRecord } from '@/lib/work-data';
 import { attachFile, putFile, readUpload } from '@/lib/work-files';
 
@@ -151,27 +152,54 @@ export async function deleteWorkFile(_prev: ActionState, form: FormData): Promis
   return { ok: true, message: '첨부를 삭제했습니다.' };
 }
 
-/** 홈의 빠른 업무등록. 분류를 고르면 그 메뉴의 관리대장에, 아니면 할 일에 넣는다. */
-export async function quickAdd(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if ((await requireUser()).role !== 'admin') return fail(NO_PERMISSION);
-  const [title, due_on, menu] = [text(form, 'title'), text(form, 'due_on'), text(form, 'menu')];
-  const risk = RISKS.find((r) => r === text(form, 'risk')) ?? '보통';
+/** 업무 이름과 기한만으로 관리대장에 넣는다. 적을 것이 더 있는 메뉴면 채운 등록 화면으로 보낸다. */
+async function putInMenu(menu: string, v: { title: string; due_on: string; risk: Risk; note?: string }): Promise<ActionState> {
+  if (!isRegisterKey(menu)) return fail('넣을 목록을 다시 골라 주세요.');
+  if (!isQuick(menu)) redirect(openHref(menu, v.title, v.due_on));
+  const supabase = await createClient();
+  const { data: site } = await supabase.from('sites').select('id').eq('status', '운영').is('deleted_at', null).order('sort').limit(1).maybeSingle();
+  const { data, error } = await supabase.from('work_records').insert({ menu, title: v.title, due_on: v.due_on, risk: v.risk, note: v.note ?? '', site_id: site?.id ?? null }).select('id');
+  if (error || !data.length) return fail(SAVE_FAILED);
+  refresh();
+  return { ok: true, message: data[0].id };
+}
+const readQuick = (form: FormData) => ({ title: text(form, 'title'), due_on: text(form, 'due_on'), risk: RISKS.find((r) => r === text(form, 'risk')) ?? '보통' as Risk, note: text(form, 'note') });
+function checkQuick({ title, due_on, note }: ReturnType<typeof readQuick>): ActionState {
   if (!title || title.length > 200) return fail('업무 이름을 200자 안으로 적어 주세요.');
   if (!isDate(due_on)) return fail('마감일을 입력해 주세요.');
-  if (hasResidentNo(title)) return fail(RESIDENT_NO_ERROR);
-  const supabase = await createClient();
-  if (!menu) {
-    const today = todayInSeoul();
-    const { error } = await supabase.from('tasks').insert({ title, start_on: due_on < today ? due_on : today, due_on, risk, note: '' });
-    if (error) return fail(SAVE_FAILED);
-  } else {
-    if (!isRegisterKey(menu) || !QUICK_MENUS.includes(menu)) return fail('분류를 다시 골라 주세요.');
-    const { data: site } = await supabase.from('sites').select('id').eq('status', '운영').is('deleted_at', null).order('sort').limit(1).maybeSingle();
-    const { data, error } = await supabase.from('work_records').insert({ menu, title, due_on, risk, site_id: site?.id ?? null }).select('id');
-    if (error || !data.length) return fail(SAVE_FAILED);
-    refresh();
-    redirect(workHref({ id: data[0].id, menu }));
+  return hasResidentNo(title) || hasResidentNo(note) ? fail(RESIDENT_NO_ERROR) : null;
+}
+
+/** 홈의 빠른 업무등록. 목록을 고르면 그 메뉴의 관리대장에, 아니면 할 일에 넣는다. */
+export async function quickAdd(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if ((await requireUser()).role !== 'admin') return fail(NO_PERMISSION);
+  const [v, menu] = [readQuick(form), text(form, 'menu')];
+  const wrong = checkQuick(v);
+  if (wrong) return wrong;
+  if (menu) {
+    const result = await putInMenu(menu, v);
+    if (!result?.ok) return result;
+    redirect(workHref({ id: result.message, menu: menu as RegisterKey }));
   }
+  const today = todayInSeoul();
+  const { error } = await (await createClient()).from('tasks').insert({ title: v.title, start_on: v.due_on < today ? v.due_on : today, due_on: v.due_on, risk: v.risk, note: '' });
+  if (error) return fail(SAVE_FAILED);
   refresh();
-  return { ok: true, message: `'${title}'을(를) 할 일에 넣었습니다.` };
+  return { ok: true, message: `'${v.title}'을(를) 할 일에 넣었습니다.` };
+}
+
+/** 할 일에만 있던 업무를 관리대장으로 옮긴다. 옮긴 뒤 할 일의 것은 지워 두 번 나오지 않게 한다. */
+export async function moveTask(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if ((await requireUser()).role !== 'admin') return fail(NO_PERMISSION);
+  const menu = text(form, 'menu');
+  if (!isRegisterKey(menu) || !isQuick(menu)) return fail('옮길 목록을 골라 주세요.');
+  const supabase = await createClient();
+  const { data: task } = await supabase.from('tasks').select('id, title, due_on, risk, note').eq('id', text(form, 'id')).eq('kind', 'task').eq('status', 'open').is('source_key', null).is('deleted_at', null).maybeSingle();
+  if (!task) return fail('이미 처리했거나 옮긴 일입니다. 화면을 새로 고쳐 주세요.');
+  const result = await putInMenu(menu, task as ReturnType<typeof readQuick>);
+  if (!result?.ok) return result;
+  const { error } = await supabase.from('tasks').update({ deleted_at: new Date().toISOString() }).eq('id', task.id);
+  if (error) return fail('목록에는 넣었지만 할 일에서 지우지 못했습니다. 할 일에서 직접 삭제해 주세요.');
+  refresh();
+  redirect(workHref({ id: result.message, menu }));
 }
