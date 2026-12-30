@@ -5,7 +5,7 @@ import { DriveLinks } from '@/components/drive-links';
 import { NoAccess } from '@/components/no-access';
 import { Empty, Metrics, PageHead, td, th } from '@/components/ui/board';
 import { Badge, Loading } from '@/components/ui/split-view';
-import { card, fitPage, primaryButton } from '@/components/ui/styles';
+import { card, fitPage, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
 import { addDays } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
@@ -24,7 +24,7 @@ async function Papers({ searchParams }: { searchParams: Params }) {
   const today = todayInSeoul();
   const supabase = await createClient();
   const rows = await readContracts(supabase);
-  const head = <PageHead title="입사·퇴사·근로계약" sub="직원을 누르면 근로계약서와 사직서를 적고 고칠 수 있습니다." actions={<><DriveLinks spot="contract" /><Link href="/hr/employees?mode=new" className={primaryButton}><Plus aria-hidden className="size-4" />입사 등록</Link></>} />;
+  const head = <PageHead title="입사·퇴사·근로계약" sub="직원을 누르면 근로계약서와 사직서를 적고 고칠 수 있습니다." actions={<><DriveLinks spot="contract" /><a href="/print/resignation" target="_blank" className={secondaryButton}>사직서 양식</a><Link href="/hr/employees?mode=new" className={primaryButton}><Plus aria-hidden className="size-4" />입사 등록</Link></>} />;
   if (!rows) return <div className={fitPage}>{head}<p className={`${card} text-sm`}>근로계약서와 사직서는 따로 지정받은 사람만 볼 수 있습니다. <Link href="/settings/users" className="font-medium text-orange-700 underline">사용자·권한</Link>에서 &lsquo;볼 수 있게 하기&rsquo;를 누르세요.</p></div>;
   const views = rows.map((r) => ({ ...r, state: contractState(r, today) }));
   const working = views.filter((v) => !v.employee.left_on || v.employee.left_on >= today);

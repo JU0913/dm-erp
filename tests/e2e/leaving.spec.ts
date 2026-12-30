@@ -32,6 +32,23 @@ test('퇴사를 등록하면 확인 목록과 할 일이 생기고, 체크하면
   await expect(page.getByRole('region', { name: '남은 퇴사 처리' })).toContainText(name);
   await page.screenshot({ path: 'test-results/screens/leaving-list.png' });
 
+  // 사직서는 직원 정보로 채워지고, 적은 사유는 저장하지 않는다.
+  await page.goto(url);
+  const [letter] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: '사직서 양식 인쇄' }).click()]);
+  const sheet = letter.getByRole('article', { name: '사직서' });
+  await expect(sheet.getByText(name)).toBeVisible();
+  await expect(sheet).toContainText('2024.03.04');
+  await expect(sheet).toContainText(day(1).replaceAll('-', '.'));
+  await letter.getByLabel('사직 사유').fill('가상 개인 사정으로 사직합니다.');
+  await expect(sheet).toContainText('가상 개인 사정으로 사직합니다.');
+  await letter.screenshot({ path: 'test-results/screens/resignation.png', fullPage: true });
+  const pdf = await letter.pdf({ path: 'test-results/screens/resignation.pdf', preferCSSPageSize: true, printBackground: true });
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  await letter.getByRole('combobox', { name: /직원/ }).selectOption('');
+  await expect(sheet.getByText(name)).toHaveCount(0);
+  await expect(sheet).not.toContainText('가상 개인 사정');
+  await letter.close();
+
   // 사직서 받은 날을 적으면 저절로 체크된다.
   await page.goto(url);
   await page.getByRole('link', { name: '수정', exact: true }).last().click();

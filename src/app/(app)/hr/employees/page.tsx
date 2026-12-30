@@ -108,7 +108,7 @@ async function Leaving({ employee }: { employee: Employee }) {
                     <label className="block space-y-1.5 font-medium"><span>{s.step === 'insurance' ? '신고한 날' : '준 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
                   </SaveForm></div></details>
             )}
-            {!s.done && s.step === 'letter' && <p className="pl-8 text-stone-600">아래 퇴사·사직서에 &lsquo;사직서 받은 날&rsquo;을 적으면 체크됩니다.</p>}
+            {!s.done && s.step === 'letter' && <p className="pl-8 text-stone-600">서명을 받은 뒤 아래 퇴사·사직서에 &lsquo;사직서 받은 날&rsquo;을 적으면 체크됩니다.</p>}
           </li>
         ))}
       </ul>
@@ -154,7 +154,10 @@ async function Papers({ employee, mode, paper }: { employee: Employee; mode?: st
             </li>
           ))}
         </ul>
-        {(kind === 'contract' || items.length === 0) && <Link href={`${base}&mode=${kind}`} className={`mt-3 ${secondaryButton}`}>{title} 등록</Link>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(kind === 'contract' || items.length === 0) && <Link href={`${base}&mode=${kind}`} className={secondaryButton}>{title} 등록</Link>}
+          {kind === 'resign' && <a href={`/print/resignation?id=${employee.id}`} target="_blank" className={secondaryButton}>사직서 양식 인쇄</a>}
+        </div>
       </section>
     );
   };
