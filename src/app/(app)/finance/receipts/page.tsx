@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: '납부 영수증·증빙 | 디엠 ER
 type Params = Promise<{ id?: string; y?: string; k?: string; q?: string }>;
 const PATH = '/finance/receipts';
 /** 임원보수처럼 지정받아야 보는 메뉴는 넣지 않는다. */
-const MENUS: RegisterKey[] = ['taxes', 'insurance', 'expenses', 'sales', 'fixed-costs', 'loans', 'cards', 'closing'];
+const MENUS: RegisterKey[] = ['taxes', 'insurance', 'expenses', 'sales', 'fixed-costs', 'loans', 'cards', 'closing', 'car-care'];
 const TAX = ['원천세', '지방소득세', '부가가치세', '법인세'];
 
 async function Receipts({ searchParams }: { searchParams: Params }) {

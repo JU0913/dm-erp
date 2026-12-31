@@ -14,3 +14,6 @@ export function addMonths(day: string, n: number): string {
 
 export const formatDay = (day: string) =>
   `${Number(day.slice(0, 4))}년 ${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일(${'일월화수목금토'[new Date(`${day}T00:00:00Z`).getUTCDay()]})`;
+
+/** 목록에 쓰는 짧은 날짜. 12.31(목) */
+export const shortDay = (day: string) => `${Number(day.slice(5, 7))}.${Number(day.slice(8))}(${'일월화수목금토'[new Date(`${day}T00:00:00Z`).getUTCDay()]})`;

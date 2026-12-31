@@ -32,6 +32,7 @@ import { candidates, isCheckup, readRoster, rosterSummary } from '@/lib/checkup'
 import { newCheckHref } from '@/lib/checks';
 import { readPeople } from '@/lib/training-data';
 import { sharedIn } from '@/lib/tbm';
+import { carName, isCompanyCar } from '@/lib/cars';
 import { canFinish } from '@/lib/intake';
 import { canSeeWork, readFileNames, readWork, readWorkFiles } from '@/lib/work-data';
 import { toggleGrant } from '../../settings/users/actions';
@@ -76,14 +77,14 @@ async function WorkForm({ menu, register, record, source, due, title, equipment,
           <label className={label}><span>상태</span><select name="status" defaultValue={record?.status ?? statuses[0]} className={input}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
         </div>
         {register.equipment && (
-          <label className={label}><span>설비{register.equipment === 'required' && <Need />}</span>
+          <label className={label}><span>{register.unit?.label ?? '설비'}{register.equipment === 'required' && <Need />}</span>
             <select name="equipment_id" required={register.equipment === 'required'} defaultValue={record?.equipment_id ?? source?.equipment_id ?? ''} className={input}>
-              <option value="">{equipment.length ? '고르지 않음' : '설비대장에 등록한 설비가 없습니다'}</option>
-              {equipment.map((e) => <option key={e.id} value={e.id}>{[e.title, e.data.number, e.data.place].filter(Boolean).join(' · ')}</option>)}
+              <option value="">{equipment.length ? '고르지 않음' : register.unit ? '회사 차량이 없습니다' : '설비대장에 등록한 설비가 없습니다'}</option>
+              {equipment.map((e) => <option key={e.id} value={e.id}>{register.unit ? carName(e) : [e.title, e.data.number, e.data.place].filter(Boolean).join(' · ')}</option>)}
             </select>
           </label>
         )}
-        {register.equipment && equipment.length === 0 && <p className="text-sm text-stone-600">설비는 <Link href={`${registerPath('equipment')}?new`} className="font-medium text-orange-700 underline">설비대장</Link>에 한 번만 등록하면 여러 메뉴에서 함께 씁니다.</p>}
+        {register.equipment && !register.unit && equipment.length === 0 && <p className="text-sm text-stone-600">설비는 <Link href={`${registerPath('equipment')}?new`} className="font-medium text-orange-700 underline">설비대장</Link>에 한 번만 등록하면 여러 메뉴에서 함께 씁니다.</p>}
         <Fields fields={field} values={values} />
         {more.length > 0 && (
           <><h3 className={`${sectionTitle} pt-0`}>자세한 내용 <span className="font-normal text-stone-500">(아는 것만)</span></h3><Fields fields={more} values={values} /></>
@@ -166,7 +167,7 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
         <h3 className={sectionTitle}>기본정보</h3>
         <dl className="overflow-hidden rounded-xl border border-stone-200 text-sm">
           {register.due && <Row name={register.due}>{record.due_on ? formatDay(record.due_on) : none}</Row>}
-          {register.equipment && <Row name="설비">{equipment ? linked(equipment) : none}</Row>}
+          {register.equipment && <Row name={register.unit?.label ?? '설비'}>{equipment ? linked(equipment) : none}</Row>}
           {filled.map((f) => <Row key={f.key} name={f.label}>{showValue(f, record.data[f.key])}</Row>)}
           <Row name={register.person ?? '담당'}>{owner ? `${owner.name}${owner.left_on ? ` (${owner.left_on} 퇴사)` : ''}` : none}</Row>
           <Row name="위험도">{record.risk}</Row>
@@ -288,7 +289,7 @@ async function Work({ params, searchParams }: Props) {
   if (query.view === 'list') keep.set('view', 'list');
   const href = (extra: Record<string, string> = {}) => { const p = new URLSearchParams([...keep, ...Object.entries(extra)]); return p.size ? `${registerPath(menu)}?${p}` : registerPath(menu); };
   const selected = records.find((r) => r.id === query.id);
-  const equipment = all.filter((r) => r.menu === 'equipment' && (r.status !== '종료' || r.id === selected?.equipment_id));
+  const equipment = all.filter((r) => (register.unit ? isCompanyCar(r) : r.menu === 'equipment') && (r.status !== '종료' || r.id === selected?.equipment_id));
   const column = register.fields.find((f) => f.key === register.column);
   const withFile = new Set(attached.map((f) => f.record_id));
   const source = query.from ? all.find((r) => r.id === query.from) : undefined;

@@ -7,7 +7,7 @@ export type TaxType = (typeof TAX_TYPES)[number];
 export function taxType(text: string): TaxType | undefined {
   const t = text.replace(/\s/g, '');
   if (/지방소득세|특별징수/.test(t)) return '지방소득세';
-  if (/원천(징수|세)|근로소득세|갑근세/.test(t)) return '원천세';
+  if (/원천(징수|세)|(근로|사업|퇴직|기타)소득세|갑근세/.test(t)) return '원천세';
   if (/부가(가치)?세/.test(t)) return '부가가치세';
   if (/법인세/.test(t)) return '법인세';
   if (/지방세|재산세|자동차세|주민세|등록면허세|취득세/.test(t)) return '기타';
@@ -35,5 +35,15 @@ export function taxDue(text: string, today: string, off: readonly string[] = [])
   let day = `${addMonths(`${month}-01`, 1).slice(0, 7)}-10`;
   while ([0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay()) || off.includes(day)) day = addDays(day, 1);
   return day;
+}
+/** 매달 내는 세금을 끝내면 만들 다음 달 업무. 달이 적힌 원천세와 지방소득세만. */
+export function nextTax(title: string, data: { type?: unknown; period?: unknown }, today: string, off: readonly string[] = []) {
+  const type = String(data.type || taxType(title) || '');
+  const month = (taxPeriod(String(data.period ?? ''), today) ?? taxPeriod(title, today))?.month;
+  if (!month || (type !== '원천세' && type !== '지방소득세')) return undefined;
+  const next = addMonths(`${month}-01`, 1);
+  const period = `${next.slice(0, 4)}년 ${Number(next.slice(5, 7))}월분`;
+  const at = /(20\d\d\s*년\s*)?(?<!\d)(1[0-2]|0?[1-9])\s*월(\s*분)?/;
+  return { title: at.test(title) ? title.replace(at, period) : `${period} ${type} 납부`, period, type, due_on: taxDue(`${period} ${type}`, next, off)! };
 }
 export const taxData = (text: string, today: string) => ({ type: taxType(text) ?? null, period: taxPeriod(text, today)?.label ?? null, amount: null });

@@ -1,6 +1,7 @@
 // 끌어다 놓은 서류의 글자를 보고 무엇인지, 어느 목록의 어떤 업무인지 고른다. 틀릴 수 있어 저장하기 전에 사람이 본다.
 import { checksOf } from '@/config/checks';
 import { findRegister, type RegisterKey } from '@/config/registers';
+import { carInText, careType } from '@/lib/cars';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { guess } from '@/lib/quick';
 import { taxPeriod, taxType } from '@/lib/taxes';
@@ -10,6 +11,8 @@ export type Reading = {
   /** 무슨 서류로 보이는지. 모르면 빈 글. */
   kind: string; menu?: RegisterKey; title: string;
   type?: string; period?: string; amount?: number; on?: string;
+  /** 서류에 적힌 회사 차. */
+  car?: string;
   /** 돈을 냈거나 일이 끝났다는 서류인지. 고지서·신고서는 아니다. */
   done: boolean;
   /** 다른 화면에서 넣어야 하는 서류. */
@@ -18,7 +21,7 @@ export type Reading = {
   resident: boolean;
 };
 /** 고를 수 있는 업무. 서버가 민감 영역을 뺀 것만 보낸다. */
-export type Target = Pick<WorkRecord, 'id' | 'menu' | 'title' | 'status' | 'due_on' | 'done_on' | 'data'> & { files: number };
+export type Target = Pick<WorkRecord, 'id' | 'menu' | 'title' | 'status' | 'due_on' | 'done_on' | 'data' | 'equipment_id'> & { files: number };
 
 /** 글자 사이의 빈칸을 없앤다. 숫자 사이의 빈칸은 날짜와 시각이 붙지 않게 남긴다. */
 const tight = (s: string) => s.replace(/(?<!\d)[ \t\u00a0]+|[ \t\u00a0]+(?!\d)/g, '');
@@ -67,13 +70,15 @@ const KINDS: [RegExp, string, RegisterKey, boolean][] = [
   [/(국민연금|건강보험|고용보험|산재보험|4대보험|사회보험)/, '4대보험', 'insurance', false],
   [/세금계산서/, '세금계산서', 'sales', false],
   [/물질안전보건자료|MSDS|SafetyDataSheet/i, 'MSDS', 'msds', false],
+  [/자동차보험|보험증권|보험가입증명/, '자동차보험 증권', 'car-care', true],
   [/작업환경측정/, '작업환경측정 결과', 'work-environment', false], [/자가측정|대기측정/, '대기 자가측정 성적서', 'air-measure', false],
   [/인계[·.]?인수|폐기물/, '폐기물 처리 서류', 'waste', true], [/정도검사|안전검사|검사(성적서|증명서|결과서|합격증)|리프트.{0,6}점검/, '검사 성적서', 'inspections', false],
   [/소방|소화기/, '소방 점검 서류', 'fire-electric', false], [/임대차계약|(물품|용역|공급|매매)?계약서/, '계약서', 'contracts', false],
   [/매출전표|현금영수증|신용카드|간이영수증|영수증|거래명세(서|표)/, '지출 영수증', 'expenses', true],
 ];
 
-export function readText(text: string, name: string, today: string): Reading {
+/** cars: 회사 차의 번호. 서류에 그 번호가 있으면 법인차량 관리내역으로 본다(자동차세는 세금). */
+export function readText(text: string, name: string, today: string, cars: { id: string; plate: string }[] = []): Reading {
   const file = tight(name.replace(/\.[^.]*$/, '').replace(/[_-]+/g, ' ')).normalize('NFC');
   const all = `${file}\n${tight(text)}`;
   const base = { amount: findAmount(text), on: findDay(text, today), resident: hasResidentNo(text), title: name.replace(/\.[^.]*$/, '').replace(/_/g, ' ').normalize('NFC').slice(0, 100) };
@@ -87,12 +92,14 @@ export function readText(text: string, name: string, today: string): Reading {
     const period = findPeriod(text, name.normalize('NFC'), today);
     return { ...base, kind: `${type} ${paid ? '납부 영수증' : BILL.test(all) ? '고지서·신고서' : '서류'}`, menu: 'taxes', type, period, title: `${period ? `${period} ` : ''}${type} 납부`, done: paid };
   }
+  const car = carInText(`${name}\n${text}`, cars);
+  if (car) { const what = careType(file) ?? careType(text) ?? '수리'; return { ...base, kind: `법인차량 서류 (${what})`, menu: 'car-care', type: what, car: car.id, title: what, done: true }; }
   for (const [re, elsewhere] of ELSEWHERE) if (re.test(all)) return { ...base, kind: all.match(re)![0], done: false, elsewhere };
   // 파일 이름을 적은 사람의 말이 서류 속 글자보다 믿을 만하다.
   const word = guess(file);
   // '카드 영수증'은 카드 대장이 아니라 지출이다.
   const named = word?.menu === 'cards' && (paid || /전표|합계/.test(all)) ? undefined : word;
-  for (const [re, kind, menu, ends] of KINDS) if (re.test(all) && (!named || named.menu === menu || re.test(file))) return { ...base, kind, menu, done: ends || paid };
+  for (const [re, kind, menu, ends] of KINDS) if (re.test(all) && (!named || named.menu === menu || re.test(file))) return { ...base, kind, menu, done: ends || paid, ...(menu === 'car-care' && { type: careType(all), title: careType(all) ?? base.title }) };
   return named ? { ...base, kind: `${findRegister(named.menu)!.label} 서류`, menu: named.menu, done: paid } : { ...base, kind: '', done: false };
 }
 
@@ -104,6 +111,12 @@ export function matchTargets(reading: Reading, name: string, targets: Target[], 
   const score = (t: Target) => {
     if (reading.menu && t.menu !== reading.menu) return -1;
     let n = 0;
+    if (reading.menu === 'car-care') {
+      if (reading.car && t.equipment_id !== reading.car) return -1;
+      if (reading.type && t.data.type !== reading.type) return -1;
+      if (isClosed(t)) return 0; // 끝난 오일 교환에 새 영수증을 붙이지 않는다
+      n += (reading.car ? 3 : 0) + (reading.type ? 1 : 0);
+    }
     if (reading.menu === 'taxes') {
       const type = String(t.data.type ?? '') || taxType(t.title);
       if (reading.type && type && type !== reading.type) return -1;
@@ -122,6 +135,8 @@ export function matchTargets(reading: Reading, name: string, targets: Target[], 
 export const READ_KEYS = ['on', 'amount', 'type', 'period', 'partner'] as const;
 export function canMake(menu: RegisterKey): boolean {
   const r = findRegister(menu)!;
+  // 법인차량은 서류 넣기 창에서 차와 구분을 고를 수 있다.
+  if (r.unit) return true;
   return r.equipment !== 'required' && !r.person && checksOf(menu).length < 2 && r.fields.every((f) => !f.required || f.key === 'on' || f.key === 'amount');
 }
 /** 결과(합격, 조치 필요 등)를 골라야 끝나는 점검·검사는 파일만으로 끝내지 않는다. */

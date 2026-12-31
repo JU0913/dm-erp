@@ -89,6 +89,8 @@ export type Routine = {
   legal?: boolean;
   /** 속한 메뉴. 정하지 않으면 href로 찾는다. */
   menu?: string;
+  /** 홈의 '간단 할 일'에서 체크로 끝내는 일. */
+  simple?: boolean;
 };
 const CONFIRM_DUE_DAY = 5;
 /** 이 달부터 서명을 챙긴다. 2026년 기록은 엑셀에 있다. */
@@ -120,12 +122,14 @@ export type Task = {
   reply: 'full' | 'partial' | 'none' | null; risk: Risk;
   /** 일정은 처리하지 않고 날이 지나면 끝난다. */
   kind: 'task' | 'event'; at_time: string | null;
+  /** 날짜와 내용만 적고 체크로 끝내는 일. */
+  simple?: boolean;
 };
 export type Item = {
   /** 주소에 쓰는 값. 저장된 일은 id, 계산한 기한은 key. */
   ref: string; title: string; risk: Risk; from: string | null; by: string; due: string; guide?: string; task?: Task; notice?: Notice; routine?: Routine;
   /** 관리대장의 일은 그 기록으로 바로 간다. */
-  href?: string; menu?: string;
+  href?: string; menu?: string; simple?: boolean;
 };
 export const itemHref = (item: Item) => item.href ?? `/tasks?id=${encodeURIComponent(item.ref)}`;
 export type Board = { overdue: Item[]; now: Item[]; soon: Item[]; later: Item[]; closed: Item[]; /** 지나간 일정. 달력에만 보인다. */ past: Item[] };
@@ -172,7 +176,7 @@ export function dday({ task, from, by, due }: Item, today: string): string {
 export function buildBoard(tasks: Task[], notices: Notice[], today: string, routines: Routine[] = [], extra: Item[] = []): Board {
   const handled = new Set(tasks.map((t) => t.source_key));
   const items: Item[] = [
-    ...tasks.map((task): Item => ({ ref: task.id, title: task.title, risk: task.risk, from: task.start_on, by: task.due_on, due: task.due_on, task })),
+    ...tasks.map((task): Item => ({ ref: task.id, title: task.title, risk: task.risk, from: task.start_on, by: task.due_on, due: task.due_on, task, simple: task.simple })),
     ...notices.filter((n) => !handled.has(n.key)).map((notice): Item => ({ ref: notice.key, title: notice.title, risk: notice.risk, from: notice.from, by: notice.by, due: notice.due, guide: notice.guide, notice })),
     ...routines.filter((r) => !handled.has(r.key)).map((routine): Item => ({ ...routine, ref: routine.key, href: undefined, routine })),
     ...extra,

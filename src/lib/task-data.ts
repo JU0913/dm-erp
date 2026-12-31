@@ -19,13 +19,14 @@ import { planSources, readPlan } from '@/lib/goal-plan';
 import { leavingRoutines, leavingSteps } from '@/lib/leaving';
 import { readOfficeDocs } from '@/lib/office-docs';
 import type { Paper } from '@/lib/papers';
+import { repeatRoutines, type Repeat } from '@/lib/repeats';
 import { workItems, type WorkRecord } from '@/lib/work';
 import { canSeeWork, readWork } from '@/lib/work-data';
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 async function readTasks(supabase: Client): Promise<Task[]> {
-  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply, risk, kind, at_time').is('deleted_at', null)
+  const { data, error } = await supabase.from('tasks').select('id, source_key, employee_id, title, start_on, due_on, status, done_on, note, link, reply, risk, kind, at_time, simple').is('deleted_at', null)
     .order('due_on', { ascending: false }).limit(1000);
   if (error) throw new Error('할 일을 읽지 못했습니다.');
   return data as Task[];
@@ -76,6 +77,11 @@ export async function readLeaving(supabase: Client, people: { id: string; name: 
   return new Map(leavers.map((p) => [p.id, leavingSteps(p, sources)]));
 }
 
+export async function readRepeats(supabase: Client): Promise<Repeat[]> {
+  const { data, error } = await supabase.from('task_repeats').select('id, title, every, start_on, ended_on').is('deleted_at', null).order('created_at');
+  if (error) throw new Error('되풀이되는 할 일을 읽지 못했습니다.');
+  return data as Repeat[];
+}
 async function readProfiles(supabase: Client): Promise<Profile[]> {
   const { data, error } = await supabase.from('company_profiles').select('id, effective_from, legal_name, hq_address, ceo_name').is('deleted_at', null).order('effective_from');
   if (error) throw new Error('회사 정보를 읽지 못했습니다.');
@@ -84,12 +90,12 @@ async function readProfiles(supabase: Client): Promise<Profile[]> {
 
 export async function readRoutines(supabase: Client, today: string, work?: WorkRecord[], saved?: Task[]) {
   const year = Number(today.slice(0, 4));
-  const [rows, training, accidents, accidentYears, checks, records, required, health, papers, tasks, profiles, goals] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
-    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase), canSeeWork(supabase, 'health-checks'), readPapers(supabase), saved ?? readTasks(supabase), readProfiles(supabase), readOfficeDocs(supabase, 'goals', year)]);
+  const [rows, training, accidents, accidentYears, checks, records, required, health, papers, tasks, profiles, goals, repeats] = await Promise.all([readHolidays(supabase, `${year - 1}-01-01`, `${year + 1}-12-31`), readTraining(supabase), readAccidents(supabase),
+    readAccidentYears(supabase), readYearChecks(supabase), work ?? readWork(supabase), readRepairStaff(supabase), canSeeWork(supabase, 'health-checks'), readPapers(supabase), saved ?? readTasks(supabase), readProfiles(supabase), readOfficeDocs(supabase, 'goals', year), readRepeats(supabase)]);
   const holidays = new Set(rows.map((h) => h.day));
   const plan = readPlan((goals[0]?.body as { plan?: unknown } | undefined)?.plan);
   const follow = followUps({ records, accidents, profiles, people: training.people, papers, today, holidays, plan: plan && { year, plan, sources: planSources(records, training, year, health) } });
-  return [...follow, ...leavingRoutines(training.people, { papers, tasks, records, holidays }), ...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...mskRoutines(records, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
+  return [...repeatRoutines(repeats, today, new Set(tasks.map((t) => t.source_key))), ...follow, ...leavingRoutines(training.people, { papers, tasks, records, holidays }), ...monthlyConfirms(today, holidays), ...trainingRoutines({ ...training, today, holidays }), ...accidentRoutines(accidents, holidays), ...mskRoutines(records, holidays), ...technicianRoutines({ records, staff: training.people, required, today, holidays }),
     // 건강진단 기록을 볼 수 없는 사람에게는 있는지 없는지 알 수 없어 알리지 않는다.
     ...(health ? checkupRoutines(records, today, holidays) : []), ...postingRoutines(records, today, holidays), ...cutRoutines({ today, accidentYears, clean: checks.filter((c) => c.no_accident).map((c) => c.year), holidays })];
 }

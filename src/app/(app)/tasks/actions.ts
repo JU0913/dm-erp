@@ -90,7 +90,7 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
     const routine = (await readRoutines(supabase, today)).find((r) => r.key === ref);
     if (!routine || reply) return fail('이미 처리했거나 바뀐 일입니다. 화면을 새로 고쳐 주세요.');
     if (routine.recorded && status !== 'skipped') return fail('해당 기록 화면에 적으면 저절로 처리됩니다.');
-    const { error } = await supabase.from('tasks').insert({ source_key: ref, employee_id: leavingKey(ref)?.employeeId ?? null, title: ref.startsWith('follow:contract-end:') ? '근로계약 끝남: 이어갈지 정하기' : routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
+    const { error } = await supabase.from('tasks').insert({ source_key: ref, employee_id: leavingKey(ref)?.employeeId ?? null, title: ref.startsWith('follow:contract-end:') ? '근로계약 끝남: 이어갈지 정하기' : routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk, simple: routine.simple ?? false });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {
     const { data, error } = await supabase.from('tasks').update({ status, done_on, note }).eq('id', ref).eq('kind', 'task').eq('status', 'open').is('deleted_at', null).select('id');

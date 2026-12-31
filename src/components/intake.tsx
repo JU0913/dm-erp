@@ -8,6 +8,7 @@ import { aiRead, fileIn, intakeOptions, type IntakeOptions } from '@/app/(app)/i
 import { MaskEditor } from '@/components/ui/mask-file';
 import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { menuGroups, allMenuItems } from '@/config/menu';
+import { CARE_TYPES } from '@/config/cars';
 import { findRegister, type RegisterKey } from '@/config/registers';
 import { hasResidentNo } from '@/lib/doc-engine/input';
 import { canFinish, canMake, matchTargets, readText, type Reading } from '@/lib/intake';
@@ -18,7 +19,7 @@ import { isClosed, isRegisterKey } from '@/lib/work';
 type How = 'done' | 'progress' | 'attach';
 type Paper = {
   key: number; file: File; url: string; doc?: Opened; state: 'reading' | 'ready' | 'broken' | 'saving' | 'saved'; note: string; reading?: Reading; text: string;
-  menu: string; target: string; title: string; amount: string; on: string; type: string; period: string; how: How; href?: string;
+  menu: string; target: string; title: string; amount: string; on: string; type: string; period: string; car: string; how: How; href?: string;
 };
 const ACCEPT = /\.(pdf|png|jpe?g|webp)$/i;
 const MENUS = menuGroups.map((g) => ({ id: g.id, label: g.label, list: allMenuItems.filter((s) => s.group?.id === g.id && isRegisterKey(s.id) && !findRegister(s.id)?.area && s.id !== 'tbm-topics') })).filter((g) => g.list.length);
@@ -53,7 +54,7 @@ export function Intake() {
     const found = own ?? matchTargets(known, name, opts.targets, opts.today, text)[0];
     const menu = known.menu ?? found?.menu ?? '';
     const how: How = found && isClosed(found) ? 'attach' : menu && canFinish(menu as RegisterKey) ? (known.done || (own && !reading.kind) ? 'done' : 'progress') : 'attach';
-    return { reading: known, text, menu, target: found?.id ?? (menu && canMake(menu as RegisterKey) ? 'new' : ''), title: known.title, amount: known.amount ? known.amount.toLocaleString('ko-KR') : '', on: known.on ?? opts.today, type: known.type ?? '', period: known.period ?? '', how };
+    return { reading: known, text, menu, target: found?.id ?? (menu && canMake(menu as RegisterKey) ? 'new' : ''), title: known.title, amount: known.amount ? known.amount.toLocaleString('ko-KR') : '', on: known.on ?? opts.today, type: known.type ?? '', period: known.period ?? '', car: known.car ?? '', how };
   };
   const read = async (key: number, file: File, here: string, opts: Promise<IntakeOptions | null>) => {
     let doc: Opened | undefined;
@@ -66,7 +67,7 @@ export function Intake() {
     try { text = await (await import('@/lib/ocr')).readDoc(doc); } catch { note = '글자를 읽지 못했습니다. 아래 칸을 직접 골라 주세요.'; }
     const ready = await opts;
     if (!ready) { change(key, { state: 'broken', note: '업무 목록을 불러오지 못했습니다. 창을 닫고 다시 놓아 주세요.' }); return; }
-    change(key, { state: 'ready', note, ...fill(readText(text, file.name, ready.today), file.name, text, ready, here) });
+    change(key, { state: 'ready', note, ...fill(readText(text, file.name, ready.today, ready.cars), file.name, text, ready, here) });
   };
   const add = (files: File[]) => {
     const good = files.filter((f) => ACCEPT.test(f.name) && f.size > 0 && f.size <= 20 * 1024 * 1024);
@@ -75,7 +76,7 @@ export function Intake() {
     const here = current();
     const opts = intakeOptions().catch(() => null);
     void opts.then(setOptions);
-    const made = good.slice(0, 20).map((file): Paper => ({ key: (serial += 1), file, url: URL.createObjectURL(file), state: 'reading', note: '', text: '', menu: '', target: '', title: '', amount: '', on: '', type: '', period: '', how: 'attach' }));
+    const made = good.slice(0, 20).map((file): Paper => ({ key: (serial += 1), file, url: URL.createObjectURL(file), state: 'reading', note: '', text: '', menu: '', target: '', title: '', amount: '', on: '', type: '', period: '', car: '', how: 'attach' }));
     setPapers((all) => [...all.filter((p) => p.state !== 'saved'), ...made]);
     setChecked(false);
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -141,7 +142,7 @@ export function Intake() {
       const form = new FormData();
       form.set('file', p.file);
       form.set('masked', 'on');
-      for (const k of ['menu', 'target', 'title', 'amount', 'on', 'type', 'period', 'how'] as const) form.set(k, p[k]);
+      for (const k of ['menu', 'target', 'title', 'amount', 'on', 'type', 'period', 'car', 'how'] as const) form.set(k, p[k]);
       const result = await fileIn(form).catch(() => ({ ok: false as const, message: '저장하지 못했습니다. ERP가 켜져 있는지 확인하고 다시 눌러 주세요.' }));
       change(p.key, result.ok ? { state: 'saved', note: result.message, href: result.href } : { state: 'ready', note: result.message });
     }
@@ -168,7 +169,7 @@ export function Intake() {
           {blocked && <p role="alert" className="text-red-700">주민등록번호로 보이는 글자가 있는 파일은 가린 뒤에 넣을 수 있습니다.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-stone-500">글자는 이 PC 안에서 읽습니다. 파일을 밖으로 보내지 않습니다.</p>
             <div className="flex gap-2"><button type="button" onClick={() => picker.current?.click()} className={secondaryButton}>파일 더 넣기</button>
-              {waiting.length || busy ? <button type="button" disabled={busy || !checked || blocked || waiting.some((p) => !p.menu || !p.target)} onClick={() => void save()} className={primaryButton}>{busy ? '처리 중…' : `${waiting.length}건 저장`}</button> : <button type="button" onClick={close} className={primaryButton}>닫기</button>}</div></div>
+              {waiting.length || busy ? <button type="button" disabled={busy || !checked || blocked || waiting.some((p) => !p.menu || !p.target || (p.menu === 'car-care' && p.target === 'new' && (!p.car || !p.type)))} onClick={() => void save()} className={primaryButton}>{busy ? '처리 중…' : `${waiting.length}건 저장`}</button> : <button type="button" onClick={close} className={primaryButton}>닫기</button>}</div></div>
         </div>
       </dialog>
       {maskPaper?.doc && <MaskEditor doc={maskPaper.doc} onClose={() => setMasking(null)} onDone={async (boxes) => {
@@ -221,6 +222,8 @@ function PaperRow({ p, options, onChange, onAi, onMask, onRemove, onGo }: { p: P
               {!p.target && <option value="">고르세요</option>}{menu && canMake(menu) && <option value="new">새로 만들기</option>}
               {mine.map((t) => <option key={t.id} value={t.id}>{t.title}{isClosed(t) ? ' (완료됨)' : t.due_on ? ` (${t.due_on})` : ''}{t.files ? ` · 파일 ${t.files}` : ''}</option>)}</select></label>
             {p.target === 'new' && <label className={`${label} sm:col-span-2`}><span>업무 이름</span><input value={p.title} maxLength={200} onChange={(e) => onChange({ title: e.target.value })} className={input} /></label>}
+            {menu === 'car-care' && p.target === 'new' && <><label className={label}><span>차량</span><select value={p.car} onChange={(e) => onChange({ car: e.target.value })} className={input}><option value="">고르세요</option>{options?.cars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+              <label className={label}><span>구분</span><select value={p.type} onChange={(e) => onChange({ type: e.target.value })} className={input}><option value="">고르세요</option>{CARE_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label></>}
             {menu === 'taxes' && <><label className={label}><span>세금 종류</span><select value={p.type} onChange={(e) => onChange({ type: e.target.value })} className={input}><option value="">모름</option>{TAX_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
               <label className={label}><span>귀속 기간</span><input value={p.period} maxLength={100} onChange={(e) => onChange({ period: e.target.value })} className={input} /></label></>}
             {has('amount') && <label className={label}><span>금액(원)</span><input value={p.amount} inputMode="numeric" onChange={(e) => onChange({ amount: e.target.value })} className={input} /></label>}

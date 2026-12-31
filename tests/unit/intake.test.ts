@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canFinish, canMake, fillData, findAmount, findDay, matchTargets, readText, type Target } from '@/lib/intake';
-import { taxData, taxDue, taxPeriod, taxType } from '@/lib/taxes';
+import { nextTax, taxData, taxDue, taxPeriod, taxType } from '@/lib/taxes';
 
 const TODAY = '2026-12-31';
 describe('세금 이름만 적어도', () => {
@@ -13,6 +13,13 @@ describe('세금 이름만 적어도', () => {
     expect(taxPeriod('12월분', '2027-01-04')?.month).toBe('2026-12');
     expect(taxPeriod('1월분', '2027-01-04')?.month).toBe('2027-01');
     expect(taxPeriod('2025년 3월', TODAY)?.label).toBe('2025년 3월분');
+  });
+  it('사업·퇴직소득세도 원천세다', () => { expect([taxType('사업소득세'), taxType('퇴직소득세'), taxType('종합소득세')]).toEqual(['원천세', '원천세', undefined]); });
+  it('끝내면 만들 다음 달 업무', () => {
+    expect(nextTax('2026년 12월분 원천세 납부', { type: '원천세', period: '2026년 12월분' }, TODAY)).toEqual({ title: '2027년 1월분 원천세 납부', period: '2027년 1월분', type: '원천세', due_on: '2027-02-10' });
+    expect(nextTax('지방소득세 납부', { type: '지방소득세', period: '2027년 1월분' }, '2027-02-10')?.title).toBe('2027년 2월분 지방소득세 납부');
+    expect(nextTax('2기 부가세', { type: '부가가치세', period: '2026년 2기' }, TODAY)).toBeUndefined();
+    expect(nextTax('원천세', { type: '원천세' }, TODAY)).toBeUndefined();
   });
   it('원천세 기한은 다음 달 10일, 쉬는 날이면 다음 평일. 다른 세금은 채우지 않는다', () => {
     expect(taxDue('12월분 원천세 납부', TODAY)).toBe('2027-01-11'); // 1월 10일은 일요일
@@ -43,6 +50,16 @@ describe('서류 읽기', () => {
     expect(readText('교육 수료증', 'a.pdf', TODAY).elsewhere?.href).toBe('/training/sessions');
     expect(readText('사업자등록증', 'a.pdf', TODAY).elsewhere?.href).toBe('/corp/papers');
   });
+  it('회사 차 번호가 있으면 법인차량 내역, 자동차세는 세금', () => {
+    const cars = [{ id: 'car', plate: '12가 3456' }];
+    expect(readText('정비명세서\n차량번호 12가3456\n엔진오일 교환\n합계 88,000원', 'a.jpg', TODAY, cars)).toMatchObject({ menu: 'car-care', car: 'car', type: '오일 교환', amount: 88_000, done: true });
+    expect(readText('정비명세서\n차량번호 99나9999\n합계 88,000원', 'a.jpg', TODAY, cars).menu).not.toBe('car-care');
+    expect(readText('지방세 납부확인서\n세목 자동차세\n차량번호 12가3456\n납부금액 50,000원', 'a.jpg', TODAY, cars).menu).toBe('taxes');
+    expect(readText('자동차보험증권', 'a.pdf', TODAY)).toMatchObject({ menu: 'car-care', type: '보험 가입·갱신' });
+    const plan = target('plan', { menu: 'car-care', title: '오일 교환 · 가상차', equipment_id: 'car', data: { type: '오일 교환' } });
+    const reading = readText('차량번호 12가3456 엔진오일', 'a.jpg', TODAY, cars);
+    expect(matchTargets(reading, 'a.jpg', [plan, { ...plan, id: 'other', equipment_id: 'x' }, { ...plan, id: 'old', status: '완료' }], TODAY).map((t) => t.id)).toEqual(['plan']);
+  });
   it('파일 이름, 주민등록번호, 모르는 서류', () => {
     expect(readText('', '리프트 정기점검 결과.jpg', TODAY)).toMatchObject({ menu: 'inspections' });
     expect(readText('원천세 영수증 900101-1234567', 'a.jpg', TODAY).resident).toBe(true);
@@ -57,7 +74,7 @@ describe('서류 읽기', () => {
   });
 });
 
-const target = (id: string, more: Partial<Target>): Target => ({ id, menu: 'taxes', title: '', status: '예정', due_on: '2027-01-11', done_on: null, data: {}, files: 0, ...more });
+const target = (id: string, more: Partial<Target>): Target => ({ id, menu: 'taxes', title: '', status: '예정', due_on: '2027-01-11', done_on: null, data: {}, equipment_id: null, files: 0, ...more });
 describe('이을 업무 찾기', () => {
   const reading = readText(WONCHUN, 'a.jpg', TODAY);
   const list = [

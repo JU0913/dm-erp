@@ -12,7 +12,9 @@ import { hasResidentNo } from '@/lib/doc-engine/input';
 import { todayInSeoul } from '@/lib/effective';
 import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { canFinish, canMake, fillData, type Reading, type Target } from '@/lib/intake';
+import { carName, isCompanyCar, plate } from '@/lib/cars';
 import { createClient } from '@/lib/supabase/server';
+import { addNextTax } from '@/lib/tax-chain';
 import { dayOf, isClosed, isRegisterKey, workHref } from '@/lib/work';
 import { readFileNames, readWork, readWorkRecord } from '@/lib/work-data';
 import { attachFile, putFile, readUpload } from '@/lib/work-files';
@@ -23,7 +25,7 @@ const isAdmin = async () => (await requireUser()).role === 'admin';
 const open = (Object.entries(REGISTERS) as [RegisterKey, Register][]).filter(([, r]) => !r.area);
 const isOpen = (menu: string): menu is RegisterKey => isRegisterKey(menu) && open.some(([k]) => k === menu);
 
-export type IntakeOptions = { targets: Target[]; ai: boolean; today: string };
+export type IntakeOptions = { targets: Target[]; ai: boolean; today: string; cars: { id: string; plate: string; name: string }[] };
 /** 고를 수 있는 업무: 아직 안 끝난 것과 최근 넉 달 안에 끝낸 것. */
 export async function intakeOptions(): Promise<IntakeOptions | null> {
   if (!(await isAdmin())) return null;
@@ -33,8 +35,9 @@ export async function intakeOptions(): Promise<IntakeOptions | null> {
   const files = new Map<string, number>();
   for (const f of names) files.set(f.record_id, (files.get(f.record_id) ?? 0) + 1);
   const targets = records.filter((r) => isOpen(r.menu) && (!isClosed(r) || dayOf(r) >= addDays(today, -120)))
-    .map(({ id, menu, title, status, due_on, done_on, data }) => ({ id, menu, title, status, due_on, done_on, data, files: files.get(id) ?? 0 }));
-  return { targets, ai: aiReady(), today };
+    .map(({ id, menu, title, status, due_on, done_on, data, equipment_id }) => ({ id, menu, title, status, due_on, done_on, data, equipment_id, files: files.get(id) ?? 0 }));
+  const cars = records.filter((r) => isCompanyCar(r) && r.status !== '종료').map((r) => ({ id: r.id, plate: plate(r), name: carName(r) }));
+  return { targets, ai: aiReady(), today, cars };
 }
 
 export type FiledResult = { ok: true; href: string; message: string } | { ok: false; message: string };
@@ -66,6 +69,8 @@ export async function fileIn(form: FormData): Promise<FiledResult> {
   if (made && !canMake(menu)) return no(`'${register.label}'은 더 적을 칸이 있어 여기서 새로 만들 수 없습니다. 그 메뉴에서 먼저 등록해 주세요.`);
   if (made && (!title || title.length > 200)) return no('업무 이름을 200자 안으로 적어 주세요.');
   if (how === 'done' && !canFinish(menu)) return no('이 목록은 결과를 골라야 완료됩니다. 파일만 붙이고 그 기록에서 완료해 주세요.');
+  const car = text(form, 'car');
+  if (made && register.unit) { const unit = await readWorkRecord(supabase, car); if (!unit || !isCompanyCar(unit)) return no('차량을 골라 주세요. 목록에 없으면 차량 목록에 회사 차량으로 먼저 등록합니다.'); }
   const data = fillData(menu, record?.data ?? {}, read);
   const lacking = made && register.fields.find((f) => f.required && (data[f.key] ?? '') === '');
   if (lacking) return no(`${lacking.label}을(를) 적어 주세요.`);
@@ -75,7 +80,7 @@ export async function fileIn(form: FormData): Promise<FiledResult> {
   let id = record?.id ?? '';
   if (made) {
     const { data: site } = await supabase.from('sites').select('id').eq('status', '운영').is('deleted_at', null).order('sort').limit(1).maybeSingle();
-    const { data: row, error } = await supabase.from('work_records').insert({ menu, title, status: register.kind === 'task' ? '진행 중' : '사용 중', due_on: register.kind === 'task' ? on || today : null, data, site_id: site?.id ?? null }).select('id').single();
+    const { data: row, error } = await supabase.from('work_records').insert({ menu, title, status: register.kind === 'task' ? '진행 중' : '사용 중', due_on: register.kind === 'task' ? on || today : null, data, equipment_id: register.unit ? car : null, site_id: site?.id ?? null }).select('id').single();
     if (error) return no('저장하지 못했습니다. 다시 시도해 주세요.');
     id = row.id;
   } else if (!isClosed(record!)) {
@@ -85,12 +90,14 @@ export async function fileIn(form: FormData): Promise<FiledResult> {
   const href = workHref({ id, menu });
   const name = made ? title : record!.title;
   if (!(await attachFile(supabase, id, stored))) return no(`'${name}' 기록은 저장했지만 파일을 붙이지 못했습니다. 기록을 열어 다시 올려 주세요.`);
+  let nextMade: string | undefined;
   if (how === 'done' && !(record && isClosed(record))) {
     const { error } = await supabase.rpc('finish_work', { target: id, finished: on || today, basis: '첨부 파일', basis_note: '', place: '', next_due: null, next_data: null });
     if (error) return no(`'${name}'에 파일은 붙였지만 완료로 바꾸지 못했습니다. 기록을 열어 완료해 주세요.`);
+    nextMade = await addNextTax(supabase, { menu, title: name, data, risk: record?.risk ?? '보통', owner_id: record?.owner_id ?? null }, today).catch(() => undefined);
   }
   revalidatePath('/', 'layout');
-  return { ok: true, href, message: `${register.label} · ${name}${how === 'done' ? ' · 완료' : how === 'progress' && !(record && isClosed(record)) ? ' · 진행 중' : ''}` };
+  return { ok: true, href, message: `${register.label} · ${name}${how === 'done' ? ' · 완료' : how === 'progress' && !(record && isClosed(record)) ? ' · 진행 중' : ''}${nextMade ? `. 다음 달 '${nextMade}'도 만들었습니다` : ''}` };
 }
 
 export type AiResult = { ok: true; reading: Reading } | { ok: false; message: string };

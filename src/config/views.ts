@@ -84,6 +84,7 @@ export const VIEWS: Record<RegisterKey, View> = {
   leads: { kind: 'board', by: 'outcome', columns: ['상담 중', '입고', '취소'], blank: '새 문의', show: ['route', 'person'] },
   supplies: { kind: 'shelves', by: 'place', show: ['type', 'amount_text'] },
   vehicles: { kind: 'slots' },
+  'car-care': { kind: 'history', show: ['type', 'partner'] },
   postings: { kind: 'shelves', by: 'type', show: ['place', 'on'] },
   notices: { kind: 'board', show: ['target'] },
   promo: { kind: 'papers' },

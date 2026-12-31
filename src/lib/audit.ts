@@ -26,6 +26,7 @@ export const TABLE_LABEL: Record<string, string> = {
   leave_grants: '연차 부여',
   leave_entries: '연차 기록',
   tasks: '할 일',
+  task_repeats: '되풀이되는 할 일',
   training_courses: '교육 기준',
   training_targets: '교육 대상 구분',
   training_plans: '교육 일정',
