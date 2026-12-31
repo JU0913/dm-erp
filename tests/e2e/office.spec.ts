@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   await login(page, 'admin@example.test');
 });
 
+const bottoms = (at: Record<string, number[]>) => ['오늘의 주요 업무', '최근 처리한 일', '빠른 업무등록'].map((k) => at[k][1]);
 async function remove(page: Page, url: string) {
   await page.goto(url);
   await page.getByLabel('상세').getByRole('button', { name: '삭제' }).first().click();
@@ -150,7 +151,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(detail.getByRole('link', { name: '완료 처리' })).toBeVisible();
 
   // 첨부
-  await detail.getByText('파일 올리기').click();
+  await detail.getByText('읽지 않고 파일만 올리기').click();
   await detail.getByLabel(/PDF나 사진/).setInputFiles({ name: '가상사진.png', mimeType: 'image/png', buffer: PNG });
   await detail.getByLabel(/직접 확인했습니다/).check();
   await detail.getByRole('button', { name: '올리기' }).click();
@@ -333,6 +334,15 @@ for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950]]) {
           return !rows.length || rows.at(-1)!.getBoundingClientRect().bottom > box.bottom + 2 ? [list.closest('section')!.getAttribute('aria-label')] : [];
         }));
         expect(cut, `${name} 잘린 카드`).toEqual([]);
+      }
+      // 홈은 나란히 놓인 카드끼리 위아래가 맞는다
+      if (name === 'home' || name === 'long') {
+        const at = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('main section[aria-label]')].filter((e) => (e as HTMLElement).offsetParent).map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label')!, [Math.round(b.top), Math.round(b.bottom)]]; })));
+        const list = bottoms(at);
+        expect(at['법정업무 기한'], `${name} 법정업무 기한과 달력`).toEqual(at['예정된 일정']);
+        if (at['다가오는 일정']) { expect(at['받을 서류']).toEqual(at['다가오는 일정']); expect(at['최근 처리한 일']).toEqual(at['빠른 업무등록']); }
+        expect(new Set(list).size, `${name} 맨 아래 줄 ${list}`).toBe(1);
+        expect(Object.keys(at)).not.toContain('중요 이메일');
       }
       // 여섯 주짜리 달도 달력이 잘리지 않는다
       if (name === 'home' || name === 'long') expect(await page.locator('[data-part=days]:visible').evaluate((d) => d.scrollHeight - d.clientHeight), name).toBeLessThanOrEqual(1);

@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { NoAccess } from '@/components/no-access';
 import { sectionTitle, td, th } from '@/components/ui/board';
 import { Fields } from '@/components/ui/fields';
+import { IntakeBox } from '@/components/intake-box';
 import { MaskFileInput } from '@/components/ui/mask-file';
 import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { Badge, Loading, SplitView } from '@/components/ui/split-view';
@@ -31,6 +32,7 @@ import { candidates, isCheckup, readRoster, rosterSummary } from '@/lib/checkup'
 import { newCheckHref } from '@/lib/checks';
 import { readPeople } from '@/lib/training-data';
 import { sharedIn } from '@/lib/tbm';
+import { canFinish } from '@/lib/intake';
 import { canSeeWork, readFileNames, readWork, readWorkFiles } from '@/lib/work-data';
 import { toggleGrant } from '../../settings/users/actions';
 import { CheckForm } from '../check-form';
@@ -204,8 +206,9 @@ async function Detail({ record, register, all, today, people }: { record: WorkRe
             ))}
           </ul>
         )}
+        {!register.area && record.menu !== 'msds' && <div className="mt-2"><IntakeBox title={isClosed(record) ? '서류를 끌어다 놓으세요' : canFinish(record.menu) ? '영수증·확인서를 끌어다 놓으면 완료까지 처리합니다' : '서류나 사진을 끌어다 놓으세요'}>읽은 내용을 보고 저장합니다. 눌러서 고를 수도 있습니다.</IntakeBox></div>}
         <details className="mt-2 text-sm">
-          <summary className="min-h-10 cursor-pointer py-2 font-medium text-orange-700">파일 올리기 (필요할 때만)</summary>
+          <summary className="min-h-10 cursor-pointer py-2 font-medium text-orange-700">{register.area || record.menu === 'msds' ? '파일 올리기 (필요할 때만)' : '읽지 않고 파일만 올리기'}</summary>
           <SaveForm key={files.length} action={addWorkFile} submitLabel="올리기">
             <input type="hidden" name="id" value={record.id} />
             {record.menu === 'msds' ? <label className={label}><span>MSDS 파일 (PDF, 20MB까지)</span><input name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp" className="block w-full text-sm font-normal" /></label> : <MaskFileInput label="PDF나 사진 (20MB까지)" />}

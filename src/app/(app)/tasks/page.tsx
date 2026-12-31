@@ -6,7 +6,7 @@ import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { listBox, ListLink, Loading, SplitView } from '@/components/ui/split-view';
 import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
-import { formatDay } from '@/lib/dates';
+import { addDays, formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { accidentId, accidentPath, CUT_PATH, cutYear } from '@/lib/accidents';
 import { createClient } from '@/lib/supabase/server';
@@ -21,6 +21,7 @@ import { buildCalendar, calendarDays, isEvent, isMonth } from '@/lib/calendar';
 import { readGoogle } from '@/lib/calendar-sync';
 import { googleDayUrl, type GoogleEvent } from '@/lib/google-events';
 import { moveTask } from '@/app/(app)/work/actions';
+import { DueField } from '@/components/office/due-field';
 import { MenuSelect } from '@/components/office/menu-select';
 import { INSURANCE_SITE } from '@/config/sites';
 import { readHolidays } from '@/lib/leave-data';
@@ -43,6 +44,7 @@ async function getLinks() {
 
 async function TaskForm({ today, task }: { today: string; task?: Task }) {
   const { screens, documents } = await getLinks();
+  const off = task ? [] : (await readHolidays(await createClient(), today, addDays(today, 75))).map((h) => h.day);
   return (
     <>
       <h2 className="mb-4 text-lg font-bold">{task ? '할 일 수정' : '할 일 추가'}</h2>
@@ -52,7 +54,7 @@ async function TaskForm({ today, task }: { today: string; task?: Task }) {
         {!task && <label className="block space-y-1.5 text-sm font-medium"><span>넣을 목록</span><MenuSelect className={input} empty="할 일에만 넣기" /><span className="block font-normal text-stone-500">이름을 보고 골라 둡니다. 목록에 넣어도 할 일과 달력에 함께 나옵니다.</span></label>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium"><span>시작일<span className="text-red-700"> (필수)</span></span><input name="start_on" type="date" required defaultValue={task?.start_on ?? task?.due_on ?? today} className={input} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>마감일<span className="text-red-700"> (필수)</span></span><input name="due_on" type="date" required defaultValue={task?.due_on} className={input} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>마감일<span className="text-red-700"> (필수)</span></span>{task ? <input name="due_on" type="date" required defaultValue={task?.due_on} className={input} /> : <DueField today={today} off={off} className={input} />}</label>
         </div>
         <label className="block space-y-1.5 text-sm font-medium"><span>위험도 (늦었을 때의 피해)</span>
           <select name="risk" defaultValue={task?.risk ?? '보통'} className={input}>

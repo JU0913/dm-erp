@@ -47,3 +47,14 @@ export async function readCheckRows(supabase: Client, records: WorkRecord[]) {
   const [files, health] = await Promise.all([readFileNames(supabase), canSeeWork(supabase, 'health-checks')]);
   return checkRows(records, files, (menu) => menu !== 'health-checks' || health);
 }
+/** 고른 메뉴들의 첨부와 그 기록. 볼 수 없는 기록은 RLS가 뺀다. */
+export async function readFilesOf(supabase: Client, menus: string[]): Promise<{ file: WorkFile; record: WorkRecord }[]> {
+  const rows: { file: WorkFile; record: WorkRecord }[] = [];
+  for (;;) {
+    const { data, error } = await supabase.from('work_files').select(`id, record_id, name, files(mime, size, storage_path), work_records!inner(${WORK_COLUMNS}, deleted_at)`).in('work_records.menu', menus)
+      .is('deleted_at', null).is('work_records.deleted_at', null).order('created_at').order('id').range(rows.length, rows.length + PAGE - 1);
+    if (error) throw new Error('첨부파일을 읽지 못했습니다.');
+    rows.push(...(data as unknown as (WorkFile & { work_records: WorkRecord })[]).map(({ work_records, ...file }) => ({ file, record: work_records })));
+    if (data.length < PAGE) return rows;
+  }
+}

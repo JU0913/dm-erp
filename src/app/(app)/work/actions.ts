@@ -12,6 +12,7 @@ import { RESIDENT_NO_ERROR } from '@/lib/employees';
 import { createClient } from '@/lib/supabase/server';
 import { isQuick, openHref } from '@/lib/quick';
 import { RISKS, type Risk } from '@/lib/tasks';
+import { taxData } from '@/lib/taxes';
 import { canRepeat, carryOver, checkFinish, hasCardNo, isRegisterKey, PAPERS, workHref } from '@/lib/work';
 import { canSeeWork, readWorkFiles, readWorkRecord } from '@/lib/work-data';
 import { attachFile, putFile, readUpload } from '@/lib/work-files';
@@ -158,7 +159,7 @@ async function putInMenu(menu: string, v: { title: string; due_on: string; risk:
   if (!isQuick(menu)) redirect(openHref(menu, v.title, v.due_on));
   const supabase = await createClient();
   const { data: site } = await supabase.from('sites').select('id').eq('status', '운영').is('deleted_at', null).order('sort').limit(1).maybeSingle();
-  const { data, error } = await supabase.from('work_records').insert({ menu, title: v.title, due_on: v.due_on, risk: v.risk, note: v.note ?? '', site_id: site?.id ?? null }).select('id');
+  const { data, error } = await supabase.from('work_records').insert({ menu, title: v.title, due_on: v.due_on, risk: v.risk, note: v.note ?? '', site_id: site?.id ?? null, ...(menu === 'taxes' && { data: taxData(v.title, todayInSeoul()) }) }).select('id');
   if (error || !data.length) return fail(SAVE_FAILED);
   refresh();
   return { ok: true, message: data[0].id };
