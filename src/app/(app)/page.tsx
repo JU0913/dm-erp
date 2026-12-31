@@ -1,29 +1,30 @@
-import { CalendarDays, Plus } from 'lucide-react';
+import { AlarmClock, CalendarDays, CircleCheckBig, ListTodo, Reply, Scale, Users, Wrench } from 'lucide-react';
 import Link from 'next/link';
+import { AddTask } from '@/components/office/add-task';
 import { MonthCard } from '@/components/office/month-card';
-import { QuickAdd } from '@/components/office/quick-add';
-import { TaskTable } from '@/components/office/task-table';
+import { TaskList } from '@/components/office/task-list';
 import { TbmAuto } from '@/components/work/tbm-auto';
-import { Lines, Metrics, PageHead, Panel } from '@/components/ui/board';
+import { areaGap, Card, cardGap, pagePad, PageTitle, Rows, Stats } from '@/components/ui/blocks';
 import { Loading } from '@/components/ui/split-view';
-import { fitPage, primaryButton, secondaryButton } from '@/components/ui/styles';
+import { secondaryButton } from '@/components/ui/styles';
+import { Tabs } from '@/components/ui/tabs';
 import { REGISTERS, type Register } from '@/config/registers';
 import { requireUser } from '@/lib/auth';
 import { buildCalendar, calendarDays, entriesOf, isMonth } from '@/lib/calendar';
 import { readGoogle } from '@/lib/calendar-sync';
 import { isDate } from '@/lib/company';
-import { addDays, addMonths, formatDay } from '@/lib/dates';
+import { addDays, addMonths, formatDay, shortDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { readHolidays } from '@/lib/leave-data';
-import { isLegal, monthRate, pickItems, recentDone, screenOf } from '@/lib/office';
+import { isLegal, monthRate, pickItems, recentDone } from '@/lib/office';
 import { createClient } from '@/lib/supabase/server';
 import { readBoard } from '@/lib/task-data';
-import { byDday, dday, itemHref } from '@/lib/tasks';
-import { byUrgency, isClosed, workHref } from '@/lib/work';
+import { byDday, itemHref, type Item } from '@/lib/tasks';
+import { byUrgency, isClosed, needsAction, ofMenu, workHref } from '@/lib/work';
 import { readWork } from '@/lib/work-data';
 
-const TOP = 18; // 큰 화면에서 카드에 들어갈 수 있는 최대 줄 수
-const LINES = 10;
+/** 처음에 보여줄 줄 수. 나머지는 전체 보기에서 본다. */
+const LIMIT = 7;
 const LEGAL = new Set((Object.entries(REGISTERS) as [string, Register][]).filter(([, r]) => r.legal).map(([k]) => k));
 type Params = Promise<{ m?: string; day?: string }>;
 
@@ -42,58 +43,69 @@ async function AdminHome({ name, params }: { name: string; params: Awaited<Param
   const days = calendarDays(month);
   const holidays = await readHolidays(supabase, days[0], days.at(-1)!);
   const google = await readGoogle(supabase);
-  // 달력 아래에 놓을 앞으로 한 달의 휴일, 일정, 마감. 오늘 것은 '오늘의 주요 업무'에 있다.
+  // 달력 아래에 놓을 앞으로 한 달의 휴일과 일정. 할 일의 마감은 왼쪽 목록에 있어 여기에 다시 적지 않는다.
   const until = addDays(today, 31);
   const [ahead, off] = [[today.slice(0, 7), addMonths(`${today.slice(0, 7)}-01`, 1).slice(0, 7)], await readHolidays(supabase, today, until)];
-  const upcoming = ahead.flatMap((m) => buildCalendar(m, board, off, google)).filter((d) => d.inMonth && d.day > today && d.day <= until).flatMap((d) => {
-    const right = `${Number(d.day.slice(5, 7))}.${Number(d.day.slice(8))}`;
-    return [...(d.holiday ? [{ key: `${d.day}-off`, href: `/?day=${d.day}`, title: `${d.holiday} (쉬는 날)`, right }] : []), ...entriesOf(d).map((e) => ({ key: `${d.day}-${e.key}`, href: e.href, title: e.title, right }))];
-  }).slice(0, LINES);
+  const upcoming = ahead.flatMap((m) => buildCalendar(m, board, off, google)).filter((d) => d.inMonth && d.day > today && d.day <= until).flatMap((d) => [
+    ...(d.holiday ? [{ key: `${d.day}-off`, href: `/?m=${d.day.slice(0, 7)}&day=${d.day}`, title: `${d.holiday} (쉬는 날)`, right: shortDay(d.day) }] : []),
+    ...entriesOf(d).filter((e) => e.kind !== 'task').map((e) => ({ key: `${d.day}-${e.key}`, href: e.href, title: e.title, right: shortDay(d.day) })),
+  ]).slice(0, 3);
   const count = (f: Parameters<typeof pickItems>[1]) => pickItems(board, f, today).length;
   const main = [...board.overdue, ...board.now].sort(byDday);
-  // 시작일이 안 된 일은 숫자에 세지 않고, 자리가 남을 때만 아래에 이어서 보여준다.
-  const next = main.length < TOP - 1 ? [...board.soon, ...board.later].slice(0, Math.min(8, TOP - 1 - main.length)) : [];
-  const legal = [...board.overdue, ...board.now, ...board.soon, ...board.later].filter((i) => isLegal(i, LEGAL)).sort((a, b) => a.by.localeCompare(b.by)).slice(0, LINES);
+  const next = [...board.soon, ...board.later].sort(byDday);
+  const waiting = ofMenu(records, 'requests').filter((r) => !isClosed(r)).sort(byUrgency);
+  const requests = waiting.map((r): Item => ({ ref: `work:${r.id}`, title: r.title, risk: r.risk, from: r.due_on ?? today, by: r.due_on ?? today, due: r.due_on ?? today, href: workHref(r), menu: r.menu }));
+  const legal = [...main, ...next].filter((i) => isLegal(i, LEGAL)).sort((a, b) => a.by.localeCompare(b.by) || Number(b.risk === '높음') - Number(a.risk === '높음'));
   const papers = records.filter((r) => r.paper === '받을 예정').sort(byUrgency);
+  const done = recentDone(board, records, 3);
   const tbm = records.find((r) => r.menu === 'tbm' && r.due_on === today && !isClosed(r));
+  const late = waiting.filter((r) => r.due_on && r.due_on < today).length;
+  const fix = records.filter((r) => needsAction(r, records)).length;
   const rate = monthRate(board, records, today);
+  // 저장된 기록에서 센 것만 적는다. AI가 쓴 글이 아니다.
+  const brief = [
+    ...(board.overdue.length ? [{ key: 'overdue', href: '/tasks?f=overdue', icon: AlarmClock, text: `기한 초과 ${board.overdue.length}건`, alert: true }] : []),
+    ...(late ? [{ key: 'late', href: '/work/requests?state=overdue', icon: Reply, text: `회신이 늦어진 요청 ${late}건`, alert: true }] : []),
+    ...(fix ? [{ key: 'fix', href: '/work?state=action', icon: Wrench, text: `조치가 필요한 점검 ${fix}건`, alert: true }] : []),
+    ...(legal[0] ? [{ key: 'legal', href: itemHref(legal[0]), icon: Scale, text: `가장 가까운 법정 기한은 ${legal[0].title}, ${shortDay(legal[0].by)}`, alert: false }] : []),
+    ...(tbm ? [{ key: 'tbm', href: '/work/tbm', icon: Users, text: `오늘 TBM 주제는 ${tbm.title}`, alert: false }] : []),
+  ];
   return (
-    <div className={fitPage}>
+    <div className={pagePad}>
       <TbmAuto />
-      <PageHead title={`${name} 님, ${greeting()}`} sub={<>{formatDay(today)} · 오늘 할 일 <strong>{count('today')}건</strong>{board.overdue.length > 0 && <> · <Link href="/tasks?f=overdue" className="hover:underline">기한 초과 <strong className="text-red-700">{board.overdue.length}건</strong></Link></>}{tbm && <> · 오늘 TBM <Link href="/work/tbm" className="font-semibold text-orange-700 hover:underline">{tbm.title}</Link></>}</>}
-        actions={<><Link href="/tasks" className={secondaryButton}><CalendarDays aria-hidden className="size-4" />일정 보기</Link><Link href="/tasks?new" className={primaryButton}><Plus aria-hidden className="size-4" />업무 등록</Link></>} />
-      <div className="grid grid-cols-1 gap-4 fit:min-h-0 fit:flex-1 fit:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_20rem] fit:grid-rows-[minmax(0,1fr)] fit:gap-3 2xl:fit:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_23rem]">
-        <div className="min-w-0 space-y-4 fit:flex fit:min-h-0 fit:flex-col fit:space-y-0">
-          <Metrics label="오늘의 숫자" items={[
-            { label: '오늘 할 일', value: count('today'), unit: '건', note: '시작일이 된 일', href: '/tasks?f=today' },
-            { label: '긴급 업무', value: count('urgent'), unit: '건', note: '위험 높음·3일 안', href: '/tasks?f=urgent', alert: true },
-            { label: '이번 달 완료율', value: rate.percent ?? '-', unit: rate.percent === null ? '' : '%', note: `${rate.done} / ${rate.total}건`, percent: rate.percent ?? 0, href: '/tasks?f=done' },
+      <PageTitle title={`${name} 님, ${greeting()}`} sub={formatDay(today)} actions={<><Link href="/tasks" className={secondaryButton}><CalendarDays aria-hidden className="size-4" />일정 보기</Link><AddTask today={today} /></>} />
+      <div className={`grid grid-cols-1 items-start ${areaGap} xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]`}>
+        <div className={`grid min-w-0 grid-cols-1 ${areaGap}`}>
+          <Stats label="오늘의 숫자" items={[
+            { label: '오늘 할 일', value: count('today'), unit: '건', note: '시작일이 된 일', href: '/tasks?f=today', icon: ListTodo },
+            { label: '긴급 업무', value: count('urgent'), unit: '건', note: '중요도 높음·3일 안', href: '/tasks?f=urgent', icon: AlarmClock, alert: true },
+            { label: '이번 달 완료율', value: rate.percent ?? '-', unit: rate.percent === null ? '' : '%', note: `${rate.done} / ${rate.total}건`, percent: rate.percent ?? 0, href: '/tasks?f=done', icon: CircleCheckBig },
           ]} />
-          <Panel className="fit:flex-1" title="오늘의 주요 업무" note={`${main.length}건 · 기한 순서`} more={{ href: '/tasks?f=open', label: '전체 업무 보기' }}>
-            <TaskTable items={main.slice(0, TOP)} next={next} today={today} empty="지금 할 일이 없습니다." dept />
-          </Panel>
+          <Tabs label="업무 목록" first={main.length || !next.length ? 'main' : 'next'} tabs={[
+            { key: 'main', label: '오늘의 주요 업무', count: main.length, panel: <TaskList items={main} today={today} limit={LIMIT} empty="지금 할 일이 없습니다. '다가오는 업무'에서 다음 일을 볼 수 있습니다." more="/tasks?f=open" /> },
+            { key: 'next', label: '다가오는 업무', count: next.length, panel: <TaskList items={next} today={today} limit={LIMIT} empty="아직 시작하지 않은 일이 없습니다." more="/tasks?f=open" /> },
+            { key: 'wait', label: '회신 대기', count: requests.length, panel: <TaskList items={requests} today={today} limit={LIMIT} empty="회신을 기다리는 요청이 없습니다. 법무사, 세무사, 점검업체에 맡긴 일은 거래처·고객관리의 '외부기관 요청·회신'에 적으면 여기에 나옵니다." more="/work/requests" column={{ label: '요청한 기관', of: Object.fromEntries(waiting.map((r) => [`work:${r.id}`, String(r.data.partner ?? '')])) }} /> },
+          ]} />
+          <Card title="법정업무 기한" note={`${legal.length}건 · 가까운 순서`} more={{ href: '/tasks?f=open', label: '전체 보기' }} empty={legal.length ? undefined : '등록한 법정 기한이 없습니다'}>
+            <TaskList items={legal.slice(0, 5)} today={today} limit={5} />
+          </Card>
         </div>
-        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 fit:min-h-0 fit:grid-cols-1 fit:grid-rows-3 fit:gap-3">
-          <Panel title="법정업무 기한" note="가까운 순서" more={{ href: '/tasks?f=open', label: '전체 보기' }}>
-            <Lines base={5} empty="등록한 법정 기한이 없습니다." items={legal.map((i) => ({ key: i.ref, href: itemHref(i), title: i.title, sub: screenOf(i)?.label, right: i.by, badge: dday(i, today) }))} />
-          </Panel>
-          <Panel title="받을 서류" note={`${papers.length}건`} more={{ href: '/work?state=paper', label: '전체 보기' }}>
-            <Lines base={5} empty="받을 예정인 종이 서류가 없습니다." items={papers.slice(0, LINES).map((r) => ({ key: r.id, href: workHref(r), title: r.title, sub: (REGISTERS[r.menu] as Register).label, right: r.due_on ?? undefined }))} />
-          </Panel>
-          <Panel title="최근 처리한 일" className="md:col-span-2 fit:col-span-1" more={{ href: '/tasks?f=done', label: '이번 달' }}>
-            <Lines base={5} empty="아직 처리한 일이 없습니다." items={recentDone(board, records, LINES).map((r) => ({ key: r.key, href: r.href, title: r.title, sub: r.label, right: r.day }))} />
-          </Panel>
-        </div>
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 fit:flex fit:min-h-0 fit:flex-col fit:items-stretch fit:gap-3">
-          <MonthCard className="fit:flex-1 tall:flex-none" month={month} day={day} today={today} days={buildCalendar(month, board, holidays, google)} />
-          <Panel title="다가오는 일정" note="한 달 안" className="fit:hidden tall:flex tall:flex-1" more={{ href: '/tasks', label: '전체 보기' }}>
-            <Lines base={5} empty="한 달 안에 잡힌 일정이 없습니다." items={upcoming} />
-          </Panel>
-          <Panel title="빠른 업무등록" className="fit:shrink-0"><QuickAdd today={today} /></Panel>
-          <Panel title="중요 이메일" note="메일 연결 전" className="fit:shrink-0" more={{ href: '/tasks?new', label: '할 일로 등록' }}>
-            <div className="space-y-1 px-4 py-3 text-sm fit:hidden"><p>회사 메일을 아직 연결하지 않아 보여줄 메일이 없습니다.</p>
-              <p className="text-stone-600">그동안 메일로 온 일은 할 일로 등록해 두면 기한을 챙길 수 있습니다.</p></div>
-          </Panel>
+        <div className={`grid min-w-0 grid-cols-1 items-start ${cardGap} md:grid-cols-2 xl:grid-cols-1`}>
+          <Card title="오늘 브리핑" note="저장된 기록 기준" className="md:col-span-2 xl:col-span-1" empty={brief.length ? undefined : '급히 챙길 일이 없습니다'}>
+            <ul className="px-2 py-2">{brief.map(({ icon: Icon, ...b }) => <li key={b.key}><Link href={b.href} className="flex min-h-10 items-start gap-3 rounded-xl px-3 py-2 text-sm hover:bg-orange-50"><Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${b.alert ? 'text-red-700' : 'text-stone-500'}`} /><span className={b.alert ? 'font-medium text-red-800' : ''}>{b.text}</span></Link></li>)}</ul>
+          </Card>
+          <MonthCard month={month} day={day} today={today} days={buildCalendar(month, board, holidays, google)} upcoming={upcoming} />
+          <div className={`grid min-w-0 grid-cols-1 ${cardGap}`}>
+            <Card title="기다리는 회신·서류">
+              <Rows items={[
+                { key: 'wait', href: '/work/requests', title: '외부기관 회신', right: waiting.length ? `${waiting.length}건${late ? ` · 늦어진 것 ${late}건` : ''}` : '없음' },
+                { key: 'paper', href: '/work?state=paper', title: '받을 서류', right: papers.length ? `${papers.length}건` : '없음' },
+              ]} />
+            </Card>
+            <Card title="최근 완료 업무" more={{ href: '/tasks?f=done', label: '이번 달' }} empty={done.length ? undefined : '아직 없습니다'}>
+              <Rows items={done.map((r) => ({ key: r.key, href: r.href, title: r.title, right: r.day.slice(0, 4) === today.slice(0, 4) ? shortDay(r.day) : r.day }))} />
+            </Card>
+          </div>
         </div>
       </div>
     </div>
@@ -105,11 +117,11 @@ async function Home({ searchParams }: { searchParams: Params }) {
   if (user.role === 'admin') return <AdminHome name={user.name.split('@')[0]} params={await searchParams} />;
   const { data } = await (await createClient()).from('documents').select('id, title, doc_no, issued_on').eq('status', 'issued').order('issued_at', { ascending: false }).limit(16);
   return (
-    <div className={fitPage}>
-      <PageHead title={`${user.name.split('@')[0]} 님, ${greeting()}`} sub={formatDay(todayInSeoul())} />
-      <Panel title="최근 발행 문서" className="fit:flex-1" more={{ href: '/documents', label: '전체 보기' }}>
-        <Lines base={5} empty="발행한 문서가 없습니다." items={(data ?? []).map((d) => ({ key: d.id, href: `/documents?id=${d.id}`, title: d.title, sub: d.doc_no ?? undefined, right: d.issued_on }))} />
-      </Panel>
+    <div className={pagePad}>
+      <PageTitle title={`${user.name.split('@')[0]} 님, ${greeting()}`} sub={formatDay(todayInSeoul())} />
+      <Card title="최근 발행 문서" more={{ href: '/documents', label: '전체 보기' }} empty={data?.length ? undefined : '발행한 문서가 없습니다'}>
+        <Rows items={(data ?? []).map((d) => ({ key: d.id, href: `/documents?id=${d.id}`, title: d.title, sub: d.doc_no ?? undefined, right: shortDay(d.issued_on) }))} />
+      </Card>
     </div>
   );
 }

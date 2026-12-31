@@ -78,6 +78,7 @@ export const VIEWS: Record<RegisterKey, View> = {
   'fire-electric': { kind: 'clock', how: '점검' },
   'repair-changes': { kind: 'history', show: ['agency', 'on'] },
   technicians: { kind: 'contacts', lines: ['type', 'license', 'acquired_on'] },
+  requests: { kind: 'board', show: ['partner', 'fee'] },
   partners: { kind: 'contacts', lines: ['person', 'email', 'address'], call: 'phone' },
   insurers: { kind: 'contacts', lines: ['type', 'person', 'fax'], call: 'phone' },
   customers: { kind: 'contacts', lines: ['car_no', 'car', 'visited'], call: 'phone' },

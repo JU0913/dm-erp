@@ -70,7 +70,7 @@ export const menuGroups: MenuGroup[] = [
     area('facility', '시설·설비·법정검사', reg('equipment'), reg('inspections'), reg('maintenance'), reg('fire-electric')),
     area('license', '정비업 인허가', reg('repair-changes'), reg('technicians')),
   ] },
-  { id: 'partner', label: '거래처·고객관리', nodes: [reg('partners'), reg('insurers'), reg('customers'), reg('leads', '영업·고객유입 현황')] },
+  { id: 'partner', label: '거래처·고객관리', nodes: [reg('partners'), reg('requests'), reg('insurers'), reg('customers'), reg('leads', '영업·고객유입 현황')] },
   { id: 'general', label: '총무·홍보관리', nodes: [
     reg('supplies'), tabs('주차·차량관리', reg('vehicles', '차량 목록'), ready('parking', '주차증 신청서', '/work/vehicles/parking', ADMIN)),
     tabs('게시·비치 서류', ready('posting-board', '게시 현황', '/postings', ADMIN), reg('postings', '전체 목록')), reg('notices'),

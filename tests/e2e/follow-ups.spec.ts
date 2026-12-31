@@ -7,9 +7,10 @@ const main = (page: Page) => page.getByRole('main');
 const remove = async (page: Page, url: string) => { await page.goto(url); await page.getByLabel('상세').getByRole('button', { name: '삭제', exact: true }).click(); await expect(page).not.toHaveURL(url); };
 test.beforeEach(async ({ page }) => { page.on('dialog', (d) => d.accept()); await login(page, 'admin@example.test'); });
 
-test('빠른 업무등록이 이름에 맞는 목록으로 들어간다', async ({ page }) => {
+test('업무 등록 창이 이름에 맞는 목록으로 들어간다', async ({ page }) => {
   const title = `가상 원천세 납부 ${run}`;
-  const quick = page.getByRole('region', { name: '빠른 업무등록' });
+  await page.getByRole('button', { name: '업무 등록' }).click();
+  const quick = page.getByRole('dialog', { name: '업무 등록' });
   await quick.getByLabel('업무 이름').fill(title);
   await expect(quick.getByLabel('넣을 목록')).toHaveValue('taxes');
   await quick.getByLabel('마감일').fill(day(5));
@@ -25,7 +26,8 @@ test('빠른 업무등록이 이름에 맞는 목록으로 들어간다', async 
 });
 
 test('더 적을 것이 있는 목록은 이름과 날짜가 채워진 등록 화면이 열린다', async ({ page }) => {
-  const quick = page.getByRole('region', { name: '빠른 업무등록' });
+  await page.getByRole('button', { name: '업무 등록' }).click();
+  const quick = page.getByRole('dialog', { name: '업무 등록' });
   await quick.getByLabel('업무 이름').fill(`가상 리프트 점검 ${run}`);
   await quick.getByLabel('마감일').fill(day(9));
   await quick.getByRole('button', { name: '등록' }).click();

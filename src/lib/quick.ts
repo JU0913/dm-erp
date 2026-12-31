@@ -6,6 +6,7 @@ import { QUICK_MENUS } from '@/lib/work';
 type Rule = [RegExp, RegisterKey, CheckKey?];
 /** 위에서부터 먼저 맞는 것을 쓴다. 좁은 말을 위에 둔다. */
 const RULES: Rule[] = [
+  [/(법무사|세무사|노무사|변호사|조합|대행|업체|기관).*(요청|문의|의뢰|회신)/, 'requests'],
   [/정비업.*(등록|변경|신고)/, 'repair-changes'], [/등기|임원.*(변경|선임)|중임/, 'registry-changes'], [/주주총회|주총|이사회/, 'meetings'], [/소송|분쟁|내용증명|조정 ?기일/, 'disputes'],
   [/4대 ?보험|건강보험|국민연금|고용보험|산재보험|(취득|상실) ?신고/, 'insurance'], [/부가세|부가가치세|원천세|지방소득세|법인세|주민세|세무|세금 ?(신고|납부)/, 'taxes'],
   [/세금계산서|미수금|입금|매출|매입|수금/, 'sales'], [/결산|자금 ?계획/, 'closing'], [/대출|이자/, 'loans'], [/카드/, 'cards'], [/월세|관리비|렌탈|통신비/, 'fixed-costs'], [/지출|결제|대금/, 'expenses'],

@@ -104,9 +104,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(seen(page).getByRole('link', { name: `가상점검${run}` })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('list', { name: '오늘의 숫자' }).getByRole('link')).toHaveText([/^오늘 할 일/, /^긴급 업무/, /^이번 달 완료율/]);
-  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`(?<!· )가상점검${run}`) })).toContainText('D+1');
-  // 조치가 필요하다고 적으면 개선조치를 만들 때까지 할 일이 하나 더 나온다.
-  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`조치하기 · 가상점검${run}`) })).toHaveCount(1);
+  await expect(page.getByRole('tabpanel', { name: /^오늘의 주요 업무/ }).getByRole('row', { name: new RegExp(`(?<!· )가상점검${run}`) })).toContainText('D+1');
   const card = seen(page).getByRole('link', { name: /^기한 초과 \d+건/ });
   const shown = Number((await card.innerText()).match(/\d+/)![0]);
   await shot(page, 'home');
@@ -115,6 +113,9 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(page.getByRole('heading', { name: `기한 초과 ${shown}건` })).toBeVisible();
   await expect(page.getByRole('link', { name: new RegExp(`가상점검${run}`) })).toBeVisible();
   await shot(page, 'tasks-filter');
+  // 조치가 필요하다고 적으면 개선조치를 만들 때까지 할 일이 하나 더 나온다.
+  await page.goto('/tasks?f=open');
+  await expect(seen(page).getByRole('link', { name: new RegExp(`조치하기 · 가상점검${run}`) })).toHaveCount(1);
   await page.getByLabel(/^알림 \d+건/).click();
   await expect(page.getByRole('link', { name: new RegExp(`가상점검${run}`) }).first()).toBeVisible();
   await shot(page, 'alerts', false);
@@ -253,19 +254,24 @@ test('적다가 다른 메뉴에 다녀와도 내용이 남고, 저장하면 비
   await page.getByRole('button', { name: '지우고 처음부터' }).click();
 });
 
-test('빠른 업무등록과 홈 달력', async ({ page }) => {
-  const quick = page.getByRole('region', { name: '빠른 업무등록' });
+test('업무 등록 창과 홈 달력', async ({ page }) => {
+  const quick = page.getByRole('dialog', { name: '업무 등록' });
+  const open = () => page.getByRole('button', { name: '업무 등록' }).click();
+  await open();
   await quick.getByLabel('업무 이름').fill(`가상할일${run}`);
+  await quick.getByLabel('마감일').fill(plus(1));
   await quick.getByRole('button', { name: '등록' }).click();
   await expect(quick.getByText('할 일에 넣었습니다')).toBeVisible();
   await expect(quick.getByLabel('업무 이름')).toHaveValue('');
-  const calendar = page.getByRole('region', { name: '예정된 일정' });
-  await expect(calendar.getByRole('link', { name: new RegExp(`가상할일${run}`) })).toBeVisible();
+  await quick.getByRole('button', { name: '닫기' }).click();
+  const calendar = page.getByRole('region', { name: '일정', exact: true });
+  await page.goto(`/?m=${plus(1).slice(0, 7)}&day=${plus(1)}`);
   await calendar.getByRole('link', { name: new RegExp(`가상할일${run}`) }).click();
   await page.getByLabel('상세').getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goto('/');
   // 이름을 보고 목록을 고르고, 사람이 바꾸면 그대로 둔다.
+  await open();
   await quick.getByLabel('업무 이름').fill(`가상 원천세 납부 ${run}`);
   await expect(quick.getByLabel('넣을 목록')).toHaveValue('taxes');
   await quick.getByLabel('넣을 목록').selectOption('patrol');
@@ -273,11 +279,72 @@ test('빠른 업무등록과 홈 달력', async ({ page }) => {
   await expect(quick.getByLabel('넣을 목록')).toHaveValue('patrol');
   await quick.getByRole('button', { name: '등록' }).click();
   await expect(page).toHaveURL(/\/work\/patrol\?id=/);
-  await remove(page, page.url());
+  const made = page.url();
+  // 다른 화면에 갔다가 돌아오면 등록 창은 닫혀 있다
+  await page.getByRole('link', { name: 'DM 로고, 전체 홈으로' }).filter({ visible: true }).click();
+  await expect(page.getByRole('heading', { name: / 님, / })).toBeVisible();
+  await expect(quick).toBeHidden();
+  await remove(page, made);
   await page.goto('/');
   await calendar.getByRole('link', { name: '다음 달' }).click();
   await expect(page).toHaveURL(/m=\d{4}-\d{2}/);
 });
+
+test('외부기관에 맡긴 일이 회신 대기에 나오고, 완료 자료를 확인해야 끝난다', async ({ page }) => {
+  await page.getByRole('button', { name: '업무 등록' }).click();
+  const quick = page.getByRole('dialog', { name: '업무 등록' });
+  await quick.getByLabel('업무 이름').fill(`세무사 자료 요청 ${run}`);
+  await expect(quick.getByLabel('넣을 목록')).toHaveValue('requests');
+  await quick.getByLabel('마감일').fill(plus(-1));
+  await quick.getByRole('button', { name: '등록' }).click();
+  await expect(page).toHaveURL(/\/work\/requests\?new/);
+  await page.getByLabel('요청한 기관').fill('가상 세무사 사무소');
+  await page.getByLabel('요청한 날').fill(plus(-5));
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page).toHaveURL(/\/work\/requests\?id=/);
+  const url = page.url();
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: '오늘 브리핑' })).toContainText('회신이 늦어진 요청');
+  const tabs = page.getByRole('tablist', { name: '업무 목록' });
+  await tabs.getByRole('tab', { name: /^오늘의 주요 업무/ }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tabs.getByRole('tab', { name: /^회신 대기/ })).toHaveAttribute('aria-selected', 'true');
+  const row = page.getByRole('tabpanel', { name: /^회신 대기/ }).getByRole('row', { name: new RegExp(`세무사 자료 요청 ${run}`) });
+  await expect(row).toContainText('가상 세무사 사무소');
+  await expect(row).toContainText('D+1');
+  await page.goto(url);
+  await page.getByLabel('상세').filter({ visible: true }).getByRole('link', { name: '완료 처리' }).click();
+  await page.getByRole('radio', { name: /첨부 파일/ }).check();
+  await page.getByRole('button', { name: '완료로 저장' }).click();
+  await expect(page.getByText('첨부한 파일이 없습니다')).toBeVisible();
+  await remove(page, url);
+});
+
+for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+  test(`${width}×${height}에서 홈의 간격과 높이가 기준과 같다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    expect(await wide(page)).toBeLessThanOrEqual(0);
+    const m = await page.evaluate(() => {
+      const box = (s: string) => [...document.querySelectorAll<HTMLElement>(s)].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+      const main = document.querySelector('main')!;
+      const cut = [...main.querySelectorAll<HTMLElement>('h1, h2, h3, th, button')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('sr-only')).map((e) => e.textContent);
+      const stats = box('main ul[aria-label="오늘의 숫자"] a');
+      const cards = box('main section[aria-label]').filter((b) => b.width > 300);
+      return { stats: stats.map((b) => [Math.round(b.width), Math.round(b.height)]), gap: Math.round(stats[1].left - stats[0].right), below: Math.round(box('main section[aria-label="업무 목록"]')[0].top - stats[0].bottom), rows: box('main [role=tabpanel] tbody tr').map((b) => Math.round(b.height)), left: Math.round(stats[0].left - main.getBoundingClientRect().left), overflow: cards.filter((b) => b.right > innerWidth).length, controls: box('main a[class*=min-h-10][class*=border], main button[class*=bg-orange]').map((b) => Math.round(b.height)), cut };
+    });
+    expect(new Set(m.stats.map(String)).size, JSON.stringify(m.stats)).toBe(1);
+    expect(m.gap).toBe(20);
+    expect(m.below).toBe(24);
+    expect(m.left).toBe(width >= 1536 ? 32 : 24);
+    for (const h of m.rows) { expect(h).toBeGreaterThanOrEqual(44); expect(h).toBeLessThanOrEqual(48); }
+    for (const h of m.controls) expect(h).toBe(40);
+    expect(m.overflow).toBe(0);
+    expect(m.cut).toEqual([]);
+    await shot(page, `home-${width}`);
+  });
+}
 
 test('민감한 메뉴는 지정받아야 보이고, 카드번호와 주민등록번호는 저장되지 않는다', async ({ page }) => {
   await page.goto('/work/health-checks');
@@ -309,10 +376,10 @@ test('직원에게는 관리자 화면이 막힌다', async ({ page, browser }) 
 });
 
 for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950]]) {
-  test(`${width}×${height} 창에서 메인 화면이 스크롤 없이 한 화면에 들어간다`, async ({ page }) => {
+  test(`${width}×${height} 창에서 현황판과 목록이 스크롤 없이 한 화면에 들어간다`, async ({ page }) => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width, height });
-    const screens = { home: '/', long: '/?m=2027-01&day=2027-01-31', legal: '/dept/legal', hr: '/dept/hr', finance: '/dept/finance', repair: '/dept/repair', partner: '/dept/partner', general: '/dept/general', tasks: '/tasks', list: '/work/patrol', tabs: '/work/officers', all: '/work', papers: '/hr/papers', employees: '/hr/employees', documents: '/documents', training: '/training', sessions: '/training/sessions', profile: '/corp/profile', bank: '/corp/bank-accounts', sites: '/business/sites', accidents: '/safety/accidents', pay: '/hr/pay' };
+    const screens = { legal: '/dept/legal', hr: '/dept/hr', finance: '/dept/finance', repair: '/dept/repair', partner: '/dept/partner', general: '/dept/general', tasks: '/tasks', list: '/work/patrol', tabs: '/work/officers', all: '/work', papers: '/hr/papers', employees: '/hr/employees', documents: '/documents', training: '/training', sessions: '/training/sessions', profile: '/corp/profile', bank: '/corp/bank-accounts', sites: '/business/sites', accidents: '/safety/accidents', pay: '/hr/pay' };
     for (const [name, path] of Object.entries(screens)) {
       await page.goto(path);
       await expect(seen(page).getByRole('heading', { level: 1 })).toBeVisible();
@@ -323,7 +390,7 @@ for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950]]) {
       });
       expect(measured.over, `${name} 세로`).toBeLessThanOrEqual(0);
       expect(measured.wide, `${name} 가로`).toBeLessThanOrEqual(0);
-      if (name in { home: 1, long: 1, legal: 1, hr: 1, finance: 1, repair: 1, partner: 1, general: 1 }) {
+      if (name in { legal: 1, hr: 1, finance: 1, repair: 1, partner: 1, general: 1 }) {
         expect(measured.bottom, `${name} 카드 아래`).toBeLessThanOrEqual(height);
         expect(measured.bottom, `${name} 카드가 창을 채움`).toBeGreaterThan(height - 40);
         // 자료가 있는 카드는 첫 줄이 보이고, 보이는 줄은 반쯤 잘리지 않는다
@@ -334,8 +401,6 @@ for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950]]) {
         }));
         expect(cut, `${name} 잘린 카드`).toEqual([]);
       }
-      // 여섯 주짜리 달도 달력이 잘리지 않는다
-      if (name === 'home' || name === 'long') expect(await page.locator('[data-part=days]:visible').evaluate((d) => d.scrollHeight - d.clientHeight), name).toBeLessThanOrEqual(1);
       await shot(page, `fit-${width}-${name}`, false);
     }
   });

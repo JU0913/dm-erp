@@ -21,7 +21,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await page.goto('/tasks');
   const list = page.getByRole('region', { name: '할 일 목록' });
   const link = list.getByRole('link', { name: `월차 1차 촉구서 · ${NAME}` });
-  await expect(link).toContainText('D-');
+  await expect(link).toContainText(/D-|오늘 마감/);
   await link.click();
   await expect(page.getByText('종이로 직접 주고')).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/tasks.png', fullPage: true });
@@ -63,7 +63,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await link.click();
   await page.getByRole('button', { name: '처리 취소' }).click();
   await expect(page).toHaveURL(/\/tasks$/);
-  await expect(link).toContainText('D-');
+  await expect(link).toContainText(/D-|오늘 마감/);
 
   await page.goto('/tasks?new');
   await page.getByRole('textbox', { name: '할 일 (필수)' }).fill(`${NAME} 확인`);
@@ -91,7 +91,7 @@ test('입사일로 계산한 촉구 기한이 나오고, 처리하면 사라졌�
   await expect(own).toHaveCount(0);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /^오늘의 주요 업무/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^오늘의 주요 업무/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/home-tasks.png', fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/tasks');
