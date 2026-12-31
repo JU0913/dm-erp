@@ -60,9 +60,9 @@ export function MaskFileInput({ label, required = true }: { label: string; requi
 
   return (
     <div className="space-y-2 text-sm">
-      <label className="block space-y-1.5 font-medium"><span>{label}</span>
+      <label className="block space-y-1.5 font-medium"><span>{label} <span className="font-normal text-stone-500">끌어다 놓아도 됩니다</span></span>
         <input ref={input} name="file" type="file" required={required} accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => void pick(e.target.files?.[0])}
-          className="block w-full text-sm font-normal file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-stone-100 file:px-4 file:font-medium" />
+          title="파일을 여기로 끌어다 놓아도 됩니다" className="block w-full text-sm font-normal file:mr-3 file:min-h-10 file:rounded-xl file:border-0 file:bg-stone-100 file:px-4 file:font-medium" />
       </label>
       <div aria-live="polite">
         {state === 'opening' && <p className="text-stone-600">파일을 살펴보는 중…</p>}
@@ -79,12 +79,12 @@ export function MaskFileInput({ label, required = true }: { label: string; requi
       </div>
       <label className={`flex items-start gap-2 ${!required && state === 'empty' ? 'hidden' : ''}`}><input ref={check} type="checkbox" name="masked" data-no-draft className="mt-0.5 size-5 shrink-0 accent-orange-600" />
         <span>파일에 주민등록번호가 없거나 가려져 있는 것을 <strong>직접 확인했습니다</strong>. 체크한다고 자동으로 가려지지는 않습니다.</span></label>
-      {editing && doc && <Editor doc={doc} onDone={done} onClose={() => setEditing(false)} />}
+      {editing && doc && <MaskEditor doc={doc} onDone={done} onClose={() => setEditing(false)} />}
     </div>
   );
 }
 
-function Editor({ doc, onDone, onClose }: { doc: Opened; onDone: (boxes: Boxes) => Promise<void>; onClose: () => void }) {
+export function MaskEditor({ doc, onDone, onClose }: { doc: Opened; onDone: (boxes: Boxes) => Promise<void>; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);

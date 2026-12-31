@@ -6,6 +6,8 @@ export type Opened = {
   pages: number;
   /** 글자로 된 PDF라서 주민등록번호를 스스로 찾아볼 수 있었는지. 사진과 스캔은 못 찾는다. */
   readable: boolean;
+  /** PDF에 글자로 들어 있는 내용. 사진과 스캔은 빈 글. */
+  text: string;
   found: Boxes;
   /** 쪽을 그린다. width는 그릴 너비(픽셀)다. */
   draw: (page: number, width: number) => Promise<HTMLCanvasElement>;
@@ -48,7 +50,7 @@ async function openImage(file: File): Promise<Opened> {
     return canvas;
   };
   return {
-    pages: 1, readable: false, found: {},
+    pages: 1, readable: false, text: '', found: {},
     draw: async (_page, width) => render(width),
     save: async (boxes) => {
       const canvas = render(image.width * Math.min(1, MAX_SIDE / Math.max(image.width, image.height)));
@@ -77,10 +79,12 @@ async function openPdf(file: File): Promise<Opened> {
 
   const found: Boxes = {};
   let letters = 0;
+  let text = '';
   for (let i = 0; i < pdf.numPages; i += 1) {
     const page = await pdf.getPage(i + 1);
     const size = page.getViewport({ scale: 1 });
     const pieces = (await page.getTextContent()).items.flatMap((item): Piece[] => {
+      if ('str' in item) text += item.str + (item.hasEOL ? '\n' : ' ');
       if (!('str' in item) || !item.str) return [];
       const [, , , , x, y] = pdfjs.Util.transform(size.transform, item.transform) as number[];
       const h = item.height || Math.abs(item.transform[3]) || 10;
@@ -92,7 +96,7 @@ async function openPdf(file: File): Promise<Opened> {
   }
 
   return {
-    pages: pdf.numPages, readable: letters > 0, found,
+    pages: pdf.numPages, readable: letters > 0, text, found,
     draw: async (index, width) => (await render(index, (w) => width / w)).canvas,
     // 가린 쪽만 바꾸면 다른 쪽과 함께 쓰는 그림이나 글자에 원래 번호가 남을 수 있다. 그래서 모든 쪽을 그림으로 새로 만든다.
     save: async (boxes) => {

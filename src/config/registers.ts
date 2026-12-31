@@ -1,6 +1,7 @@
 // 메뉴마다 쓰는 관리대장의 칸. 화면과 저장 구조는 모두 같고 여기서 칸만 다르다.
 // 법정 주기나 기한은 여기에 적지 않는다. 확인되지 않은 규칙을 지어내지 않고, 기한은 사용자가 적는다.
 import { POSTING_ITEMS, POSTING_TYPES } from '@/config/postings';
+import { CARE_TYPES } from '@/config/cars';
 import { PAGE_RULES, type Rule } from '@/config/rules';
 import type { FieldDef } from '@/lib/company';
 
@@ -19,6 +20,8 @@ export type Register = {
   column?: string;
   /** 설비대장에서 설비를 고른다. */
   equipment?: 'optional' | 'required';
+  /** 설비 말고 다른 대장에서 고르면 그 대장과 이름. */
+  unit?: { menu: 'vehicles'; label: string };
   /** 위험요인이 있어 개선조치를 이어서 만들 수 있다. */
   hazard?: string;
   /** 관청에 내거나 법에서 정한 기한이 있는 일. 홈의 '법정업무 기한'에 나온다. */
@@ -109,6 +112,7 @@ export const REGISTERS = {
   // 06 총무·홍보
   supplies: ledger('비품·소모품', '물품 이름', [pick('type', '구분', '비품', '소모품'), text('amount_text', '수량', '예: 3개', 50), text('place', '둔 곳'), won('amount', '구입 금액'), date('on', '구입한 날')], { due: '다음 구입·점검일', column: 'type', lead: 14 }),
   vehicles: ledger('주차·차량관리', '차량·주차 이름', [pick('type', '구분', '회사 차량', '직원 차량', '주차등록'), text('car_no', '차량번호', undefined, 20), text('user', '운전자', undefined, 50), text('model', '차종', undefined, 50), text('unit', '주차 호수', '예: B100호', 50), text('mobile', '휴대폰번호', '비우면 신청서의 공통 번호를 씁니다', 50)], { due: '보험·등록 만료일', column: 'car_no' }),
+  'car-care': task('법인차량 관리내역', '내용', '예정일', [must(pick('type', '구분', ...CARE_TYPES)), date('on', '한 날'), text('partner', '업체·보험사'), won('amount', '금액'), { key: 'km', label: '주행거리(km)', type: 'number' }], { equipment: 'required', unit: { menu: 'vehicles', label: '차량' }, column: 'type', lead: 30 }),
   postings: ledger('게시·비치 서류', '서류 이름', [pick('type', '구분', ...POSTING_TYPES), pick('item', '법정 서류', ...POSTING_ITEMS.map((i) => i.label)), text('place', '붙인 곳', '예: 휴게실 게시판'), date('on', '붙인 날'), text('year', '적용 연도', '최저임금만. 예: 2027', 4)], { due: '바꾸거나 뗄 날', column: 'place', lead: 14 }),
   notices: task('사내공지·업무지원', '제목', '알릴 날', [long('content', '내용'), text('target', '대상', '예: 전 직원')], { column: 'target' }),
   promo: ledger('홍보물', '홍보물 이름', [pick('type', '구분', '간판·현수막', '인쇄물', '사진·영상', '기타'), text('place', '둔 곳'), date('on', '만든 날')], { column: 'type' }),

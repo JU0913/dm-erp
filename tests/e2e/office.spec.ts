@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
   await login(page, 'admin@example.test');
 });
 
+const bottoms = (at: Record<string, number[]>) => ['오늘의 주요 업무', at['최근 처리한 일'] ? '최근 처리한 일' : '간단 할 일', '빠른 업무등록'].map((k) => at[k][1]);
 async function remove(page: Page, url: string) {
   await page.goto(url);
   await page.getByLabel('상세').getByRole('button', { name: '삭제' }).first().click();
@@ -104,7 +105,9 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(seen(page).getByRole('link', { name: `가상점검${run}` })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('list', { name: '오늘의 숫자' }).getByRole('link')).toHaveText([/^오늘 할 일/, /^긴급 업무/, /^이번 달 완료율/]);
-  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`가상점검${run}`) })).toContainText('D+1');
+  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`(?<!· )가상점검${run}`) })).toContainText('D+1');
+  // 조치가 필요하다고 적으면 개선조치를 만들 때까지 할 일이 하나 더 나온다.
+  await expect(page.getByRole('region', { name: '오늘의 주요 업무' }).getByRole('row', { name: new RegExp(`조치하기 · 가상점검${run}`) })).toHaveCount(1);
   const card = seen(page).getByRole('link', { name: /^기한 초과 \d+건/ });
   const shown = Number((await card.innerText()).match(/\d+/)![0]);
   await shot(page, 'home');
@@ -148,7 +151,7 @@ test('설비 등록 → 점검 → 개선조치 → 완료 처리 → 출력이 
   await expect(detail.getByRole('link', { name: '완료 처리' })).toBeVisible();
 
   // 첨부
-  await detail.getByText('파일 올리기').click();
+  await detail.getByText('읽지 않고 파일만 올리기').click();
   await detail.getByLabel(/PDF나 사진/).setInputFiles({ name: '가상사진.png', mimeType: 'image/png', buffer: PNG });
   await detail.getByLabel(/직접 확인했습니다/).check();
   await detail.getByRole('button', { name: '올리기' }).click();
@@ -263,8 +266,12 @@ test('빠른 업무등록과 홈 달력', async ({ page }) => {
   await page.getByLabel('상세').getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goto('/');
-  await quick.getByLabel('업무 이름').fill(`가상순회${run}`);
-  await quick.getByLabel('분류').selectOption({ label: '작업장 순회점검' });
+  // 이름을 보고 목록을 고르고, 사람이 바꾸면 그대로 둔다.
+  await quick.getByLabel('업무 이름').fill(`가상 원천세 납부 ${run}`);
+  await expect(quick.getByLabel('넣을 목록')).toHaveValue('taxes');
+  await quick.getByLabel('넣을 목록').selectOption('patrol');
+  await quick.getByLabel('업무 이름').fill(`가상순회 부가세${run}`);
+  await expect(quick.getByLabel('넣을 목록')).toHaveValue('patrol');
   await quick.getByRole('button', { name: '등록' }).click();
   await expect(page).toHaveURL(/\/work\/patrol\?id=/);
   await remove(page, page.url());
@@ -327,6 +334,16 @@ for (const [width, height] of [[1366, 650], [1536, 730], [1920, 950]]) {
           return !rows.length || rows.at(-1)!.getBoundingClientRect().bottom > box.bottom + 2 ? [list.closest('section')!.getAttribute('aria-label')] : [];
         }));
         expect(cut, `${name} 잘린 카드`).toEqual([]);
+      }
+      // 홈은 나란히 놓인 카드끼리 위아래가 맞는다
+      if (name === 'home' || name === 'long') {
+        const at = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('main section[aria-label]')].filter((e) => (e as HTMLElement).offsetParent).map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label')!, [Math.round(b.top), Math.round(b.bottom)]]; })));
+        const list = bottoms(at);
+        expect(at['법정업무 기한'], `${name} 법정업무 기한과 달력`).toEqual(at['예정된 일정']);
+        if (at['받을 서류']) { expect(at['간단 할 일']).toEqual(at['받을 서류']); expect(at['최근 처리한 일']).toEqual(at['빠른 업무등록']); }
+        else expect(at['간단 할 일']).toEqual(at['빠른 업무등록']);
+        expect(new Set(list).size, `${name} 맨 아래 줄 ${list}`).toBe(1);
+        expect(Object.keys(at)).not.toContain('중요 이메일');
       }
       // 여섯 주짜리 달도 달력이 잘리지 않는다
       if (name === 'home' || name === 'long') expect(await page.locator('[data-part=days]:visible').evaluate((d) => d.scrollHeight - d.clientHeight), name).toBeLessThanOrEqual(1);

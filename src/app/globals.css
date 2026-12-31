@@ -11,7 +11,7 @@
   @media not screen, (max-width: 79.99rem), (max-height: 37.99rem) { @slot; }
 }
 
-/* 한 화면 맞춤에서 세로로 넉넉한 창. 홈 달력은 늘리지 않고 남는 자리에 다가오는 일정을 놓는다. */
+/* 한 화면 맞춤에서 세로로 넉넉한 창. 홈 달력은 늘리지 않고 남는 자리에 받을 서류를 놓는다. */
 @custom-variant tall (@media screen and (min-width: 80rem) and (min-height: 50rem));
 
 @theme {
@@ -66,6 +66,21 @@ label.block > span:first-child {
   display: block;
 }
 
+/* 파일을 끌고 있을 때 놓을 수 있는 칸. 켜고 끄는 것은 components/intake.tsx다. */
+[data-over] {
+  outline: 2px dashed var(--color-orange-600);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+  background: var(--color-orange-50);
+}
+/* 파일 고르는 칸은 끌어다 놓는 자리로 보이게 넓힌다. */
+input[type="file"].block {
+  border: 1px dashed var(--color-stone-300);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: var(--color-stone-50);
+}
+
 /* 가는 스크롤 막대. 마우스를 올리거나 안에서 키보드로 움직일 때만 보인다. */
 .thin-scroll {
   scrollbar-width: thin;
@@ -79,6 +94,7 @@ label.block > span:first-child {
 
 /* 한 화면 맞춤에서 카드에 다 들어가지 않는 줄은 반쯤 잘리지 않게 통째로 뺀다. 나머지는 '전체 보기'에 있다. 한 줄은 2.25rem이다. */
 @media screen and (min-width: 80rem) and (min-height: 38rem) {
+  @container (max-height: 4.49rem) { .fit-lines > :nth-child(n + 2) { display: none; } }
   @container (max-height: 6.89rem) { .fit-lines > :nth-child(n + 3), .fit-table tr:nth-child(n + 2) { display: none; } }
   @container (max-height: 9.19rem) { .fit-lines > :nth-child(n + 4), .fit-table tr:nth-child(n + 3) { display: none; } }
   @container (max-height: 11.49rem) { .fit-lines > :nth-child(n + 5), .fit-table tr:nth-child(n + 4) { display: none; } }

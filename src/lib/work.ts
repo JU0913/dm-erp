@@ -91,7 +91,9 @@ function tbmWeeks(records: WorkRecord[]): Item[] {
 }
 /** 기한이 있는 기록을 할 일과 달력에 놓는다. */
 export function workItems(records: WorkRecord[]): Item[] {
-  return [...tbmWeeks(records), ...records.flatMap((r): Item[] => (r.menu === 'tbm' || isClosed(r) || !r.due_on || r.status === '보류' ? [] : [{
+  // 보험 만기를 법인차량 관리에 적었으면 차량 목록의 만료일로 또 알리지 않는다.
+  const insured = new Set(records.filter((r) => r.menu === 'car-care' && !isClosed(r) && r.data.type === '보험 가입·갱신').map((r) => r.equipment_id));
+  return [...tbmWeeks(records), ...records.flatMap((r): Item[] => (r.menu === 'tbm' || (r.menu === 'vehicles' && insured.has(r.id)) || isClosed(r) || !r.due_on || r.status === '보류' ? [] : [{
     ref: `work:${r.id}`, title: r.menu === 'postings' ? `게시물 바꾸거나 떼기: ${r.title}` : r.title, risk: r.risk, from: addDays(r.due_on, -leadOf(r.menu)), by: r.due_on, due: r.due_on, href: checkOf(r) ? `${workHref(r)}&done` : workHref(r), menu: r.menu,
   }]))];
 }

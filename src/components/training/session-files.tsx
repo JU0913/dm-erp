@@ -43,7 +43,7 @@ export function SessionFiles({ sessionId, code, files }: { sessionId: string; co
           ))}
         </ul>
       )}
-      <UploadFiles kind="사진" id={sessionId} label="사진 올리기 (여러 장 가능)" primary={proofs.includes('사진') && !photos.length} />
+      <div data-drop className="rounded-xl border border-dashed border-stone-300 p-3"><p className="mb-2 text-sm text-stone-600">교육 사진을 여기로 끌어다 놓으세요. 여러 장도 됩니다.</p><UploadFiles kind="사진" id={sessionId} label="사진 올리기 (여러 장 가능)" primary={proofs.includes('사진') && !photos.length} /></div>
       {papers.length > 0 && <ul className="mt-3 divide-y divide-stone-100">{papers.map((f) => <FileRow key={f.id} file={f} tag={f.kind} />)}</ul>}
       <details className="mt-2 text-sm" open={proofs.some((k) => k !== '사진' && !files.some((f) => f.kind === k)) && !proofs.includes('사진')}>
         <summary className="min-h-10 cursor-pointer py-2 font-medium text-orange-700">서류 올리기 ({PROOF_KINDS.filter((k) => k !== '사진' && k !== '기타').join(', ')})</summary>

@@ -44,9 +44,9 @@ async function Papers({ searchParams }: { searchParams: Params }) {
         { label: '이번 달 입사', value: lists.new.length, unit: '명', href: `${PATH}?f=new` }, { label: '퇴사', value: lists.left.length, unit: '명', href: `${PATH}?f=left` },
       ]} />
       {pending.length > 0 && (
-        <section aria-label="남은 퇴사 처리" className="mb-3 shrink-0 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          <h2 className="font-semibold">퇴사 처리가 남았습니다</h2>
-          <ul className="mt-1">{pending.map(({ e, left }) => <li key={e.id}><Link href={leavingHref(e.id)} className="inline-flex min-h-8 flex-wrap items-center gap-x-2 hover:underline"><strong className="font-medium">{e.name}</strong><span>{e.left_on} 퇴직</span><span>{left.map((s) => `${s.label}(${s.by}까지)`).join(', ')}</span></Link></li>)}</ul>
+        <section aria-label="남은 입사·퇴사 처리" className="mb-3 shrink-0 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <h2 className="font-semibold">입사·퇴사 처리가 남았습니다</h2>
+          <ul className="mt-1">{pending.map(({ e, left }) => <li key={e.id}><Link href={leavingHref(e.id)} className="inline-flex min-h-8 flex-wrap items-center gap-x-2 hover:underline"><strong className="font-medium">{e.name}</strong><span>{left.some((s) => s.key.startsWith('leaving:')) ? `${e.left_on} 퇴직` : `${e.hired_on} 입사`}</span><span>{left.map((s) => `${s.label}(${s.by}까지)`).join(', ')}</span></Link></li>)}</ul>
         </section>
       )}
       <section aria-label="근로계약 목록" className="overflow-hidden rounded-2xl border border-stone-200 bg-white fit:min-h-0 fit:flex-1 fit:overflow-y-auto">

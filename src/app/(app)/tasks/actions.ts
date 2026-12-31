@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { quickAdd } from '@/app/(app)/work/actions';
 import { fail, NO_PERMISSION, SAVE_FAILED, type ActionState } from '@/lib/action-state';
 import { requireUser } from '@/lib/auth';
 import { isDate } from '@/lib/company';
@@ -19,6 +20,8 @@ const PATH = '/tasks';
 const REPLIES: Record<string, { reply: 'full' | 'partial' | 'none'; label: string }> = {
   reply_full: { reply: 'full', label: '모두 냄' }, reply_partial: { reply: 'partial', label: '일부만 냄' }, reply_none: { reply: 'none', label: '안 냄' },
 };
+/** 목록을 골랐으면 그 메뉴의 관리대장에 넣고 그 기록으로 간다. */
+const putTask = (form: FormData) => quickAdd(null, form);
 const isAdmin = async () => (await requireUser()).role === 'admin';
 const refresh = () => { revalidatePath(PATH); revalidatePath('/'); revalidatePath('/hr', 'layout'); };
 
@@ -39,6 +42,11 @@ export async function saveTask(_prev: ActionState, form: FormData): Promise<Acti
   if (!risk) return fail('위험도를 골라 주세요.');
   if (link && !isTaskLink(link)) return fail('연결할 화면을 다시 골라 주세요.');
   if (hasResidentNo(title) || hasResidentNo(note)) return fail(RESIDENT_NO_ERROR);
+  const menu = text('menu');
+  if (!id && !event && menu) {
+    const result = await putTask(form);
+    if (result) return result;
+  }
   const supabase = await createClient();
   const values = { title, start_on, due_on, note, link: link || null, risk, ...(event && { at_time }) };
   const { data, error } = id
@@ -82,7 +90,7 @@ export async function closeTask(_prev: ActionState, form: FormData): Promise<Act
     const routine = (await readRoutines(supabase, today)).find((r) => r.key === ref);
     if (!routine || reply) return fail('이미 처리했거나 바뀐 일입니다. 화면을 새로 고쳐 주세요.');
     if (routine.recorded && status !== 'skipped') return fail('해당 기록 화면에 적으면 저절로 처리됩니다.');
-    const { error } = await supabase.from('tasks').insert({ source_key: ref, employee_id: leavingKey(ref)?.employeeId ?? null, title: routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk });
+    const { error } = await supabase.from('tasks').insert({ source_key: ref, employee_id: leavingKey(ref)?.employeeId ?? null, title: ref.startsWith('follow:contract-end:') ? '근로계약 끝남: 이어갈지 정하기' : routine.title, start_on: routine.from, due_on: routine.due, status, done_on, note, risk: routine.risk, simple: routine.simple ?? false });
     if (error) return fail(error.message.includes('tasks_source_key') ? '이미 처리한 일입니다. 화면을 새로 고쳐 주세요.' : SAVE_FAILED);
   } else {
     const { data, error } = await supabase.from('tasks').update({ status, done_on, note }).eq('id', ref).eq('kind', 'task').eq('status', 'open').is('deleted_at', null).select('id');

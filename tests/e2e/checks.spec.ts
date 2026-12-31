@@ -111,7 +111,7 @@ test('자격인력을 등록하면 신고 기한이 나오고, 퇴사하면 해�
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   const record = page.url();
-  await page.getByText('파일 올리기 (필요할 때만)').click();
+  await page.getByText('읽지 않고 파일만 올리기').click();
   await field(page, 'PDF나 사진 (20MB까지)').setInputFiles({ name: '자격증.pdf', mimeType: 'application/pdf', buffer: await pdf('License') });
   await field(page, /직접 확인했습니다/).check();
   await page.getByRole('button', { name: '올리기', exact: true }).click();

@@ -48,7 +48,7 @@ export const menuGroups: MenuGroup[] = [
     tabs('계좌·카드·대출', ready('corp-bank', '계좌', '/corp/bank-accounts', ['admin', 'manager']), ready('bankbooks', '통장사본', '/corp/bankbooks', ADMIN), reg('cards'), reg('loans')),
     reg('sales'),
     tabs('지출·고정비', reg('expenses'), reg('fixed-costs')),
-    reg('taxes'), reg('director-money'), reg('closing'),
+    reg('taxes'), ready('receipts', '납부 영수증·증빙', '/finance/receipts', ADMIN), reg('director-money'), reg('closing'),
   ] },
   { id: 'repair', label: '자동차정비사업', nodes: [
     ready('check-board', '검사·점검 통합현황', '/checks', ADMIN),
@@ -72,7 +72,7 @@ export const menuGroups: MenuGroup[] = [
   ] },
   { id: 'partner', label: '거래처·고객관리', nodes: [reg('partners'), reg('insurers'), reg('customers'), reg('leads', '영업·고객유입 현황')] },
   { id: 'general', label: '총무·홍보관리', nodes: [
-    reg('supplies'), tabs('주차·차량관리', reg('vehicles', '차량 목록'), ready('parking', '주차증 신청서', '/work/vehicles/parking', ADMIN)),
+    reg('supplies'), tabs('주차·차량관리', reg('vehicles', '차량 목록'), ready('car-board', '법인차량 관리', '/work/vehicles/care', ADMIN), ready('parking', '주차증 신청서', '/work/vehicles/parking', ADMIN), reg('car-care', '법인차량 전체 내역')),
     tabs('게시·비치 서류', ready('posting-board', '게시 현황', '/postings', ADMIN), reg('postings', '전체 목록')), reg('notices'),
     tabs('로고·브랜드·홍보물', ready('corp-brand', '로고·브랜드', '/corp/brand', ADMIN), reg('promo')),
     reg('channels'),
