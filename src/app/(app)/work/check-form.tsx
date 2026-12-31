@@ -24,8 +24,8 @@ type Option = { id: string; name: string };
  * 점검·검사 한 건. 앞으로 할 검사를 예정으로 넣거나, 마친 검사를 결과와 증빙까지 한 번에 적는다.
  * 항목을 바꾸면 그 항목이 있는 메뉴의 등록 화면으로 옮겨 가고 칸도 달라진다.
  */
-export function CheckForm({ check, record, values, mode: first, today, files, equipment, people, roster }: {
-  check: CheckKey; record?: WorkRecord; values: WorkData; mode: 'plan' | 'did'; today: string; /** 이미 올린 파일 수 */ files: number; equipment: Option[]; people: Option[]; /** 건강진단에서 고를 직원. */ roster?: Candidate[];
+export function CheckForm({ check, record, values, due, mode: first, today, files, equipment, people, roster }: {
+  check: CheckKey; record?: WorkRecord; values: WorkData; due?: string; mode: 'plan' | 'did'; today: string; /** 이미 올린 파일 수 */ files: number; equipment: Option[]; people: Option[]; /** 건강진단에서 고를 직원. */ roster?: Candidate[];
 }) {
   const router = useRouter();
   const def = checkDef(check);
@@ -56,7 +56,7 @@ export function CheckForm({ check, record, values, mode: first, today, files, eq
       </div>
       <label className={label}><span>{def.title}<Need /></span><input name="title" required maxLength={200} defaultValue={record?.title ?? (typeof values.title === 'string' ? values.title : def.preset)} className={input} /></label>
       <div className="@container"><div className="grid gap-4 @sm:grid-cols-2">
-        <label className={label}><span>{did ? '예정했던 날' : '검사 예정일'}{!did && <Need />}</span><input name="due_on" type="date" required={!did} defaultValue={record?.due_on ?? ''} className={input} /></label>
+        <label className={label}><span>{did ? '예정했던 날' : '검사 예정일'}{!did && <Need />}</span><input name="due_on" type="date" required={!did} defaultValue={record?.due_on ?? due ?? ''} className={input} /></label>
         {did && <label className={label}><span>실시한 날<Need /></span><input name="done_on" type="date" required max={today} value={day} onChange={(e) => setDay(e.target.value)} className={input} /></label>}
         {def.equipment && equipment.length > 0 && (
           <label className={label}><span>설비</span><select name="equipment_id" defaultValue={record?.equipment_id ?? String(values.equipment_id ?? '')} className={input}><option value="">고르지 않음</option>{equipment.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>

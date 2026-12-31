@@ -6,7 +6,7 @@ import { ConfirmButton, SaveForm } from '@/components/ui/save-form';
 import { listBox, ListLink, Loading, SplitView } from '@/components/ui/split-view';
 import { input, primaryButton, secondaryButton } from '@/components/ui/styles';
 import { requireUser } from '@/lib/auth';
-import { formatDay } from '@/lib/dates';
+import { addDays, formatDay } from '@/lib/dates';
 import { todayInSeoul } from '@/lib/effective';
 import { accidentId, accidentPath, CUT_PATH, cutYear } from '@/lib/accidents';
 import { createClient } from '@/lib/supabase/server';
@@ -20,6 +20,9 @@ import { isDate } from '@/lib/company';
 import { buildCalendar, calendarDays, isEvent, isMonth } from '@/lib/calendar';
 import { readGoogle } from '@/lib/calendar-sync';
 import { googleDayUrl, type GoogleEvent } from '@/lib/google-events';
+import { moveTask } from '@/app/(app)/work/actions';
+import { DueField } from '@/components/office/due-field';
+import { MenuSelect } from '@/components/office/menu-select';
 import { INSURANCE_SITE } from '@/config/sites';
 import { readHolidays } from '@/lib/leave-data';
 import { leavingHref, leavingKey } from '@/lib/leaving';
@@ -41,15 +44,17 @@ async function getLinks() {
 
 async function TaskForm({ today, task }: { today: string; task?: Task }) {
   const { screens, documents } = await getLinks();
+  const off = task ? [] : (await readHolidays(await createClient(), today, addDays(today, 75))).map((h) => h.day);
   return (
     <>
       <h2 className="mb-4 text-lg font-bold">{task ? '할 일 수정' : '할 일 추가'}</h2>
       <SaveForm action={saveTask} submitLabel={task ? '저장' : '추가'}>
         {task && <input type="hidden" name="id" value={task.id} />}
         <label className="block space-y-1.5 text-sm font-medium"><span>할 일<span className="text-red-700"> (필수)</span></span><input name="title" required maxLength={200} defaultValue={task?.title} className={input} /></label>
+        {!task && <label className="block space-y-1.5 text-sm font-medium"><span>넣을 목록</span><MenuSelect className={input} empty="할 일에만 넣기" /><span className="block font-normal text-stone-500">이름을 보고 골라 둡니다. 목록에 넣어도 할 일과 달력에 함께 나옵니다.</span></label>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5 text-sm font-medium"><span>시작일<span className="text-red-700"> (필수)</span></span><input name="start_on" type="date" required defaultValue={task?.start_on ?? task?.due_on ?? today} className={input} /></label>
-          <label className="block space-y-1.5 text-sm font-medium"><span>마감일<span className="text-red-700"> (필수)</span></span><input name="due_on" type="date" required defaultValue={task?.due_on} className={input} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>마감일<span className="text-red-700"> (필수)</span></span>{task ? <input name="due_on" type="date" required defaultValue={task?.due_on} className={input} /> : <DueField today={today} off={off} className={input} />}</label>
         </div>
         <label className="block space-y-1.5 text-sm font-medium"><span>위험도 (늦었을 때의 피해)</span>
           <select name="risk" defaultValue={task?.risk ?? '보통'} className={input}>
@@ -98,15 +103,15 @@ async function GoTo({ item }: { item: Item }) {
       <div className="flex flex-wrap gap-2">
         {doc ? <Link href={`/documents?id=${doc.id}`} className={primaryButton}>{doc.status === 'draft' ? '작성 중인 확인서 열기' : '확인서 열기 · 인쇄'}</Link>
           : routine && <Link href={routine.href} className={primaryButton}>{routine.label}</Link>}
-        <Link href={`/hr/leave?y=${y}&m=${m}`} className={secondaryButton}>월별 기록 보기</Link>
+        {y >= 2027 && <Link href={`/hr/leave?y=${y}&m=${m}`} className={secondaryButton}>월별 기록 보기</Link>}
       </div>
     );
   }
   const leaving = leavingKey(routine?.key ?? task?.source_key ?? '');
   if (leaving) return (
     <div className="flex flex-wrap gap-2">
-      <Link href={leavingHref(leaving.employeeId)} className={routine ? primaryButton : secondaryButton}>퇴사 처리 보기</Link>
-      {leaving.step === 'insurance' && routine && <a href={INSURANCE_SITE.href} target="_blank" rel="noreferrer" className={secondaryButton}>{INSURANCE_SITE.label}</a>}
+      <Link href={leavingHref(leaving.employeeId)} className={routine ? primaryButton : secondaryButton}>{leaving.hire ? '입사 처리 보기' : '퇴사 처리 보기'}</Link>
+      {['insurance', 'join'].includes(leaving.step) && routine && <a href={INSURANCE_SITE.href} target="_blank" rel="noreferrer" className={secondaryButton}>{INSURANCE_SITE.label}</a>}
     </div>
   );
   if (routine) return <Link href={routine.href} className={primaryButton}>{routine.label}</Link>;
@@ -211,7 +216,7 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           {routine?.recorded ? (
             <>
               <input type="hidden" name="status" value="skipped" />
-              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{routine.key.startsWith('leaving:') ? '직원의 퇴사 기록에 사직서 받은 날을 적으면' : routine.key.startsWith('posting:') ? '게시 현황에서 붙인 날을 기록하면' : routine.key.startsWith('checkup:') ? '일반건강진단 기록을 만들면' : routine.key.startsWith('technician:') ? '자격인력 기록에 신고한 날을 적거나 상태를 종료로 바꾸면' : accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : cutYear(routine.key) ? '감면을 켜면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
+              <p className="border-t border-stone-200 pt-4 text-sm text-stone-600">{routine.clears ? routine.clears : routine.key.startsWith('leaving:') ? '직원의 퇴사 기록에 사직서 받은 날을 적으면' : routine.key.startsWith('posting:') ? '게시 현황에서 붙인 날을 기록하면' : routine.key.startsWith('checkup:') ? '일반건강진단 기록을 만들면' : routine.key.startsWith('technician:') ? '자격인력 기록에 신고한 날을 적거나 상태를 종료로 바꾸면' : accidentId(routine.key) ? '산업재해 기록에 조사표 낸 날을 적으면' : cutYear(routine.key) ? '감면을 켜면' : '교육을 실시함으로 기록하면'} 이 할 일은 저절로 사라집니다. 이번에는 하지 않아도 될 때만 아래에 이유를 적으세요.</p>
             </>
           ) : (
           <label className="block space-y-1.5 text-sm font-medium"><span>처리 결과</span>
@@ -227,6 +232,14 @@ function Detail({ item, today, late }: { item: Item; today: string; late: boolea
           <label className="block space-y-1.5 text-sm font-medium"><span>{reply ? '확인한 날' : notice ? '직원이 받은 날' : routine && confirmMonth(routine.key) ? '서명을 다 받은 날' : '처리한 날'}</span><input name="done_on" type="date" required defaultValue={today} max={today} className={input} /></label>
           <label className="block space-y-1.5 text-sm font-medium"><span>{routine?.recorded ? '이유' : '메모'}</span><textarea name="note" maxLength={500} rows={2} defaultValue={task?.note} placeholder={notice ? '예: 남은 5일, 회신 기한 1월 3일' : routine?.recorded ? routine.key.startsWith('leaving:') ? '예: 문자로 퇴사 의사를 받음' : routine.key.startsWith('posting:') ? '예: 직원마다 안내문을 나눠 줌' : routine.key.startsWith('technician:') ? '예: 조합에서 신고가 필요 없다고 확인함' : accidentId(routine.key) ? '예: 병원 소견이 3일 미만' : cutYear(routine.key) ? '예: 원래 시간대로 교육하기로 함' : '예: 7월 교육을 6월에 함께 함' : undefined} className={`${input} py-2.5`} /></label>
         </SaveForm>
+      )}
+      {task && !task.source_key && !closed && (
+        <details className="rounded-xl border border-stone-200 px-4 text-sm">
+          <summary className="min-h-11 cursor-pointer py-3 font-medium">관리 목록으로 옮기기</summary>
+          <div className="pb-4"><SaveForm action={moveTask} submitLabel="옮기기"><input type="hidden" name="id" value={task.id} />
+            <MenuSelect className={input} empty="목록 고르기" quickOnly title={task.title} />
+            <p className="text-stone-600">그 메뉴의 목록에서도 볼 수 있게 옮깁니다. 할 일과 달력에는 그대로 나옵니다.</p></SaveForm></div>
+        </details>
       )}
       {task && !task.source_key && (
         <div className="flex gap-2">

@@ -32,7 +32,7 @@ describe('퇴사 처리', () => {
   it('스스로 그만둔 것이 아니거나 사직서를 볼 권한이 없으면 사직서를 묻지 않는다', () => {
     expect(leavingSteps(person, { ...none, papers: [{ ...paper, reason: '계약 만료', signed_on: null }] }).map((s) => s.step)).toEqual(['insurance', 'pay']);
     expect(leavingSteps(person, { ...none, papers: null }).map((s) => s.step)).toEqual(['insurance', 'pay']);
-    expect(leavingKey(`leaving:insurance:${id}`)).toEqual({ step: 'insurance', employeeId: id });
+    expect(leavingKey(`leaving:insurance:${id}`)).toEqual({ hire: false, step: 'insurance', employeeId: id });
     expect(leavingKey('training:x:1')).toBeUndefined();
   });
 });

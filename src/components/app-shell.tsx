@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { signOut } from '@/app/login/actions';
+import { Intake } from '@/components/intake';
 import { GlobalSearch } from '@/components/global-search';
 import { clearDrafts } from '@/components/ui/use-draft';
 import { bottomMenu, deptPath, findArea, findScreen, isFolder, menuGroups, settingsGroup, topMenu, visibleItems, visibleNodes, type MenuGroup, type MenuItem, type MenuNode } from '@/config/menu';
@@ -282,7 +283,7 @@ export function AppShell({ user, siteName, today, children }: { user: ShellUser;
           {pathname !== '/' && <BackButton />}
           <GlobalSearch role={user.role} />
           <span className="ml-auto hidden whitespace-nowrap text-sm tabular-nums text-stone-500 md:block">{formatDay(today)}{siteName && <span className="ml-3 hidden 2xl:inline">{siteName}</span>}</span>
-          <div className="flex shrink-0 items-center">{user.role === 'admin' && <AlertMenu />}<UserMenu user={user} /></div>
+          <div className="flex shrink-0 items-center">{user.role === 'admin' && <><Intake /><AlertMenu /></>}<UserMenu user={user} /></div>
         </header>
         {/* 한 화면 맞춤(fitPage)이 높이를 계산할 수 있게 탭의 높이를 알려준다. */}
         <main style={{ '--tabs': hasTabs ? '3.5rem' : '0rem' } as CSSProperties} className="flex-1 px-4 pb-24 pt-5 lg:px-6 lg:pb-5">{hasTabs && <ScreenTabs screen={at.screen} tabs={tabs} />}{children}</main>

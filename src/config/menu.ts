@@ -48,7 +48,7 @@ export const menuGroups: MenuGroup[] = [
     tabs('계좌·카드·대출', ready('corp-bank', '계좌', '/corp/bank-accounts', ['admin', 'manager']), ready('bankbooks', '통장사본', '/corp/bankbooks', ADMIN), reg('cards'), reg('loans')),
     reg('sales'),
     tabs('지출·고정비', reg('expenses'), reg('fixed-costs')),
-    reg('taxes'), reg('director-money'), reg('closing'),
+    reg('taxes'), ready('receipts', '납부 영수증·증빙', '/finance/receipts', ADMIN), reg('director-money'), reg('closing'),
   ] },
   { id: 'repair', label: '자동차정비사업', nodes: [
     ready('check-board', '검사·점검 통합현황', '/checks', ADMIN),
